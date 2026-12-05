@@ -4458,7 +4458,7 @@ const MQ=[
   {id:'c2_gb2',t:()=>'けがにんを ひろまへ はこぼう（'+c2GbN()+'/'+C2GBP.length+'）',h:'にんげんも まぞくも。はこぶ たびに くろい きりが うすく なる',nav:()=>{const f=C2F();const o=C2GBP.find(x=>!f['gb_'+x.k]);return o?c2NavDemon(c2Tp(o.x,o.y,'gb_'+o.k),'🤕 '+o.n):null;},ok:()=>!!C2F().gb2},
   {id:'c2_gb3',t:()=>'エクスカリバーで むねの おくの かたまりを ほどこう',h:'ひろばの きたの グラドムへ',nav:()=>c2NavDemon(c2GbPos(),'💜 かたまり'),ok:()=>!!C2F().gb3}]},
  {n:'だい2しょう おしまい',steps:[
-  {id:'c2_more',t:()=>'🎉 だい2しょう「まおうぐんの さいけん」 おしまい！',h:'まおうの まちの くらしは つづくよ。おじいさんの いえにも あそびに いこう<br><button class="big" style="margin-top:6px" onclick="event.stopPropagation();closePanel&&closePanel();c2Credits()">🎬 エンドロールを みる</button>',nav:()=>null,ok:()=>false}]},
+  {id:'c2_more',t:()=>'🎉 だい2しょう「まおうぐんの さいけん」 おしまい！',h:'まおうの まちの くらしは つづくよ。おじいさんの いえにも あそびに いこう<br><button style="margin-top:5px;padding:4px 10px;font-size:13px;border-radius:8px;border:2px solid #c87a00;background:#ffcf5a;font-weight:bold;cursor:pointer" onclick="event.stopPropagation();closePanel&&closePanel();c2Credits()">🎬 エンドロールを みる</button>',nav:()=>null,ok:()=>false}]},
 ];
 
 const MQ_RW={king1:{g:300,it:'royal_medal'},king2:{g:1000,it:'tulip_seed',n:5},king3:{g:3000,it:'dragon_statue'},king4:{g:3000,it:'crystal_lamp'},king5:{g:20000,it:'hero_trophy'}};
