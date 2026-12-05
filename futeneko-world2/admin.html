@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>フテ猫ワールド だい2しょう かんり がめん</title>
+<style>
+:root{--bg:#f6f1e7;--card:#fffdf8;--ink:#3a2a1a;--sub:#8a7560;--line:#e6dccb;--acc:#e0801a;--ok:#2e9d4a;--off:#b8ad9c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hiragino Maru Gothic ProN","Yu Gothic",system-ui,sans-serif;font-size:14px}
+header{padding:14px 18px;background:linear-gradient(#ffd98a,#f5b14a);border-bottom:3px solid #c97a1a;display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+header h1{margin:0;font-size:19px;color:#5a2e08}header .st{margin-left:auto;font-size:12px;color:#5a2e08}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:middle}
+main{padding:14px;max-width:1300px;margin:0 auto}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.kpi b{display:block;font-size:26px;color:var(--acc)}.kpi span{font-size:12px;color:var(--sub)}
+.bars{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:12px}
+.bars h2,.tbl h2{font-size:14px;margin:0 0 8px}
+.brow{display:grid;grid-template-columns:170px 1fr 36px;gap:8px;align-items:center;font-size:12px;margin:3px 0}
+.brow i{display:block;height:12px;background:#f0b860;border-radius:6px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px;align-items:center}
+.tools input,.tools select{padding:6px 9px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff}
+.tbl{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:900px}th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-size:12px;color:var(--sub);cursor:pointer;white-space:nowrap}tr.on{background:#f1fbef}
+.prog{width:120px;height:9px;background:#eee3d0;border-radius:5px;overflow:hidden;display:inline-block;vertical-align:middle;margin-right:6px}.prog i{display:block;height:100%;background:var(--acc)}
+.q{font-size:12px;color:var(--sub)}.nm{font-weight:bold}.tag{font-size:11px;background:#efe6d6;border-radius:6px;padding:1px 6px;margin-left:4px;color:#6a5030}
+.note{font-size:12px;color:var(--sub);margin-top:10px;line-height:1.7}
+</style></head><body>
+<header><h1>🐱 フテ猫ワールド だい2しょう かんり がめん</h1><div class="st" id="st">せつぞく ちゅう…</div></header>
+<main>
+<div class="kpis">
+ <div class="kpi"><b id="kOn">0</b><span>いま あそんで いる ひと</span></div>
+ <div class="kpi"><b id="kAll">0</b><span>とうろく されて いる ひと</span></div>
+ <div class="kpi"><b id="kDay">0</b><span>24じかん いないに あそんだ ひと</span></div>
+ <div class="kpi"><b id="kClear">0</b><span>だい2しょう クリア</span></div>
+</div>
+<div class="bars"><h2>📖 どの おはなしまで すすんで いるか（とうろく された ひと）</h2><div id="bars"></div></div>
+<div class="tbl">
+ <h2>👥 プレイヤー いちらん</h2>
+ <div class="tools"><input id="q" placeholder="なまえで さがす"><select id="flt"><option value="all">すべて</option><option value="on">いま オンライン</option><option value="day">24じかん いない</option></select><label><input type="checkbox" id="priv"> あいことばの へやも ふくめる</label></div>
+ <table><thead><tr><th data-k="on">じょうたい</th><th data-k="n">なまえ</th><th data-k="c">キャラ</th><th data-k="l">Lv</th><th data-k="qi">しんちょく</th><th data-k="pl">いま いる ばしょ</th><th data-k="g">おかね</th><th data-k="t">さいご</th><th data-k="f">はじめた ひ</th><th data-k="v">バージョン</th></tr></thead><tbody id="tb"></tbody></table>
+ <div class="note">・オンラインの ひとは 0.15びょう ごとの いちの おしらせ、そうでない ひとは さいごに とうろくされた じょうほうを ひょうじして います。<br>・しんちょく・ばしょ・おかねは v2.68 いこうで あそんだ ひとだけ でます（それまでの ひとは「—」）。<br>・パスワードや セーブの なかみは よみとりません。</div>
+</div>
+</main>
+<script>
+const BASE='futeneko-world/g0330/w2/';
+const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt'];
+const CH={fute:'🐱 フテ猫',kuro:'🐈‍⬛ クロネコ',chappy:'🤖 チャッピー',papa:'👨 おとうさん',mama:'👩 おかあさん',akari:'👧 あかりちゃん'};
+const P={};// key room|pid
+const te=new TextEncoder(),td=new TextDecoder();
+function mqStr(s){const b=te.encode(s);const o=new Uint8Array(b.length+2);o[0]=b.length>>8;o[1]=b.length&255;o.set(b,2);return o;}
+function mqPkt(h,parts){let len=0;parts.forEach(p=>len+=p.length);const rl=[];let x=len;do{let d=x%128;x=Math.floor(x/128);if(x>0)d|=128;rl.push(d);}while(x>0);const o=new Uint8Array(1+rl.length+len);o[0]=h;o.set(rl,1);let i=1+rl.length;parts.forEach(p=>{o.set(p,i);i+=p.length;});return o;}
+function subPkt(id,topics){const parts=[new Uint8Array([0,id])];topics.forEach(t=>{parts.push(mqStr(t));parts.push(new Uint8Array([0]));});return mqPkt(0x82,parts);}
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const conns={};
+function connect(url){
+  let ws;try{ws=new WebSocket(url,['mqtt']);}catch(e){return;}
+  ws.binaryType='arraybuffer';let buf=new Uint8Array(0);const c={ws,ok:false};conns[url]=c;
+  ws.onopen=()=>{const vh=new Uint8Array([0,4,77,81,84,84,4,0x02,0,60]);ws.send(mqPkt(0x10,[vh,mqStr('fwadm_'+Math.random().toString(36).slice(2,10))]));};
+  ws.onmessage=ev=>{const d=new Uint8Array(ev.data);const nb=new Uint8Array(buf.length+d.length);nb.set(buf);nb.set(d,buf.length);buf=nb;
+    for(;;){if(buf.length<2)break;let mul=1,len=0,i=1,dg;let ok=true;do{if(i>=buf.length){ok=false;break;}dg=buf[i++];len+=(dg&127)*mul;mul*=128;}while(dg&128);if(!ok||buf.length<i+len)break;
+      const h=buf[0],body=buf.subarray(i,i+len);buf=buf.slice(i+len);
+      if((h>>4)===2){c.ok=true;ws.send(subPkt(1,[BASE+'m5/reg/+',BASE+'m5/p/+',BASE+'k/+/m5/reg/+',BASE+'k/+/m5/p/+']));status();}
+      else if((h>>4)===3){const tl=(body[0]<<8)|body[1];const topic=td.decode(body.subarray(2,2+tl));let off=2+tl;if((h>>1)&3)off+=2;onMsg(topic,td.decode(body.subarray(off)));}}};
+  ws.onclose=()=>{c.ok=false;status();setTimeout(()=>connect(url),8000);};ws.onerror=()=>{};
+  c.ping=setInterval(()=>{try{if(ws.readyState===1)ws.send(new Uint8Array([0xC0,0]));}catch(e){}},25000);
+}
+function onMsg(topic,msg){
+  const m=topic.match(/^futeneko-world\/g0330\/w2\/(?:k\/([^/]+)\/)?m5\/(reg|p)\/([^/]+)$/);if(!m)return;
+  const room=m[1]||'',kind=m[2],pid=m[3],key=room+'|'+pid;let o;try{o=JSON.parse(msg);}catch(e){return;}
+  const r=P[key]||(P[key]={pid,room});
+  if(kind==='reg'){if(!msg||!o||!o.n)return;Object.assign(r,{n:o.n,c:o.c,l:o.l,f:o.f,t:Math.max(r.t||0,o.t||0)});if(o.qn){r.qi=o.qi;r.qn=o.qn;r.cn=o.cn;r.qt=o.qt;}if(o.pl)r.pl=o.pl;if(o.g!=null)r.g=o.g;if(o.vv)r.v=o.vv;}
+  else{if(o.bye){r.seen=0;return;}r.seen=Date.now();r.t=Date.now();if(o.n)r.n=o.n;if(o.c)r.c=o.c;if(o.l)r.l=o.l;if(o.v)r.v=o.v;if(o.ad){r.qi=o.ad.qi;r.qn=o.ad.qn;r.cn=o.ad.cn;r.qt=o.ad.qt;r.pl=o.ad.pl;r.g=o.ad.g;}else if(o.s)r.pl=r.pl||'（いえの なか）';}
+  dirty=1;
+}
+function status(){const n=Object.values(conns).filter(c=>c.ok).length;document.getElementById('st').innerHTML='<span class="dot" style="background:'+(n?'var(--ok)':'#c33')+'"></span>'+(n?'つながって います（'+n+'/'+BROKERS.length+' サーバー）':'せつぞく ちゅう…');}
+const ago=t=>{if(!t)return '—';const s=(Date.now()-t)/1000;if(s<60)return 'いま';if(s<3600)return Math.floor(s/60)+'ふん まえ';if(s<86400)return Math.floor(s/3600)+'じかん まえ';return Math.floor(s/86400)+'にち まえ';};
+const day=t=>t?new Date(t).toLocaleDateString('ja-JP',{month:'numeric',day:'numeric'}):'—';
+let dirty=1,sortK='on',sortD=-1;
+document.querySelectorAll('th').forEach(th=>th.onclick=()=>{const k=th.dataset.k;if(sortK===k)sortD*=-1;else{sortK=k;sortD=-1;}dirty=1;});
+['q','flt','priv'].forEach(id=>document.getElementById(id).oninput=()=>dirty=1);
+function render(){
+  const now=Date.now(),incPriv=document.getElementById('priv').checked;
+  let L=Object.values(P).filter(r=>r.n&&(incPriv||!r.room));L.forEach(r=>r.on=r.seen&&now-r.seen<12000?1:0);
+  document.getElementById('kOn').textContent=L.filter(r=>r.on).length;document.getElementById('kAll').textContent=L.length;
+  document.getElementById('kDay').textContent=L.filter(r=>now-(r.t||0)<86400000).length;document.getElementById('kClear').textContent=L.filter(r=>r.cn==='おしまい').length;
+  const ch={};L.forEach(r=>{const k=r.cn||'（まだ わからない）';ch[k]=(ch[k]||0)+1;});const mx=Math.max(1,...Object.values(ch));
+  const ord=Object.keys(ch).sort((a,b)=>{const qa=Math.min(...L.filter(r=>(r.cn||'（まだ わからない）')===a).map(r=>r.qi??1e9)),qb=Math.min(...L.filter(r=>(r.cn||'（まだ わからない）')===b).map(r=>r.qi??1e9));return qa-qb;});
+  document.getElementById('bars').innerHTML=ord.map(k=>`<div class="brow"><span>${esc(k)}</span><i style="width:${ch[k]/mx*100}%"></i><b>${ch[k]}</b></div>`).join('')||'<div class="q">まだ データが ありません</div>';
+  const q=document.getElementById('q').value.trim(),f=document.getElementById('flt').value;
+  L=L.filter(r=>(!q||String(r.n).includes(q))&&(f==='all'||(f==='on'?r.on:now-(r.t||0)<86400000)));
+  L.sort((a,b)=>{let x=a[sortK],y=b[sortK];if(sortK==='on'){x=a.on*1e15+(a.t||0);y=b.on*1e15+(b.t||0);}if(x==null)x=-1;if(y==null)y=-1;return (x>y?1:x<y?-1:0)*sortD;});
+  document.getElementById('tb').innerHTML=L.map(r=>{const pct=r.qn?Math.round(r.qi/r.qn*100):null;
+    return `<tr class="${r.on?'on':''}"><td><span class="dot" style="background:${r.on?'var(--ok)':'var(--off)'}"></span>${r.on?'オンライン':'オフライン'}</td>
+    <td class="nm">${esc(r.n)}${r.room?'<span class="tag">あいことば</span>':''}</td><td>${esc(CH[r.c]||r.c||'—')}</td><td>${r.l??'—'}</td>
+    <td>${pct==null?'—':`<span class="prog"><i style="width:${pct}%"></i></span>${pct}%<div class="q">${esc(r.cn||'')}：${esc(r.qt||'')}</div>`}</td>
+    <td>${esc(r.pl||'—')}</td><td>${r.g!=null?r.g+'G':'—'}</td><td>${ago(r.t)}</td><td>${day(r.f)}</td><td>${esc(r.v||'—')}</td></tr>`;}).join('')||'<tr><td colspan="10" class="q">プレイヤーが いません</td></tr>';
+}
+setInterval(()=>{if(dirty){dirty=0;render();}},700);setInterval(()=>dirty=1,5000);
+BROKERS.forEach(connect);status();
+</script></body></html>
