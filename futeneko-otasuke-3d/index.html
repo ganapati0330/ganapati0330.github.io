@@ -367,7 +367,7 @@ function say(who,msg){
 
 /* ================= 3D ================= */
 const CELL = 1, MOVE_MS = 170;
-const CAM_DIR = new THREE.Vector3(0, 1.28, 1).normalize();   // 正面からの斜め見下ろし（フリックの向きと一致させる／手前も見えるよう高めから）
+const CAM_DIR = new THREE.Vector3(0, 3.1, 1).normalize();   // 正面からの斜め見下ろし（フリックの向きと一致させる／手前も見えるよう高めから）
 let renderer, scene, camera, clock, mixer, actions = {}, curAct = null;
 let cat = null, catPivot = null, boardGroup = null, crateMeshes = [], goalMeshes = [];
 let targetPos = new THREE.Vector3(), targetYaw = 0, catYaw = 0;
