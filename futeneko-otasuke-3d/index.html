@@ -31,17 +31,17 @@ body{
   position:absolute;inset:0;z-index:40;display:flex;flex-direction:column;
   align-items:center;justify-content:space-between;
   padding:calc(14px + env(safe-area-inset-top)) 16px calc(18px + env(safe-area-inset-bottom));
-  background:#b9d9ef center/cover no-repeat;
+  background:#b9d9ef center 62% / cover no-repeat;
 }
 #title.hide{display:none}
-#title::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.72) 0%,rgba(255,255,255,.18) 38%,rgba(20,40,70,.12) 100%)}
+#title::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(22,52,92,.46) 0%,rgba(22,52,92,.12) 26%,rgba(22,52,92,0) 48%,rgba(255,255,255,.28) 100%)}
 .t-inner{position:relative;z-index:2;width:100%;max-width:560px;display:flex;flex-direction:column;align-items:center;gap:4px}
 .t-logo{font-size:clamp(30px,9vw,54px);line-height:1.08;letter-spacing:.01em;text-align:center;font-weight:800;
   color:#fff;text-shadow:0 3px 0 #ff9ec4,0 6px 0 #e0588f,0 10px 18px rgba(20,40,70,.35)}
 .t-logo ruby rt{font-size:.36em;font-weight:700;text-shadow:0 2px 0 #e0588f}
 .t-badge{display:inline-block;margin-top:6px;background:var(--gold);color:#5b3d00;border-radius:999px;
   padding:3px 14px;font-size:12px;letter-spacing:.18em;box-shadow:0 3px 0 #d79c00}
-.t-sub{margin-top:8px;font-size:13px;color:#2f3a52;background:rgba(255,255,255,.8);
+.t-sub{margin-top:8px;font-size:13px;color:#2f3a52;background:rgba(255,255,255,.88);
   border-radius:999px;padding:5px 16px;box-shadow:0 2px 6px rgba(20,40,70,.15)}
 .t-menu{position:relative;z-index:2;width:100%;max-width:400px;display:flex;flex-direction:column;gap:10px}
 .course{
@@ -59,7 +59,8 @@ body{
 .course .tx b{display:block;font-size:17px}
 .course .tx span{display:block;font-size:11.5px;color:var(--ink-soft);font-weight:700;margin-top:1px}
 .course .go{font-size:20px;color:var(--ink-soft)}
-.t-foot{position:relative;z-index:2;font-size:10.5px;color:#43516e;opacity:.85;text-align:center;line-height:1.6}
+.t-foot{position:relative;z-index:2;font-size:10.5px;color:#2b3b57;text-align:center;line-height:1.6;
+  background:rgba(255,255,255,.66);border-radius:12px;padding:5px 12px}
 
 /* ====== ゲーム ====== */
 #game{display:none;flex-direction:column;height:100%}
