@@ -100,10 +100,6 @@ body{
   transition:opacity .2s}
 #hintArrow.on{opacity:.95;animation:hp .9s ease-out}
 @keyframes hp{0%{transform:translate(-50%,-50%) scale(.6)}40%{transform:translate(-50%,-50%) scale(1.15)}100%{transform:translate(-50%,-50%) scale(1)}}
-.rotHint{position:absolute;left:0;right:0;bottom:62px;text-align:center;font-size:11px;color:#2f3a52;
-  z-index:6;pointer-events:none}
-.rotHint span{background:rgba(255,255,255,.9);border-radius:999px;padding:4px 14px;box-shadow:0 2px 8px rgba(20,40,70,.2)}
-@media (min-aspect-ratio:1/1){.rotHint{display:none}}
 #talk .who{display:block;font-size:9.5px;color:var(--ink-soft)}
 
 #ctrl{padding:8px 10px calc(10px + env(safe-area-inset-bottom));background:rgba(255,250,240,.95);z-index:5}
@@ -213,7 +209,6 @@ body{
       <canvas id="cv"></canvas>
       <div id="loading"><div class="spin"></div><div id="loadTx">フテ猫を よみこみ中…</div></div>
       <div id="hintArrow"></div>
-      <div class="rotHint"><span>よこむきに すると あそびやすいよ</span></div>
     </div>
 
     <div id="talk">
@@ -367,7 +362,12 @@ function say(who,msg){
 
 /* ================= 3D ================= */
 const CELL = 1, MOVE_MS = 170;
-const CAM_DIR = new THREE.Vector3(0, 3.1, 1).normalize();   // 正面からの斜め見下ろし（フリックの向きと一致させる／手前も見えるよう高めから）
+/* カメラの向き。よこ画面はばんの手前（+Z）から、たて画面は右（+X）から見る。
+   たて画面では盤が90度よこを向くので、せまい画面でも大きく見える。 */
+const CAM_YOKO = new THREE.Vector3(0, 3.1, 1).normalize();
+const CAM_TATE = new THREE.Vector3(1, 3.1, 0).normalize();
+let camRot = 0;                       // 0=よこ 1=たて（90度まわし）
+const CAM_DIR = new THREE.Vector3().copy(CAM_YOKO);
 let renderer, scene, camera, clock, mixer, actions = {}, curAct = null;
 let cat = null, catPivot = null, boardGroup = null, crateMeshes = [], goalMeshes = [];
 let targetPos = new THREE.Vector3(), targetYaw = 0, catYaw = 0;
@@ -419,12 +419,29 @@ function initThree(){
   addEventListener('resize', onResize);
 }
 
+/* 画面のかたちと盤のかたちから、カメラを90度まわすか決める */
+function wantRot(){
+  if(!L) return 0;
+  const st = $('stage'), w = st.clientWidth, h = st.clientHeight;
+  if(!w || !h) return camRot;
+  // 画面のたて・よこと盤のたて・よこが逆のときだけ、盤を90度まわして大きく見せる
+  return ((h > w && L.w > L.h) || (w > h && L.h > L.w)) ? 1 : 0;
+}
+
 function onResize(){
   if(!renderer) return;
   const st = $('stage'), w = st.clientWidth, h = st.clientHeight;
   if(!w || !h) return;
   renderer.setSize(w,h,false);
+  const r = wantRot();
+  if(r !== camRot && L){ camRot = r; placeCamera(); applyRot(); return; }
   fitCamera();
+}
+
+/* 盤の向きがかわったとき、まだ一歩も動いていなければカメラの方を向きなおす */
+function applyRot(){
+  if(!catPivot || !L || L.moves) return;
+  catPivot.rotation.y = catYaw = targetYaw = faceCam();
 }
 
 function fitCamera(){
@@ -457,12 +474,15 @@ function fitCamera(){
 
 /* 斜め見下ろしの固定カメラ */
 function placeCamera(){
+  camRot = wantRot();
+  CAM_DIR.copy(camRot ? CAM_TATE : CAM_YOKO);
   const cx = (L.w-1)/2, cz = (L.h-1)/2;
   const center = new THREE.Vector3(cx, 0.35, cz);
   camera.position.copy(center).addScaledVector(CAM_DIR, 26);
   camera.lookAt(center);
   const dir = scene.userData.dir;
-  dir.position.set(cx+7, 15, cz+8);
+  if(camRot) dir.position.set(cx+8, 15, cz-7);
+  else       dir.position.set(cx+7, 15, cz+8);
   dir.target.position.copy(center); dir.target.updateMatrixWorld();
   fitCamera();
 }
@@ -611,7 +631,7 @@ function loadLevel(c,i){
   if(cat){
     catPivot.position.set(L.player.x, 0, L.player.y);
     targetPos.copy(catPivot.position);
-    catYaw = targetYaw = FACE_CAM;      // カメラの方をむく
+    catYaw = targetYaw = faceCam();      // カメラの方をむく
     catPivot.rotation.y = catYaw;
     idleAnim();
   }
@@ -631,14 +651,21 @@ function updateHUD(){
 const DIR = {up:[0,-1], down:[0,1], left:[-1,0], right:[1,0]};
 const DIRNAME = {up:'うえ', down:'した', left:'ひだり', right:'みぎ'};
 const YAW = {up:Math.PI, down:0, left:-Math.PI/2, right:Math.PI/2};
-const FACE_CAM = 0;   // カメラの方を向く角度（CAM_DIR が真正面なので 0）
+/* カメラの方を向く角度 */
+function faceCam(){ return camRot ? Math.PI/2 : 0; }
+/* たて画面では盤が90度まわるので、画面の向き ⇔ 盤の向き を入れかえる */
+const S2B = {up:'left', right:'up', down:'right', left:'down'};   // 画面→盤
+const B2S = {left:'up', up:'right', right:'down', down:'left'};   // 盤→画面
+const toBoard  = d => camRot ? S2B[d] : d;
+const toScreen = d => camRot ? B2S[d] : d;
 let moving = false, mvT = 0, mvFrom = new THREE.Vector3(), mvTo = new THREE.Vector3(), mvCrate = null, mvCFrom = null, mvCTo = null;
 
 function boxAt(x,y){ return L.boxes.findIndex(b => b.x===x && b.y===y); }
 function isWall(x,y){ return x<0||y<0||x>=L.w||y>=L.h||L.wall[y][x]; }
 
-function move(dir){
+function move(scrDir){
   if(busy || moving || !L || L.done || !ready) return;
+  const dir = toBoard(scrDir);          // 画面の向きを盤の向きになおす
   const d = DIR[dir]; if(!d) return;
   targetYaw = YAW[dir];
   const nx = L.player.x + d[0], ny = L.player.y + d[1];
@@ -853,8 +880,9 @@ function hint(){
       if(!dir) dir = DKEY[r.dir];
     }
     S.hint();
-    say('chappy','つぎは「' + DIRNAME[dir] + '」に うごいてみよう！');
-    const g = {up:'↑', down:'↓', left:'←', right:'→'}[dir];
+    const sd = toScreen(dir);           // 画面で見た向きに なおして おしえる
+    say('chappy','つぎは「' + DIRNAME[sd] + '」に うごいてみよう！');
+    const g = {up:'↑', down:'↓', left:'←', right:'→'}[sd];
     const el = $('hintArrow');
     el.textContent = g; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
     setTimeout(() => el.classList.remove('on'), 1100);
@@ -1115,7 +1143,7 @@ new GLTFLoader().load('futeneko.glb', gltf => {
 
   ready = true;
   $('loading').classList.add('hide');
-  if(L){ catPivot.position.set(L.player.x,0,L.player.y); catPivot.rotation.y = catYaw = targetYaw = FACE_CAM; }
+  if(L){ catPivot.position.set(L.player.x,0,L.player.y); catPivot.rotation.y = catYaw = targetYaw = faceCam(); }
   idleAnim();
 }, xhr => {
   if(xhr.total) $('loadTx').textContent = 'フテ猫を よみこみ中… ' + Math.round(xhr.loaded/xhr.total*100) + '%';
