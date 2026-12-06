@@ -30,56 +30,28 @@ body{
 
 /* ====== タイトル ====== */
 #title{
-  position:absolute;inset:0;z-index:40;display:flex;flex-direction:column;
-  align-items:center;justify-content:space-between;
-  padding:calc(14px + env(safe-area-inset-top)) 16px calc(18px + env(safe-area-inset-bottom));
-  background:#e9eef5 center bottom / contain no-repeat;
+  position:absolute;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;
+  background:#8fc4e6;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 #title.hide{display:none}
-#title::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(22,52,92,.40) 0%,rgba(22,52,92,.10) 24%,rgba(22,52,92,0) 46%,rgba(255,255,255,.22) 100%)}
-.t-inner{position:relative;z-index:2;width:100%;max-width:620px;display:flex;flex-direction:column;align-items:center;gap:0}
-.t-logo{position:relative;display:inline-block;transform:rotate(-1.8deg);isolation:isolate}
-.t-logo .lay{display:block;font-size:clamp(31px,9.4vw,58px);line-height:1.26;font-weight:800;
-  letter-spacing:.004em;white-space:nowrap;text-align:center}
-.t-logo .lay ruby rt{font-size:.3em;font-weight:700;letter-spacing:0;transform:translateY(-2px)}
-.t-logo .lay ruby{ruby-position:over}
-.t-logo .l1{color:#12305f;-webkit-text-stroke:11px #12305f;paint-order:stroke fill;
-  text-shadow:0 6px 0 #0c2046,0 10px 0 #0c2046,0 15px 22px rgba(8,22,46,.5)}
-.t-logo .l1 ruby rt{-webkit-text-stroke-width:4px}
-.t-logo .l2{position:absolute;left:0;right:0;top:0;color:#ffd34d;
-  -webkit-text-stroke:4.5px #ffd34d;paint-order:stroke fill}
-.t-logo .l2 ruby rt{-webkit-text-stroke-width:2px}
-.t-logo .l3{position:absolute;left:0;right:0;top:0;color:#fff;
-  background:linear-gradient(177deg,#ffffff 0%,#ffffff 50%,#ffd9ea 51%,#ff9ec8 100%);
-  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
-.t-3d{margin-top:3px;transform:rotate(-1.8deg)}
-.t-3d span{display:inline-block;font-family:var(--num);font-size:clamp(15px,4.2vw,22px);
-  color:#12305f;background:linear-gradient(180deg,#ffe689,#ffc219);
-  padding:2px 18px;border-radius:999px;letter-spacing:.16em;
-  box-shadow:0 4px 0 #cf9500,0 8px 14px rgba(8,22,46,.32)}
-.t-badge{display:inline-block;margin-top:9px;background:rgba(255,255,255,.93);color:#2f3a52;
-  border-radius:999px;padding:5px 16px;font-size:12px;letter-spacing:.1em;
-  box-shadow:0 3px 0 rgba(18,48,95,.18),0 6px 14px rgba(8,22,46,.18)}
-.t-sub{margin-top:8px;font-size:13px;color:#2f3a52;background:rgba(255,255,255,.88);
-  border-radius:999px;padding:5px 16px;box-shadow:0 2px 6px rgba(20,40,70,.15)}
-.t-menu{position:relative;z-index:2;width:100%;max-width:400px;display:flex;flex-direction:column;gap:10px}
-.course{
-  display:flex;align-items:center;gap:12px;width:100%;border:none;cursor:pointer;
-  background:var(--panel);border-radius:18px;padding:13px 16px;text-align:left;
-  font-family:var(--jp);font-weight:800;color:var(--ink);
-  box-shadow:0 5px 0 rgba(0,0,0,.16),0 10px 22px rgba(20,40,70,.22);
-  transition:transform .08s,box-shadow .08s;
-}
-.course:active,.course.kf{transform:translateY(4px);box-shadow:0 1px 0 rgba(0,0,0,.16),0 4px 12px rgba(20,40,70,.22)}
-.course.kf{outline:4px solid var(--pink);outline-offset:3px}
-.course .chip{width:46px;height:46px;border-radius:14px;flex:none;display:flex;align-items:center;
-  justify-content:center;font-family:var(--num);font-size:19px;color:#fff}
-.course .tx{flex:1;min-width:0}
-.course .tx b{display:block;font-size:17px}
-.course .tx span{display:block;font-size:11.5px;color:var(--ink-soft);font-weight:700;margin-top:1px}
-.course .go{font-size:20px;color:var(--ink-soft)}
-.t-foot{position:relative;z-index:2;font-size:10.5px;color:#2b3b57;text-align:center;line-height:1.6;
-  background:rgba(255,255,255,.66);border-radius:12px;padding:5px 12px}
+.menuWrap{position:relative;width:100%;max-width:calc((100vh - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 1456 / 820);
+  aspect-ratio:1456/820;max-height:100%}
+#menuImg{width:100%;height:100%;display:block;object-fit:contain;border-radius:2px}
+.hit{position:absolute;border:none;background:transparent;cursor:pointer;border-radius:16px;padding:0;
+  -webkit-tap-highlight-color:transparent;transition:transform .08s}
+.hit:active{transform:translateY(3px) scale(.985)}
+.hit.kf{outline:4px solid #fff;outline-offset:4px;box-shadow:0 0 0 10px rgba(255,79,163,.55)}
+.h0{left:14.4%;top:27.0%;width:23.3%;height:14.0%}
+.h1{left:38.8%;top:27.0%;width:22.9%;height:14.0%}
+.h2{left:63.0%;top:27.0%;width:23.3%;height:14.0%}
+.prog{position:absolute;top:41.8%;transform:translateX(-50%);white-space:nowrap;
+  font-size:clamp(8px,1.35vw,13px);font-weight:800;color:#12305f;
+  background:rgba(255,255,255,.88);border-radius:999px;padding:1px 9px;
+  box-shadow:0 2px 5px rgba(10,30,60,.22);pointer-events:none}
+.g0{left:26.0%} .g1{left:50.2%} .g2{left:74.6%}
+.t-foot{position:absolute;left:0;right:0;bottom:2.5%;text-align:center;
+  font-size:clamp(8px,1.25vw,12px);color:#17365f;pointer-events:none}
+.t-foot{text-shadow:0 1px 3px rgba(255,255,255,.85),0 0 10px rgba(255,255,255,.7)}
 
 /* ====== ゲーム ====== */
 #game{display:none;flex-direction:column;height:100%}
@@ -207,17 +179,16 @@ body{
 
   <!-- タイトル -->
   <div id="title">
-    <div class="t-inner">
-      <div class="t-logo">
-        <span class="lay l1" aria-hidden="true">フテ<ruby>猫<rt>ねこ</rt></ruby>のお<ruby>片付<rt>かたづ</rt></ruby>け</span>
-        <span class="lay l2" aria-hidden="true">フテ<ruby>猫<rt>ねこ</rt></ruby>のお<ruby>片付<rt>かたづ</rt></ruby>け</span>
-        <span class="lay l3">フテ<ruby>猫<rt>ねこ</rt></ruby>のお<ruby>片付<rt>かたづ</rt></ruby>け</span>
-      </div>
-      <div class="t-3d"><span>3D</span></div>
-      <span class="t-badge">にもつを ぜんぶ ★へ はこぼう</span>
+    <div class="menuWrap">
+      <img id="menuImg" src="menu.webp" alt="フテ猫のお片付け 3D　やさしい・ふつう・むずかしい">
+      <button class="hit h0" data-c="0" aria-label="やさしい コースを はじめる"></button>
+      <button class="hit h1" data-c="1" aria-label="ふつう コースを はじめる"></button>
+      <button class="hit h2" data-c="2" aria-label="むずかしい コースを はじめる"></button>
+      <div class="prog g0"><span id="pg0"></span></div>
+      <div class="prog g1"><span id="pg1"></span></div>
+      <div class="prog g2"><span id="pg2"></span></div>
+      <div class="t-foot">© 泉正道 / フテ猫実行委員会　／　ボタンを えらんで スタート</div>
     </div>
-    <div class="t-menu" id="courseMenu"></div>
-    <div class="t-foot">© 泉正道 / フテ猫実行委員会<br>やじるしキー・Enter／タップ・スワイプで あそべます</div>
   </div>
 
   <!-- ゲーム -->
@@ -923,18 +894,13 @@ function showClear(){
 
 /* ================= 一覧・タイトル ================= */
 function buildCourseMenu(){
-  const m = $('courseMenu'); m.innerHTML = '';
   COURSES.forEach((c,k) => {
     const done = progress[k].filter(v => v>0).length;
-    const b = document.createElement('button');
-    b.className = 'course';
-    b.innerHTML = '<span class="chip" style="background:'+c.color+'">'+c.lv.length+'</span>'
-      + '<span class="tx"><b>'+c.name+'</b><span>'+c.sub+'　クリア '+done+'/'+c.lv.length+'</span></span>'
-      + '<span class="go">▶</span>';
-    b.addEventListener('click', () => { ac(); startCourse(k); });
-    m.appendChild(b);
+    $('pg'+k).textContent = 'クリア ' + done + '/' + c.lv.length;
   });
 }
+document.querySelectorAll('.hit').forEach(b =>
+  b.addEventListener('click', () => { ac(); startCourse(+b.dataset.c); }));
 function startCourse(k){
   let i = progress[k].findIndex(v => v === 0);
   if(i < 0) i = 0;
@@ -991,7 +957,7 @@ function paintFocus(){
     else if(kZone === 'grid') t = document.querySelectorAll('#stageGrid .sbtn')[kStage];
     else t = $('btnClose');
   } else if(kmode === 'title'){
-    t = document.querySelectorAll('#courseMenu .course')[kCourse];
+    t = document.querySelectorAll('.hit')[kCourse];
   } else if(kmode === 'menu') t = $(TOOLS[kTool]);
   if(t) t.classList.add('kf');
 }
@@ -1034,9 +1000,9 @@ addEventListener('keydown', e => {
 
   if(kmode === 'title'){
     const n = COURSES.length;
-    if(dir === 'up'){ kCourse = (kCourse+n-1)%n; paintFocus(); }
-    else if(dir === 'down'){ kCourse = (kCourse+1)%n; paintFocus(); }
-    else if(k === 'Enter') document.querySelectorAll('#courseMenu .course')[kCourse].click();
+    if(dir === 'up' || dir === 'left'){ kCourse = (kCourse+n-1)%n; paintFocus(); }
+    else if(dir === 'down' || dir === 'right'){ kCourse = (kCourse+1)%n; paintFocus(); }
+    else if(k === 'Enter') document.querySelectorAll('.hit')[kCourse].click();
     return;
   }
   if(kmode === 'menu'){
@@ -1116,14 +1082,6 @@ function tick(){
 }
 
 /* ================= 起動 ================= */
-// メニュー画像（menu.webp）があれば タイトルの背景に使う
-(function(){
-  const im = new Image();
-  im.onload = () => { $('title').style.backgroundImage = 'url(menu.webp)'; };
-  im.onerror = () => {};
-  im.src = 'menu.webp';
-})();
-
 initThree();
 buildCourseMenu();
 paintFocus();
