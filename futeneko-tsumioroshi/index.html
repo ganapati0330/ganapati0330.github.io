@@ -107,6 +107,17 @@ body{
 #hintArrow.on{opacity:.95;animation:hp .9s ease-out}
 @keyframes hp{0%{transform:translate(-50%,-50%) scale(.6)}40%{transform:translate(-50%,-50%) scale(1.15)}100%{transform:translate(-50%,-50%) scale(1)}}
 
+#pad{position:absolute;left:0;right:0;bottom:calc(68px + env(safe-area-inset-bottom));
+  display:flex;justify-content:space-between;padding:0 12px;z-index:8;pointer-events:none}
+.pg{display:flex;gap:10px;pointer-events:auto}
+.pb{width:58px;height:58px;border-radius:50%;border:none;cursor:pointer;padding:0;
+  background:rgba(255,250,240,.92);color:var(--ink);font-family:var(--jp);font-weight:800;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+  box-shadow:0 4px 0 rgba(20,40,70,.22),0 6px 14px rgba(20,40,70,.18);transition:transform .07s,box-shadow .07s}
+.pb:active,.pb.flash{transform:translateY(4px);box-shadow:none;background:var(--gold)}
+.pb b{font-size:18px;line-height:1}
+.pb i{font-style:normal;font-size:9.5px;line-height:1;color:var(--ink-soft)}
+
 #talk{position:absolute;left:10px;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));
   display:flex;align-items:center;gap:9px;padding:6px 12px 6px 6px;
   background:rgba(255,250,240,.93);border-radius:16px;backdrop-filter:blur(4px);
@@ -172,9 +183,10 @@ body{
         <span class="sub">よこから見た　にもつ つみあげ パズル</span>
       </h1>
       <div class="howto">
-        <div><span>← →</span>あるく・にもつを おす（1だんなら のぼる）</div>
-        <div><span>↑</span>となりの にもつを かつぐ（おさずに もちあげる）</div>
-        <div><span>↓</span>かついだ にもつを おろす</div>
+        <div><span>◀ ▶</span>あるく・にもつを おす（1だんなら のぼる）</div>
+        <div><span>▲</span>となりの にもつを かつぐ（おさずに もちあげる）</div>
+        <div><span>▼</span>かついだ にもつを おろす</div>
+        <div><span>　</span>画面の ボタン・ゆびでスワイプ・やじるしキー</div>
         <div><span>★</span>ぜんぶに にもつを のせたら クリア</div>
       </div>
       <div class="courses" id="courses"></div>
@@ -204,6 +216,16 @@ body{
       <canvas id="cv"></canvas>
       <div id="loading"><div class="spin"></div><div id="loadTx">フテ猫を よみこみ中…</div></div>
       <div id="hintArrow"></div>
+      <div id="pad">
+        <div class="pg">
+          <button class="pb" data-a="left" aria-label="ひだりへ あるく"><b>◀</b><i>あるく</i></button>
+          <button class="pb" data-a="right" aria-label="みぎへ あるく"><b>▶</b><i>あるく</i></button>
+        </div>
+        <div class="pg">
+          <button class="pb" data-a="lift" aria-label="にもつを かつぐ"><b>▲</b><i>かつぐ</i></button>
+          <button class="pb" data-a="drop" aria-label="にもつを おろす"><b>▼</b><i>おろす</i></button>
+        </div>
+      </div>
     </div>
 
     <div id="talk">
@@ -586,7 +608,10 @@ function placeCamera(){
 function fitCamera(){
   if(!L || !camera) return;
   const st = $('stage'), w = Math.max(1,st.clientWidth), hAll = Math.max(1,st.clientHeight);
-  const tb = $('talk'), reserve = Math.min(hAll*0.3, (tb ? tb.offsetHeight : 52) + 16);
+  const tb = $('talk'), pd = $('pad');
+  // ボタンは 左右のはしに あるので、まん中は すこし かぶってよい
+  const reserve = Math.min(hAll*0.40,
+    (tb ? tb.offsetHeight : 52) + 16 + (pd ? pd.offsetHeight*0.55 : 32));
   const h = Math.max(80, hAll - reserve);
   const aspect = w/h;
   camera.updateMatrixWorld();
@@ -742,7 +767,7 @@ function loadLevel(c,i){
   }
   syncCarry();
   kmode = 'play'; clearFocus(); kTool = 0;
-  say('chappy', i === 0 ? 'にもつは おせるし、かつげるよ。★に のせよう！' : 'おす？ かつぐ？ どっちで はこぶ？');
+  say('chappy', i === 0 ? '「▲かつぐ」で もちあげ、「▼おろす」で おくよ。★に のせよう！' : 'おす？ かつぐ？ どっちで はこぶ？');
   idleAnim();
 }
 
@@ -1082,10 +1107,18 @@ $('btnClose').addEventListener('click', () => {
   if(!L) paintFocus();
 });
 
+$('pad').addEventListener('click', e => {
+  const b = e.target.closest('.pb'); if(!b) return;
+  ac(); ensureBGM();
+  b.classList.add('flash'); setTimeout(() => b.classList.remove('flash'), 120);
+  act(b.dataset.a);
+});
+
 let tx=0, ty=0, tracking=false;
 const stg = $('stage');
 stg.addEventListener('touchstart', e => {
   if(e.touches.length !== 1) return;
+  if(e.target.closest('#pad')) return;
   tx = e.touches[0].clientX; ty = e.touches[0].clientY; tracking = true; ac();
 }, {passive:true});
 stg.addEventListener('touchmove', e => { if(tracking) e.preventDefault(); }, {passive:false});
