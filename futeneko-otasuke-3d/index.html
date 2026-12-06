@@ -18,11 +18,13 @@
   --num:"Arial Rounded MT Bold","Hiragino Maru Gothic ProN",Arial,sans-serif;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;padding:0;height:100%;overflow:hidden}
+html,body{margin:0;padding:0;height:100%;overflow:hidden;overscroll-behavior:none}
+html{position:fixed;inset:0;width:100%}
 body{
   font-family:var(--jp);font-weight:700;color:var(--ink);
   background:linear-gradient(180deg,var(--sky1),var(--sky2));
-  -webkit-user-select:none;user-select:none;touch-action:manipulation;
+  -webkit-user-select:none;user-select:none;touch-action:none;overscroll-behavior:none;
+  position:fixed;inset:0;width:100%;height:100%;
 }
 #app{position:fixed;inset:0;display:flex;flex-direction:column}
 
@@ -35,12 +37,29 @@ body{
 }
 #title.hide{display:none}
 #title::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(22,52,92,.40) 0%,rgba(22,52,92,.10) 24%,rgba(22,52,92,0) 46%,rgba(255,255,255,.22) 100%)}
-.t-inner{position:relative;z-index:2;width:100%;max-width:560px;display:flex;flex-direction:column;align-items:center;gap:4px}
-.t-logo{font-size:clamp(30px,9vw,54px);line-height:1.08;letter-spacing:.01em;text-align:center;font-weight:800;
-  color:#fff;text-shadow:0 3px 0 #ff9ec4,0 6px 0 #e0588f,0 10px 18px rgba(20,40,70,.35)}
-.t-logo ruby rt{font-size:.36em;font-weight:700;text-shadow:0 2px 0 #e0588f}
-.t-badge{display:inline-block;margin-top:6px;background:var(--gold);color:#5b3d00;border-radius:999px;
-  padding:3px 14px;font-size:12px;letter-spacing:.18em;box-shadow:0 3px 0 #d79c00}
+.t-inner{position:relative;z-index:2;width:100%;max-width:620px;display:flex;flex-direction:column;align-items:center;gap:0}
+.t-logo{position:relative;display:inline-block;transform:rotate(-1.8deg);isolation:isolate}
+.t-logo .lay{display:block;font-size:clamp(31px,9.4vw,58px);line-height:1.26;font-weight:800;
+  letter-spacing:.004em;white-space:nowrap;text-align:center}
+.t-logo .lay ruby rt{font-size:.3em;font-weight:700;letter-spacing:0;transform:translateY(-2px)}
+.t-logo .lay ruby{ruby-position:over}
+.t-logo .l1{color:#12305f;-webkit-text-stroke:11px #12305f;paint-order:stroke fill;
+  text-shadow:0 6px 0 #0c2046,0 10px 0 #0c2046,0 15px 22px rgba(8,22,46,.5)}
+.t-logo .l1 ruby rt{-webkit-text-stroke-width:4px}
+.t-logo .l2{position:absolute;left:0;right:0;top:0;color:#ffd34d;
+  -webkit-text-stroke:4.5px #ffd34d;paint-order:stroke fill}
+.t-logo .l2 ruby rt{-webkit-text-stroke-width:2px}
+.t-logo .l3{position:absolute;left:0;right:0;top:0;color:#fff;
+  background:linear-gradient(177deg,#ffffff 0%,#ffffff 50%,#ffd9ea 51%,#ff9ec8 100%);
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.t-3d{margin-top:3px;transform:rotate(-1.8deg)}
+.t-3d span{display:inline-block;font-family:var(--num);font-size:clamp(15px,4.2vw,22px);
+  color:#12305f;background:linear-gradient(180deg,#ffe689,#ffc219);
+  padding:2px 18px;border-radius:999px;letter-spacing:.16em;
+  box-shadow:0 4px 0 #cf9500,0 8px 14px rgba(8,22,46,.32)}
+.t-badge{display:inline-block;margin-top:9px;background:rgba(255,255,255,.93);color:#2f3a52;
+  border-radius:999px;padding:5px 16px;font-size:12px;letter-spacing:.1em;
+  box-shadow:0 3px 0 rgba(18,48,95,.18),0 6px 14px rgba(8,22,46,.18)}
 .t-sub{margin-top:8px;font-size:13px;color:#2f3a52;background:rgba(255,255,255,.88);
   border-radius:999px;padding:5px 16px;box-shadow:0 2px 6px rgba(20,40,70,.15)}
 .t-menu{position:relative;z-index:2;width:100%;max-width:400px;display:flex;flex-direction:column;gap:10px}
@@ -83,7 +102,7 @@ body{
 .hstat .vl{font-family:var(--num);font-size:16px;line-height:1.1}
 .hstat .vl.over{color:var(--pink)}
 
-#stage{flex:1;position:relative;min-height:0}
+#stage{flex:1;position:relative;min-height:0;touch-action:none}
 #cv{position:absolute;inset:0;width:100%;height:100%;display:block}
 #loading{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
   gap:10px;background:linear-gradient(180deg,#8ec5e8,#cfe6f5);color:#2f3a52;font-size:13px;z-index:3}
@@ -91,10 +110,28 @@ body{
 .spin{width:34px;height:34px;border:4px solid rgba(47,58,82,.2);border-top-color:#2f3a52;border-radius:50%;animation:sp 1s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
 
-#talk{display:flex;align-items:center;gap:9px;padding:6px 11px;background:rgba(255,250,240,.95);
-  box-shadow:0 -2px 10px rgba(20,40,70,.13);z-index:5;min-height:52px}
+.tools{display:flex;gap:5px;flex:none}
+.tools button{border:none;background:#eef3fa;border-radius:11px;width:36px;height:36px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;color:var(--ink);box-shadow:0 2px 0 #c9d6e6;padding:0}
+.tools button svg{width:19px;height:19px}
+.tools button:active,.tools button.kf{transform:translateY(2px);box-shadow:none}
+.tools button.kf{outline:3px solid var(--pink);outline-offset:2px;background:var(--gold)}
+.tools button.off{opacity:.42}
+#talk{position:absolute;left:10px;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));
+  display:flex;align-items:center;gap:9px;padding:6px 12px 6px 6px;
+  background:rgba(255,250,240,.93);border-radius:16px;backdrop-filter:blur(4px);
+  box-shadow:0 4px 16px rgba(20,40,70,.22);z-index:6;pointer-events:none}
 #talk .av{width:40px;height:40px;flex:none;border-radius:50%;object-fit:cover;background:#e8f0fb}
 #talk p{margin:0;flex:1;font-size:12.5px;line-height:1.35}
+#hintArrow{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:7;
+  font-size:84px;color:var(--gold);text-shadow:0 0 18px rgba(0,0,0,.45);opacity:0;pointer-events:none;
+  transition:opacity .2s}
+#hintArrow.on{opacity:.95;animation:hp .9s ease-out}
+@keyframes hp{0%{transform:translate(-50%,-50%) scale(.6)}40%{transform:translate(-50%,-50%) scale(1.15)}100%{transform:translate(-50%,-50%) scale(1)}}
+.rotHint{position:absolute;left:0;right:0;bottom:62px;text-align:center;font-size:11px;color:#2f3a52;
+  z-index:6;pointer-events:none}
+.rotHint span{background:rgba(255,255,255,.9);border-radius:999px;padding:4px 14px;box-shadow:0 2px 8px rgba(20,40,70,.2)}
+@media (min-aspect-ratio:1/1){.rotHint{display:none}}
 #talk .who{display:block;font-size:9.5px;color:var(--ink-soft)}
 
 #ctrl{padding:8px 10px calc(10px + env(safe-area-inset-bottom));background:rgba(255,250,240,.95);z-index:5}
@@ -171,8 +208,13 @@ body{
   <!-- タイトル -->
   <div id="title">
     <div class="t-inner">
-      <div class="t-logo">フテ<ruby>猫<rt>ねこ</rt></ruby>のお<ruby>片付<rt>かたづ</rt></ruby>け<br><span style="font-size:.52em">3D</span></div>
-      <span class="t-badge">にもつを ぜんぶ ★へ</span>
+      <div class="t-logo">
+        <span class="lay l1" aria-hidden="true">フテ<ruby>猫<rt>ねこ</rt></ruby>のお<ruby>片付<rt>かたづ</rt></ruby>け</span>
+        <span class="lay l2" aria-hidden="true">フテ<ruby>猫<rt>ねこ</rt></ruby>のお<ruby>片付<rt>かたづ</rt></ruby>け</span>
+        <span class="lay l3">フテ<ruby>猫<rt>ねこ</rt></ruby>のお<ruby>片付<rt>かたづ</rt></ruby>け</span>
+      </div>
+      <div class="t-3d"><span>3D</span></div>
+      <span class="t-badge">にもつを ぜんぶ ★へ はこぼう</span>
     </div>
     <div class="t-menu" id="courseMenu"></div>
     <div class="t-foot">© 泉正道 / フテ猫実行委員会<br>やじるしキー・Enter／タップ・スワイプで あそべます</div>
@@ -187,11 +229,20 @@ body{
         <div><span class="lb">てすう</span><span class="vl" id="stMoves">0</span></div>
         <div><span class="lb">クロネコ</span><span class="vl" id="stBest">0</span></div>
       </div>
+      <div class="tools">
+        <button id="btnUndo" title="もどす" aria-label="もどす"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+        <button id="btnReset" title="やり直し" aria-label="やり直し"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11A8 8 0 1 0 18 17"/><path d="M20 4v7h-7"/></svg></button>
+        <button id="btnHint" title="ヒント" aria-label="ヒント"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.5.4.8 1 .8 1.6h5.4c0-.6.3-1.2.8-1.6A6 6 0 0 0 12 3z"/></svg></button>
+        <button id="btnList" title="ステージ" aria-label="ステージ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+        <button id="btnSound" title="おと" aria-label="おと"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9v6h4l5 4V5L9 9H5z"/><path d="M17.5 8.5a5 5 0 0 1 0 7"/></svg></button>
+      </div>
     </div>
 
     <div id="stage">
       <canvas id="cv"></canvas>
       <div id="loading"><div class="spin"></div><div id="loadTx">フテ猫を よみこみ中…</div></div>
+      <div id="hintArrow"></div>
+      <div class="rotHint"><span>よこむきに すると あそびやすいよ</span></div>
     </div>
 
     <div id="talk">
@@ -199,27 +250,6 @@ body{
       <p><span class="who" id="talkWho">チャッピーちゃん</span><span id="talkMsg">いっしょに がんばろう！</span></p>
     </div>
 
-    <div id="ctrl">
-      <div class="pad">
-        <div class="sp"></div>
-        <button data-dir="up" aria-label="うえ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V5M5 12l7-7 7 7"/></svg></button>
-        <div class="sp"></div>
-        <button data-dir="left" aria-label="ひだり"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H5M12 5l-7 7 7 7"/></svg></button>
-        <div class="sp"></div>
-        <button data-dir="right" aria-label="みぎ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15M12 5l7 7-7 7"/></svg></button>
-        <div class="sp"></div>
-        <button data-dir="down" aria-label="した"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v15M5 12l7 7 7-7"/></svg></button>
-        <div class="sp"></div>
-      </div>
-      <div class="tools">
-        <button id="btnUndo">もどす</button>
-        <button id="btnReset">やり直し</button>
-        <button id="btnHint">ヒント</button>
-        <button id="btnList">ステージ</button>
-        <button id="btnSound">おと</button>
-      </div>
-      <p class="tip">パソコン：やじるしキーで うごく／Enterで メニュー</p>
-    </div>
   </div>
 </div>
 
@@ -315,6 +345,47 @@ const S = {
 };
 function buzz(v){ if(soundOn && navigator.vibrate) try{ navigator.vibrate(v); }catch(e){} }
 
+/* ================= BGM ================= */
+let bgmBuf = null, bgmSrc = null, bgmGain = null, bgmLoading = false;
+const BGM_HEAD = 0.03;   // MP3の先頭ディレイを飛ばす
+async function ensureBGM(){
+  const a = ac(); if(!a) return;
+  if(!bgmBuf && !bgmLoading){
+    bgmLoading = true;
+    try{
+      const ab = await (await fetch('bgm.mp3')).arrayBuffer();
+      bgmBuf = await a.decodeAudioData(ab);
+    }catch(e){ bgmLoading = false; return; }
+    bgmLoading = false;
+  }
+  startBGM();
+}
+function startBGM(){
+  const a = ac();
+  if(!a || !bgmBuf || bgmSrc || !soundOn) return;
+  bgmGain = a.createGain();
+  bgmGain.gain.setValueAtTime(0.0001, a.currentTime);
+  bgmGain.connect(a.destination);
+  bgmSrc = a.createBufferSource();
+  bgmSrc.buffer = bgmBuf; bgmSrc.loop = true;
+  bgmSrc.loopStart = BGM_HEAD;
+  bgmSrc.loopEnd = Math.max(BGM_HEAD + 1, bgmBuf.duration - 0.05);
+  bgmSrc.connect(bgmGain);
+  bgmSrc.start(0, BGM_HEAD);
+  bgmGain.gain.exponentialRampToValueAtTime(0.30, a.currentTime + 1.4);
+}
+function stopBGM(){
+  if(!bgmSrc) return;
+  const a = ac(), s = bgmSrc, g = bgmGain;
+  bgmSrc = null; bgmGain = null;
+  if(a && g){
+    try{ g.gain.cancelScheduledValues(a.currentTime);
+         g.gain.setValueAtTime(Math.max(g.gain.value, .0001), a.currentTime);
+         g.gain.exponentialRampToValueAtTime(.0001, a.currentTime + .4); }catch(e){}
+  }
+  setTimeout(() => { try{ s.stop(); }catch(e){} }, 500);
+}
+
 /* ================= しゃべる帯 ================= */
 function say(who,msg){
   const kuro = (who === 'kuro');
@@ -387,7 +458,10 @@ function onResize(){
 
 function fitCamera(){
   if(!L || !camera) return;
-  const st = $('stage'), w = Math.max(1,st.clientWidth), h = Math.max(1,st.clientHeight);
+  const st = $('stage'), w = Math.max(1,st.clientWidth), hAll = Math.max(1,st.clientHeight);
+  // 下のしゃべる帯のぶんを空ける
+  const tb = $('talk'), reserve = Math.min(hAll*0.3, (tb ? tb.offsetHeight : 52) + 16);
+  const h = Math.max(80, hAll - reserve);
   const aspect = w/h;
   camera.updateMatrixWorld();
   const inv = camera.matrixWorldInverse;
@@ -404,8 +478,9 @@ function fitCamera(){
   let vw = (mxx-mnx) + pad*2, vh = (mxy-mny) + pad*2;
   if(vw/vh < aspect) vw = vh*aspect; else vh = vw/aspect;
   const cx = (mnx+mxx)/2, cy = (mny+mxy)/2;
+  const extra = vh * (reserve / h);     // 帯のぶんを下に足す
   camera.left = cx-vw/2; camera.right = cx+vw/2;
-  camera.top = cy+vh/2; camera.bottom = cy-vh/2;
+  camera.top = cy+vh/2; camera.bottom = cy-vh/2-extra;
   camera.updateProjectionMatrix();
 }
 
@@ -808,8 +883,10 @@ function hint(){
     }
     S.hint();
     say('chappy','つぎは「' + DIRNAME[dir] + '」に うごいてみよう！');
-    const btn = document.querySelector('.pad button[data-dir="'+dir+'"]');
-    if(btn){ btn.classList.add('flash'); setTimeout(()=>btn.classList.remove('flash'),900); }
+    const g = {up:'↑', down:'↓', left:'←', right:'→'}[dir];
+    const el = $('hintArrow');
+    el.textContent = g; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+    setTimeout(() => el.classList.remove('on'), 1100);
     idleAnim();
   }, 420);
 }
@@ -854,7 +931,7 @@ function buildCourseMenu(){
     b.innerHTML = '<span class="chip" style="background:'+c.color+'">'+c.lv.length+'</span>'
       + '<span class="tx"><b>'+c.name+'</b><span>'+c.sub+'　クリア '+done+'/'+c.lv.length+'</span></span>'
       + '<span class="go">▶</span>';
-    b.addEventListener('click', () => startCourse(k));
+    b.addEventListener('click', () => { ac(); startCourse(k); });
     m.appendChild(b);
   });
 }
@@ -862,7 +939,7 @@ function startCourse(k){
   let i = progress[k].findIndex(v => v === 0);
   if(i < 0) i = 0;
   $('title').classList.add('hide'); $('game').classList.add('on');
-  kmode = 'play';
+  kmode = 'play'; ensureBGM();
   onResize();
   loadLevel(k,i);
 }
@@ -978,8 +1055,6 @@ addEventListener('keydown', e => {
 function menuTip(){ say('chappy','「'+TOOLNAME[TOOLS[kTool]]+'」← → でえらぶ／Enterで けってい／↑↓で ゲームへ'); }
 
 /* ================= 入力 ================= */
-document.querySelectorAll('.pad button[data-dir]').forEach(b =>
-  b.addEventListener('click', () => { ac(); move(b.dataset.dir); }));
 $('btnUndo').addEventListener('click', undo);
 $('btnReset').addEventListener('click', () => loadLevel(ci,li));
 $('btnHint').addEventListener('click', hint);
@@ -996,7 +1071,7 @@ $('btnNext').addEventListener('click', () => {
 $('btnSound').addEventListener('click', e => {
   soundOn = !soundOn;
   e.currentTarget.classList.toggle('off', !soundOn);
-  if(soundOn){ ac(); S.step(); }
+  if(soundOn){ ac(); S.step(); ensureBGM(); } else stopBGM();
 });
 
 let tx=0, ty=0, tracking=false;
