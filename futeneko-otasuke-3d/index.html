@@ -367,7 +367,7 @@ function say(who,msg){
 
 /* ================= 3D ================= */
 const CELL = 1, MOVE_MS = 170;
-const CAM_DIR = new THREE.Vector3(1, 1.28, 1).normalize();   // 斜め見下ろし 45度
+const CAM_DIR = new THREE.Vector3(0, 0.92, 1).normalize();   // 正面からの斜め見下ろし（フリックの向きと一致させる）
 let renderer, scene, camera, clock, mixer, actions = {}, curAct = null;
 let cat = null, catPivot = null, boardGroup = null, crateMeshes = [], goalMeshes = [];
 let targetPos = new THREE.Vector3(), targetYaw = 0, catYaw = 0;
@@ -445,7 +445,7 @@ function fitCamera(){
     mnx=Math.min(mnx,v.x); mxx=Math.max(mxx,v.x);
     mny=Math.min(mny,v.y); mxy=Math.max(mxy,v.y);
   }
-  const pad = 0.55;
+  const pad = 0.28;
   let vw = (mxx-mnx) + pad*2, vh = (mxy-mny) + pad*2;
   if(vw/vh < aspect) vw = vh*aspect; else vh = vw/aspect;
   const cx = (mnx+mxx)/2, cy = (mny+mxy)/2;
@@ -462,7 +462,7 @@ function placeCamera(){
   camera.position.copy(center).addScaledVector(CAM_DIR, 26);
   camera.lookAt(center);
   const dir = scene.userData.dir;
-  dir.position.set(cx+6, 15, cz+9);
+  dir.position.set(cx+7, 15, cz+8);
   dir.target.position.copy(center); dir.target.updateMatrixWorld();
   fitCamera();
 }
@@ -631,7 +631,7 @@ function updateHUD(){
 const DIR = {up:[0,-1], down:[0,1], left:[-1,0], right:[1,0]};
 const DIRNAME = {up:'うえ', down:'した', left:'ひだり', right:'みぎ'};
 const YAW = {up:Math.PI, down:0, left:-Math.PI/2, right:Math.PI/2};
-const FACE_CAM = Math.PI/4;   // カメラの方を向く角度（CAM_DIR の x,z から）
+const FACE_CAM = 0;   // カメラの方を向く角度（CAM_DIR が真正面なので 0）
 let moving = false, mvT = 0, mvFrom = new THREE.Vector3(), mvTo = new THREE.Vector3(), mvCrate = null, mvCFrom = null, mvCTo = null;
 
 function boxAt(x,y){ return L.boxes.findIndex(b => b.x===x && b.y===y); }
