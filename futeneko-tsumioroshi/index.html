@@ -116,6 +116,7 @@ body{
   box-shadow:0 4px 0 rgba(20,40,70,.22),0 6px 14px rgba(20,40,70,.18);transition:transform .07s,box-shadow .07s}
 .pb:active,.pb.flash{transform:translateY(4px);box-shadow:none;background:var(--gold)}
 .pb b{font-size:18px;line-height:1}
+#btnCarry b{font-size:21px}
 .pb i{font-style:normal;font-size:9.5px;line-height:1;color:var(--ink-soft)}
 
 #talk{position:absolute;left:10px;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));
@@ -183,10 +184,10 @@ body{
         <span class="sub">よこから見た　にもつ つみあげ パズル</span>
       </h1>
       <div class="howto">
-        <div><span>◀ ▶</span>あるく・にもつを おす（1だんなら のぼる）</div>
-        <div><span>▲</span>となりの にもつを かつぐ（おさずに もちあげる）</div>
-        <div><span>▼</span>かついだ にもつを おろす</div>
-        <div><span>　</span>画面の ボタン・ゆびでスワイプ・やじるしキー</div>
+        <div><span>◀ ▶</span>あるく。にもつが あれば おす</div>
+        <div><span>▲</span>となりの かべ・にもつの 上に のぼる</div>
+        <div><span>✋</span>にもつを かつぐ／おろす</div>
+        <div><span>★</span>ぜんぶに にもつを のせたら クリア</div>
         <div><span>★</span>ぜんぶに にもつを のせたら クリア</div>
       </div>
       <div class="courses" id="courses"></div>
@@ -222,8 +223,8 @@ body{
           <button class="pb" data-a="right" aria-label="みぎへ あるく"><b>▶</b><i>あるく</i></button>
         </div>
         <div class="pg">
-          <button class="pb" data-a="lift" aria-label="にもつを かつぐ"><b>▲</b><i>かつぐ</i></button>
-          <button class="pb" data-a="drop" aria-label="にもつを おろす"><b>▼</b><i>おろす</i></button>
+          <button class="pb" data-a="climb" aria-label="1だん のぼる"><b>▲</b><i>のぼる</i></button>
+          <button class="pb" id="btnCarry" data-a="carry" aria-label="にもつを かつぐ"><b>✋</b><i id="carryLbl">かつぐ</i></button>
         </div>
       </div>
     </div>
@@ -314,9 +315,11 @@ function RL(W, H, wall){
     return S;
   }
 
-  function clone(S){ return {x:S.x, y:S.y, f:S.f, c:S.c, b:S.b.map(o=>({x:o.x,y:o.y}))}; }
+  function clone(S){ return {x:S.x, y:S.y, f:S.f, c:S.c, ci:S.ci,
+                            b:S.b.map(o=>({x:o.x, y:o.y, id:o.id}))}; }
   /* おちる前のすがたを おぼえておく（絵を うごかすのに つかう） */
-  function snap(S){ S._pre = {x:S.x, y:S.y, c:S.c, b:S.b.map(o=>({x:o.x,y:o.y}))}; return S; }
+  function snap(S){ S._pre = {x:S.x, y:S.y, c:S.c, ci:S.ci,
+                              b:S.b.map(o=>({x:o.x, y:o.y, id:o.id}))}; return S; }
 
   /* あるく（d = -1 ひだり / 1 みぎ）。むきもかわる */
   function walk(S, d){
@@ -356,7 +359,7 @@ function RL(W, H, wall){
       const T = clone(S); T.f = d;
       if(!free(T, cx, cy-1)) continue;      // 上に なにか のっている
       if(!free(T, T.x, T.y-1)) continue;    // あたまの上が ふさがっている
-      T.b.splice(i,1); T.c = 1;
+      T.ci = T.b[i].id; T.b.splice(i,1); T.c = 1;
       snap(T); settle(T); return T;
     }
     return null;
@@ -369,16 +372,32 @@ function RL(W, H, wall){
       const dx = S.x + d, dy = S.y - 1;
       const T = clone(S); T.f = d; T.c = 0;
       if(!free(T, dx, dy)) continue;
-      T.b.push({x:dx, y:dy});
+      T.b.push({x:dx, y:dy, id:T.ci}); T.ci = null;
       snap(T); settle(T); return T;
     }
     return null;
   }
 
-  const ACT = ['left','right','lift','drop'];
+  /* のぼる（▲）：となりの かべ・にもつの 上に よじのぼる。
+     おさずに 上に あがるための 手。まえが だめなら うしろを ためす */
+  function climb(S){
+    for(const d of [S.f, -S.f]){
+      const tx = S.x + d, ty = S.y;
+      if(free(S,tx,ty)) continue;              // 段差が ないので のぼれない
+      const T = clone(S); T.f = d;
+      if(!free(T,tx,ty-1) || !free(T,T.x,T.y-1)) continue;
+      if(T.c && (!free(T,T.x,T.y-2) || !free(T,tx,ty-2))) continue;
+      T.x = tx; T.y = ty-1; snap(T); settle(T); return T;
+    }
+    return null;
+  }
+
+  const ACT = ['left','right','climb','carry'];
   function step(S, a){
     if(a==='left')  return walk(S,-1);
     if(a==='right') return walk(S, 1);
+    if(a==='climb') return climb(S);
+    if(a==='carry') return S.c ? drop(S) : lift(S);
     if(a==='lift')  return lift(S);
     if(a==='drop')  return drop(S);
     return null;
@@ -390,7 +409,7 @@ function RL(W, H, wall){
   }
 
   return { W, H, wall, inB, isWall, crateAt, solid, free, settle, clone,
-           walk, lift, drop, step, key, ACT };
+           walk, lift, drop, climb, step, key, ACT };
 }
 
 /* ゴールぜんぶに にもつが のっていて、なにも かついでいなければ クリア */
@@ -435,7 +454,7 @@ function bfs(R, S0, goals, cap){
 
 
 /* ================= ステージ ================= */
-const LVD = {"EASY":[{"w":9,"h":7,"wall":["100000001","100000001","100000001","100000001","100000001","100000001","111111111"],"p":[3,5,-1],"b":[[1,5],[4,5]],"g":[[5,5],[5,4]],"best":5},{"w":9,"h":7,"wall":["100000001","100000001","100000001","100111101","100000001","100000001","111111111"],"p":[1,5,1],"b":[[4,5]],"g":[[7,5]],"best":5},{"w":9,"h":7,"wall":["100000001","100000001","100000001","100000001","100000001","100000001","111111111"],"p":[1,5,1],"b":[[4,5],[5,5]],"g":[[6,5],[6,4]],"best":6},{"w":9,"h":7,"wall":["100000001","100000001","100110001","100000001","100000001","100000001","111111111"],"p":[3,5,1],"b":[[6,5]],"g":[[4,5]],"best":6},{"w":9,"h":7,"wall":["100000001","100000001","100000001","100000001","100000001","100000001","111111111"],"p":[4,5,1],"b":[[7,5]],"g":[[5,5]],"best":6},{"w":9,"h":7,"wall":["100000001","100000001","100000001","100111101","100000001","100000001","111111111"],"p":[6,5,-1],"b":[[4,5]],"g":[[5,5]],"best":6},{"w":9,"h":7,"wall":["100000001","100000001","100111101","100000001","100000001","100000001","111111111"],"p":[6,5,1],"b":[[1,5]],"g":[[4,5]],"best":7},{"w":9,"h":7,"wall":["100000001","100000001","100000001","100000001","100000001","100000001","111111111"],"p":[3,5,-1],"b":[[4,5],[6,5]],"g":[[7,5],[1,5]],"best":7},{"w":9,"h":7,"wall":["100000001","100000001","100000001","111110001","100000001","100000001","111111111"],"p":[2,2,-1],"b":[[4,5]],"g":[[5,5]],"best":8},{"w":9,"h":7,"wall":["100000001","100000001","100000001","100000001","100001101","100000001","111111111"],"p":[6,3,-1],"b":[[5,3],[2,5]],"g":[[3,5],[3,4]],"best":10}],"NORM":[{"w":10,"h":8,"wall":["1000000001","1000000001","1000000001","1000000001","1000000001","1011100001","1000000001","1111111111"],"p":[4,4,-1],"b":[[3,4],[2,4]],"g":[[8,6],[8,5]],"best":15},{"w":10,"h":8,"wall":["1000000001","1000000001","1011000001","1011110001","1000000001","1000000001","1000000001","1111111111"],"p":[4,2,1],"b":[[5,2],[6,6],[2,6]],"g":[[3,6],[7,6],[7,5]],"best":16},{"w":10,"h":8,"wall":["1000000001","1000000001","1000000001","1000111101","1000000001","1000000001","1000000001","1111111111"],"p":[7,2,-1],"b":[[6,6],[5,2],[2,6]],"g":[[7,6],[7,5],[4,6]],"best":16},{"w":10,"h":8,"wall":["1000000001","1000000001","1000000001","1000000001","1111100001","1000000001","1000000001","1111111111"],"p":[3,3,1],"b":[[2,3],[1,3]],"g":[[1,6],[1,5]],"best":17},{"w":10,"h":8,"wall":["1000000001","1000000001","1110000001","1000000001","1000000001","1000000001","1000000001","1111111111"],"p":[5,6,1],"b":[[4,6],[2,6],[3,6]],"g":[[8,6],[8,5],[6,6]],"best":18},{"w":10,"h":8,"wall":["1000000001","1000000001","1000000001","1000011001","1000000001","1000000001","1000000001","1111111111"],"p":[1,6,1],"b":[[2,6],[8,6]],"g":[[7,6],[7,5]],"best":19},{"w":11,"h":8,"wall":["10000000001","10000000001","10110000001","10000000001","10000000001","10000000001","10000000001","11111111111"],"p":[1,6,1],"b":[[6,6],[4,6],[5,6]],"g":[[7,6],[7,5],[3,6]],"best":19},{"w":11,"h":8,"wall":["10000000001","10000000001","10000000001","10011100001","10000000001","10000000001","10000000001","11111111111"],"p":[3,2,1],"b":[[5,2],[8,6],[2,6]],"g":[[4,6],[4,5],[4,2]],"best":20}],"HARD":[{"w":11,"h":8,"wall":["10000000001","10000000001","11100000001","11110000001","10000000001","10000000001","10000000001","11111111111"],"p":[7,6,1],"b":[[5,6],[2,6],[6,6],[9,6]],"g":[[1,6],[1,5],[8,6],[4,6]],"best":20},{"w":10,"h":8,"wall":["1000000001","1000000001","1000000001","1001110001","1000111101","1000000001","1000000001","1111111111"],"p":[4,2,-1],"b":[[7,3],[5,6],[7,6]],"g":[[1,6],[1,5],[3,6]],"best":24},{"w":11,"h":8,"wall":["10000000001","10000000001","10000000001","10000000001","10000111101","10000000001","10000000001","11111111111"],"p":[6,3,1],"b":[[6,6],[2,6],[4,6],[8,3]],"g":[[5,6],[5,5],[8,6],[3,6]],"best":24},{"w":10,"h":8,"wall":["1000000001","1000000001","1111100001","1000111001","1000000001","1000000001","1000000001","1111111111"],"p":[6,2,1],"b":[[1,1],[5,2]],"g":[[3,6],[4,6]],"best":25},{"w":11,"h":8,"wall":["10000000001","10000000001","10011000001","10000000001","10000000001","10000000001","10000000001","11111111111"],"p":[8,6,1],"b":[[7,6],[9,6],[1,6]],"g":[[2,6],[2,5],[5,6]],"best":28},{"w":11,"h":8,"wall":["10000000001","10000000001","10000011101","10000000001","10000000001","10000000001","10000000001","11111111111"],"p":[9,6,1],"b":[[4,6],[8,6],[2,6],[3,6]],"g":[[5,6],[5,5],[7,6],[1,6]],"best":31}]};
+const LVD = {"EASY":[{"w":9,"h":7,"wall":["100000001","100000001","100000001","100000001","100000001","100000001","111111111"],"p":[3,5,-1],"b":[[1,5],[4,5]],"g":[[5,5],[5,4]],"best":5},{"w":9,"h":7,"wall":["100000001","100000001","100000001","100111101","100000001","100000001","111111111"],"p":[1,5,1],"b":[[4,5]],"g":[[7,5]],"best":5},{"w":9,"h":7,"wall":["100000001","100000001","100000001","100000001","100000001","100000001","111111111"],"p":[1,5,1],"b":[[4,5],[5,5]],"g":[[6,5],[6,4]],"best":6},{"w":9,"h":7,"wall":["100000001","100000001","100110001","100000001","100000001","100000001","111111111"],"p":[3,5,1],"b":[[6,5]],"g":[[4,5]],"best":6},{"w":9,"h":7,"wall":["100000001","100000001","100000001","100000001","100000001","100000001","111111111"],"p":[4,5,1],"b":[[7,5]],"g":[[5,5]],"best":6},{"w":9,"h":7,"wall":["100000001","100000001","100000001","111110001","100000001","100000001","111111111"],"p":[2,2,-1],"b":[[4,5]],"g":[[5,5]],"best":6},{"w":9,"h":7,"wall":["100000001","100000001","100111101","100000001","100000001","100000001","111111111"],"p":[6,5,1],"b":[[1,5]],"g":[[4,5]],"best":7},{"w":9,"h":7,"wall":["100000001","100000001","100000001","100000001","100000001","100000001","111111111"],"p":[3,5,-1],"b":[[4,5],[6,5]],"g":[[7,5],[1,5]],"best":7},{"w":9,"h":7,"wall":["100000001","100000001","100000001","100000001","100000001","100000001","111111111"],"p":[6,5,1],"b":[[2,5]],"g":[[7,5]],"best":8},{"w":9,"h":7,"wall":["100000001","100000001","100000001","100000001","100001101","100000001","111111111"],"p":[6,3,-1],"b":[[5,3],[2,5]],"g":[[3,5],[3,4]],"best":10}],"NORM":[{"w":10,"h":8,"wall":["1000000001","1000000001","1000000001","1000011001","1000000001","1000000001","1000000001","1111111111"],"p":[1,6,1],"b":[[2,6],[8,6]],"g":[[7,6],[7,5]],"best":15},{"w":10,"h":8,"wall":["1000000001","1000000001","1000000001","1000000001","1000000001","1011100001","1000000001","1111111111"],"p":[4,4,-1],"b":[[3,4],[2,4]],"g":[[8,6],[8,5]],"best":15},{"w":10,"h":8,"wall":["1000000001","1000000001","1000000001","1000111101","1000000001","1000000001","1000000001","1111111111"],"p":[7,2,-1],"b":[[6,6],[5,2],[2,6]],"g":[[7,6],[7,5],[4,6]],"best":16},{"w":10,"h":8,"wall":["1000000001","1000000001","1000000001","1000000001","1111100001","1000000001","1000000001","1111111111"],"p":[3,3,1],"b":[[2,3],[1,3]],"g":[[1,6],[1,5]],"best":17},{"w":10,"h":8,"wall":["1000000001","1000000001","1110000001","1000000001","1000000001","1000000001","1000000001","1111111111"],"p":[5,6,1],"b":[[4,6],[2,6],[3,6]],"g":[[8,6],[8,5],[6,6]],"best":18},{"w":11,"h":8,"wall":["10000000001","10000000001","10000000001","10000000001","10000111101","10000000001","10000000001","11111111111"],"p":[6,3,1],"b":[[5,6],[7,3],[3,6],[9,6]],"g":[[8,6],[8,5],[6,6],[8,3]],"best":19},{"w":11,"h":8,"wall":["10000000001","10000000001","11100000001","11110000001","10000000001","10000000001","10000000001","11111111111"],"p":[7,6,1],"b":[[5,6],[2,6],[6,6],[9,6]],"g":[[1,6],[1,5],[8,6],[4,6]],"best":20},{"w":10,"h":8,"wall":["1000000001","1000000001","1011000001","1000000001","1000000001","1000000001","1000000001","1111111111"],"p":[1,6,1],"b":[[6,6],[2,6],[8,6]],"g":[[7,6],[7,5],[5,6]],"best":21}],"HARD":[{"w":11,"h":8,"wall":["10000000001","10000000001","10011000001","10000000001","10000000001","10000000001","10000000001","11111111111"],"p":[8,6,1],"b":[[7,6],[9,6],[1,6]],"g":[[2,6],[2,5],[5,6]],"best":21},{"w":11,"h":8,"wall":["10000000001","10000000001","10000000001","10000000001","10000111101","10000000001","10000000001","11111111111"],"p":[6,3,1],"b":[[6,6],[2,6],[4,6],[8,3]],"g":[[5,6],[5,5],[8,6],[3,6]],"best":22},{"w":11,"h":8,"wall":["10000000001","10000000001","10000011101","10000000001","10000000001","10000000001","10000000001","11111111111"],"p":[9,6,1],"b":[[4,6],[8,6],[2,6],[3,6]],"g":[[5,6],[5,5],[7,6],[1,6]],"best":23},{"w":10,"h":8,"wall":["1000000001","1000000001","1000000001","1001110001","1000111101","1000000001","1000000001","1111111111"],"p":[4,2,-1],"b":[[7,3],[5,6],[7,6]],"g":[[1,6],[1,5],[3,6]],"best":24},{"w":10,"h":8,"wall":["1000000001","1000000001","1111100001","1000111001","1000000001","1000000001","1000000001","1111111111"],"p":[6,2,1],"b":[[1,1],[5,2]],"g":[[3,6],[4,6]],"best":25},{"w":11,"h":8,"wall":["10000000001","10000000001","10000000001","10000000001","10000000001","11111110001","10000000001","11111111111"],"p":[4,4,-1],"b":[[6,4],[2,4],[1,4]],"g":[[8,6],[8,5],[9,6]],"best":31}]};
 const COURSES = [
   {id:'easy', name:'やさしい',   sub:'にもつ 1〜2こ', color:'#ffc83d', lv:LVD.EASY},
   {id:'futsu',name:'ふつう',     sub:'にもつ 2〜3こ', color:'#ff6fa8', lv:LVD.NORM},
@@ -545,7 +564,7 @@ function say(who,msg){
 /* ================= 3D ================= */
 const MOVE_MS = 165, FALL_MS = 105;
 let renderer, scene, camera, clock, mixer, actions = {}, curAct = null;
-let cat = null, catPivot = null, boardGroup = null, crateMeshes = [], goalMeshes = [];
+let cat = null, catPivot = null, boardGroup = null, goalMeshes = [];
 let targetYaw = 0, catYaw = 0, ready = false, rafId = 0;
 
 const COL = { wall:'#a9773f', wallTop:'#c4934f', wallFace:'#8c6031',
@@ -640,7 +659,7 @@ function disposeBoard(){
     if(o.isMesh){ o.geometry.dispose();
       (Array.isArray(o.material)?o.material:[o.material]).forEach(m => m && m.dispose()); }
   });
-  scene.remove(boardGroup); boardGroup = null; crateMeshes = []; goalMeshes = [];
+  scene.remove(boardGroup); boardGroup = null; crateMesh = new Map(); goalMeshes = [];
 }
 
 function starShape(R,r){
@@ -706,22 +725,43 @@ function buildBoard(){
     boardGroup.add(g); goalMeshes.push(g);
   });
 
-  // にもつ
-  crateMeshes = L.S.b.map(b => {
+  // にもつ（IDごとに ひとつの メッシュ。かついでいる間も 同じメッシュを つかう）
+  crateMesh = new Map();
+  L.S0.b.forEach(b => {
     const g = makeCrate();
-    g.position.set(WX(b.x), WY(b.y), 0);
-    boardGroup.add(g); return g;
+    boardGroup.add(g);
+    crateMesh.set(b.id, g);
   });
-  carryMesh = makeCrate(); carryMesh.visible = false; boardGroup.add(carryMesh);
+  syncCrates();
+}
+let crateMesh = new Map();
+
+/* いまの じょうたいの 位置へ すべての にもつを そろえる */
+function cratePos(st, id){
+  for(const o of st.b) if(o.id === id) return {x:o.x, y:o.y};
+  if(st.c && st.ci === id) return {x:st.x, y:st.y-1};
+  return null;
+}
+function paintCarryBtn(){
+  const on = !!(L && L.S.c);
+  const b = $('btnCarry'), t = $('carryLbl');
+  if(t) t.textContent = on ? 'おろす' : 'かつぐ';
+  if(b) b.setAttribute('aria-label', on ? 'にもつを おろす' : 'にもつを かつぐ');
+}
+function syncCrates(){
+  paintCarryBtn();
+  crateMesh.forEach((m,id) => {
+    const p = cratePos(L.S, id);
+    if(p) m.position.set(WX(p.x), WY(p.y), 0);
+  });
   paintCrates();
 }
-let carryMesh = null;
 
 function onGoal(x,y){ return L.goals.some(g => g.x===x && g.y===y); }
 function paintCrates(){
-  L.S.b.forEach((b,i) => {
-    const m = crateMeshes[i]; if(!m) return;
-    const on = onGoal(b.x,b.y);
+  crateMesh.forEach((m,id) => {
+    const o = L.S.b.find(b => b.id === id);
+    const on = !!o && onGoal(o.x, o.y);
     m.userData.body.material.color.set(on ? COL.crateOn : COL.crate);
     m.userData.body.material.emissive.set(on ? '#0d4438' : '#000000');
     m.userData.mark.material.color.set(on ? '#ffffff' : '#fff4d6');
@@ -747,7 +787,8 @@ function loadLevel(c,i){
   const d = COURSES[c].lv[i];
   const wall = d.wall.map(r => r.split('').map(Number));
   const R = RL(d.w, d.h, wall);
-  const S = {x:d.p[0], y:d.p[1], f:d.p[2], c:0, b:d.b.map(a=>({x:a[0], y:a[1]}))};
+  const S = {x:d.p[0], y:d.p[1], f:d.p[2], c:0, ci:null,
+             b:d.b.map((a,k)=>({x:a[0], y:a[1], id:k}))};
   R.settle(S);
   L = { w:d.w, h:d.h, wall, R, S, S0:JSON.parse(JSON.stringify(S)),
         goals:d.g.map(a=>({x:a[0], y:a[1]})), best:d.best, name:d.t,
@@ -765,13 +806,14 @@ function loadLevel(c,i){
     catPivot.position.set(WX(S.x), WY(S.y) - 0.5, 0);
     catPivot.rotation.y = catYaw = targetYaw = yawOf(S.f);
   }
-  syncCarry();
   kmode = 'play'; clearFocus(); kTool = 0;
-  say('chappy', i === 0 ? '「▲かつぐ」で もちあげ、「▼おろす」で おくよ。★に のせよう！' : 'おす？ かつぐ？ どっちで はこぶ？');
+  say('chappy', i === 0 ? '「✋」で かつぎ、「▲」で のぼる。★に にもつを のせよう！' : 'おす？ かつぐ？ のぼる？ どうはこぶ？');
   idleAnim();
 }
 
-const yawOf = f => f > 0 ? Math.PI*0.40 : -Math.PI*0.40;   // よこ向き。顔が すこし見えるように ひかえめに
+const yawOf = f => f > 0 ? Math.PI*0.40 : -Math.PI*0.40;
+/* カメラの ほうを まっすぐ 向く角度（クリアのとき よろこぶ用） */
+const FACE_FRONT = Math.atan2(CAM_DIR.x, CAM_DIR.z);   // よこ向き。顔が すこし見えるように ひかえめに
 
 /* いちばん上の「なにかある」行。その2つ上から 見せる */
 function viewTop(){
@@ -788,26 +830,24 @@ function updateHUD(){
   $('stMoves').classList.toggle('over', L.moves > L.best);
 }
 
-function syncCarry(){
-  if(!carryMesh) return;
-  carryMesh.visible = !!L.S.c;
-  if(L.S.c) carryMesh.position.set(WX(L.S.x), WY(L.S.y-1), 0);
-}
-
 /* ================= うごき ================= */
 let anim = null;   // {ph, t, from, mid, to}
 
 function snapshot(){
-  return {x:L.S.x, y:L.S.y, f:L.S.f, c:L.S.c, b:L.S.b.map(o=>({x:o.x,y:o.y})),
-          moves:L.moves, lifts:L.lifts};
+  return {x:L.S.x, y:L.S.y, f:L.S.f, c:L.S.c, ci:L.S.ci,
+          b:L.S.b.map(o=>({x:o.x,y:o.y,id:o.id})), moves:L.moves, lifts:L.lifts};
 }
 function restore(s){
-  L.S = {x:s.x, y:s.y, f:s.f, c:s.c, b:s.b.map(o=>({x:o.x,y:o.y}))};
+  L.S = {x:s.x, y:s.y, f:s.f, c:s.c, ci:s.ci, b:s.b.map(o=>({x:o.x,y:o.y,id:o.id}))};
   L.moves = s.moves; L.lifts = s.lifts;
 }
 
+/* にもつの ID → 位置 の表。かついでいる ぶんも ふくむ */
 function posList(st){
-  return { cat:{x:st.x, y:st.y}, c:st.c, b:st.b.map(o=>({x:o.x,y:o.y})) };
+  const p = {};
+  st.b.forEach(o => { p[o.id] = {x:o.x, y:o.y}; });
+  if(st.c && st.ci != null) p[st.ci] = {x:st.x, y:st.y-1};
+  return { cat:{x:st.x, y:st.y}, p };
 }
 
 function act(a){
@@ -816,20 +856,17 @@ function act(a){
   const T = L.R.step(L.S, a);
   if(!T){ bump(); return; }
   const from = posList(L.S);
-  const mid  = T._pre ? {cat:{x:T._pre.x,y:T._pre.y}, c:T._pre.c, b:T._pre.b} : posList(T);
+  const mid  = T._pre ? posList(T._pre) : posList(T);
   const to   = posList(T);
   L.hist.push(before);
-  // にもつの ならび順は step でかわることがあるので、絵を つくりなおす
-  const sameCount = (T.b.length + T.c) === (L.S.b.length + L.S.c);
-  L.S = {x:T.x, y:T.y, f:T.f, c:T.c, b:T.b};
+  L.S = {x:T.x, y:T.y, f:T.f, c:T.c, ci:T.ci, b:T.b};
   L.moves++;
-  if(a === 'lift') L.lifts++;
+  if(a === 'carry' && !before.c) L.lifts++;
   targetYaw = yawOf(L.S.f);
   updateHUD();
-  if(!sameCount) rebuildCrates();
   anim = { ph:0, t:0, from, mid, to, a };
-  if(a === 'left' || a === 'right'){ playAnim('Walk_Tobotobo', false); S.step(); }
-  else if(a === 'lift'){ playAnim('React_Clap', true); S.lift(); }
+  if(a === 'left' || a === 'right' || a === 'climb'){ playAnim('Walk_Tobotobo', false); S.step(); }
+  else if(!before.c){ playAnim('React_Clap', true); S.lift(); }
   else { playAnim('Talk_Greet', true); }
 }
 
@@ -839,26 +876,12 @@ function bump(){
   setTimeout(idleAnim, 700);
 }
 
-/* にもつの数がかわったら メッシュを つくりなおす */
-function rebuildCrates(){
-  crateMeshes.forEach(m => boardGroup.remove(m));
-  crateMeshes = L.S.b.map(b => {
-    const g = makeCrate();
-    g.position.set(WX(b.x), WY(b.y), 0);
-    boardGroup.add(g); return g;
-  });
-}
-
 function finishAct(){
   const a = anim.a; anim = null;
-  crateMeshes.forEach((m,i) => {
-    const b = L.S.b[i]; if(b) m.position.set(WX(b.x), WY(b.y), 0);
-  });
-  syncCarry(); paintCrates();
-  if(a === 'drop'){ S.land(); buzz(20); }
-  if(L.S.b.some(b => onGoal(b.x,b.y)) && (a === 'drop')) S.fit();
+  syncCrates();
+  if(a === 'carry' && !L.S.c){ S.land(); buzz(20); if(L.S.b.some(b => onGoal(b.x,b.y))) S.fit(); }
   if(isWin(L.S, L.goals)){ win(); return; }
-  if(curAct && (a==='left'||a==='right')) idleAnim();
+  if(curAct && (a==='left'||a==='right'||a==='climb')) idleAnim();
   else setTimeout(() => { if(!anim && !L.done) idleAnim(); }, 450);
   if(!L.taunted && L.moves > L.best + 8){
     L.taunted = true;
@@ -869,7 +892,7 @@ function finishAct(){
 function undo(){
   if(busy || anim || !L || L.done || !L.hist.length) return;
   restore(L.hist.pop());
-  rebuildCrates(); syncCarry(); paintCrates(); updateHUD();
+  syncCrates(); updateHUD();
   catPivot.position.set(WX(L.S.x), WY(L.S.y)-0.5, 0);
   catPivot.rotation.y = catYaw = targetYaw = yawOf(L.S.f);
   S.undo(); idleAnim();
@@ -879,7 +902,7 @@ function resetLevel(){
   anim = null; L.done = false;
   L.S = JSON.parse(JSON.stringify(L.S0));
   L.moves = 0; L.lifts = 0; L.hist = [];
-  rebuildCrates(); syncCarry(); paintCrates(); updateHUD();
+  syncCrates(); updateHUD();
   catPivot.position.set(WX(L.S.x), WY(L.S.y)-0.5, 0);
   catPivot.rotation.y = catYaw = targetYaw = yawOf(L.S.f);
   S.undo(); idleAnim();
@@ -907,9 +930,9 @@ function hint(){
     const pushNow = (a === 'left' || a === 'right') &&
       L.R.crateAt(L.S, L.S.x + (a === 'right' ? 1 : -1), L.S.y) >= 0;
     const tx = pushNow ? (a === 'right' ? 'みぎへ おす' : 'ひだりへ おす')
-      : {left:'ひだりへ あるく', right:'みぎへ あるく',
-         lift:'にもつを かつぐ', drop:'にもつを おろす'}[a];
-    const ar = {left:'←', right:'→', lift:'↑', drop:'↓'}[a];
+      : (a === 'carry' ? (L.S.c ? 'にもつを おろす' : 'にもつを かつぐ')
+      : {left:'ひだりへ あるく', right:'みぎへ あるく', climb:'1だん のぼる'}[a]);
+    const ar = (a === 'carry') ? '✋' : {left:'←', right:'→', climb:'▲'}[a];
     say('chappy','つぎは「' + tx + '」！ あと ' + path.length + '手だよ。');
     const el = $('hintArrow');
     el.textContent = ar; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
@@ -926,7 +949,9 @@ function starCount(m,b){
 }
 function win(){
   L.done = true; busy = true;
+  targetYaw = FACE_FRONT;            // 正面を向いて よろこぶ
   playAnim('React_Happy', true);
+  setTimeout(() => { if(L && L.done) playAnim('React_Clap', true); }, 1200);
   S.clear(); buzz([30,60,30]);
   const st = starCount(L.moves, L.best);
   if(st > (progress[ci][li]||0)){ progress[ci][li] = st; saveProg(); }
@@ -949,7 +974,7 @@ function win(){
   setTimeout(() => {
     $('veilClear').classList.add('on');
     busy = false; kmode = 'clear'; kClear = 0; paintFocus();
-  }, 760);
+  }, 1700);
 }
 function nextLevel(){
   $('veilClear').classList.remove('on');
@@ -1034,7 +1059,7 @@ const ARROW = {ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'
   w:'up',s:'down',a:'left',d:'right',W:'up',S:'down',A:'left',D:'right'};
 addEventListener('keydown', e => {
   const k = e.key, dir = ARROW[k];
-  if(!dir && k !== 'Enter' && k !== 'Escape' && !/^[zZrRhH]$/.test(k)) return;
+  if(!dir && k !== 'Enter' && k !== 'Escape' && k !== ' ' && !/^[zZrRhH]$/.test(k)) return;
   e.preventDefault(); ac();
 
   if($('veilClear').classList.contains('on')){
@@ -1062,13 +1087,14 @@ addEventListener('keydown', e => {
   }
   // あそび中
   if(k === 'Enter' || k === 'Escape'){ kmode = 'menu'; paintFocus(); return; }
+  if(k === ' ') return act('carry');
   if(/^[zZ]$/.test(k)) return undo();
   if(/^[rR]$/.test(k)) return resetLevel();
   if(/^[hH]$/.test(k)) return hint();
   if(dir === 'left') act('left');
   else if(dir === 'right') act('right');
-  else if(dir === 'up') act('lift');
-  else if(dir === 'down') act('drop');
+  else if(dir === 'up') act('climb');
+  else if(dir === 'down') act('carry');
 });
 function listKey(dir,k){
   const n = COURSES[kTab].lv.length, cols = 5;
@@ -1127,7 +1153,7 @@ stg.addEventListener('touchend', e => {
   const t = e.changedTouches[0], dx = t.clientX-tx, dy = t.clientY-ty;
   if(Math.abs(dx) < 22 && Math.abs(dy) < 22) return;
   if(Math.abs(dx) > Math.abs(dy)) act(dx>0 ? 'right' : 'left');
-  else act(dy>0 ? 'drop' : 'lift');
+  else act(dy>0 ? 'carry' : 'climb');
 }, {passive:true});
 document.addEventListener('gesturestart', e => e.preventDefault());
 
@@ -1153,15 +1179,12 @@ function tick(){
     catPivot.position.set(
       WX(A.cat.x) + (WX(B.cat.x)-WX(A.cat.x))*t,
       WY(A.cat.y) + (WY(B.cat.y)-WY(A.cat.y))*t - 0.5, 0);
-    crateMeshes.forEach((m,i) => {
-      const a = A.b[i], b = B.b[i];
+    crateMesh.forEach((m,id) => {
+      const a = A.p[id], b = B.p[id];
       if(a && b) lerpSet(m, a.x, a.y, b.x, b.y, t);
+      else if(b) m.position.set(WX(b.x), WY(b.y), m.position.z);
+      else if(a) m.position.set(WX(a.x), WY(a.y), m.position.z);
     });
-    if(carryMesh){
-      const cOn = anim.ph === 0 ? A.c : B.c;
-      carryMesh.visible = !!cOn;
-      if(cOn) carryMesh.position.set(catPivot.position.x, catPivot.position.y + 0.5 + 1, 0);
-    }
     if(raw >= 1){
       if(anim.ph === 0 && !sameLayout(anim.mid, anim.to)){ anim.ph = 1; anim.t = 0; }
       else finishAct();
@@ -1182,13 +1205,15 @@ function tick(){
 }
 function sameLayout(a,b){
   if(a.cat.x!==b.cat.x || a.cat.y!==b.cat.y) return false;
-  for(let i=0;i<a.b.length;i++) if(a.b[i].x!==b.b[i].x || a.b[i].y!==b.b[i].y) return false;
+  for(const id in a.p){ const q = b.p[id];
+    if(!q || q.x!==a.p[id].x || q.y!==a.p[id].y) return false; }
   return true;
 }
 function fallDist(){
   if(!anim) return 1;
   let d = Math.abs(anim.to.cat.y - anim.mid.cat.y);
-  anim.mid.b.forEach((o,i) => { const q = anim.to.b[i]; if(q) d = Math.max(d, Math.abs(q.y-o.y)); });
+  for(const id in anim.mid.p){ const q = anim.to.p[id];
+    if(q) d = Math.max(d, Math.abs(q.y - anim.mid.p[id].y)); }
   return Math.max(1, d);
 }
 
