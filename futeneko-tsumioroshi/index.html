@@ -31,39 +31,32 @@ body{
 /* ====== タイトル ====== */
 #title{
   position:absolute;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;
-  background:radial-gradient(130% 95% at 50% 8%,#a9dcf6 0%,#67aede 55%,#3f7fb5 100%);
-  padding:calc(10px + env(safe-area-inset-top)) 14px calc(10px + env(safe-area-inset-bottom));
-  overflow:auto;
+  background:linear-gradient(180deg,#d8b684,#b98c56);
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 #title.hide{display:none}
-.tcard{width:min(94vw,620px);text-align:center;margin:auto}
-.logo{position:relative;display:inline-block;line-height:1.02;margin:0 0 2px}
-.logo b{
-  display:block;font-size:clamp(30px,8.4vw,60px);letter-spacing:.02em;
-  color:#fff;-webkit-text-stroke:min(2.4vw,9px) #22395e;paint-order:stroke fill;
-  text-shadow:0 6px 0 rgba(20,40,70,.28);
-}
-.logo b i{font-style:normal;color:#ffd24a}
-.logo .sub{display:block;margin-top:4px;font-size:clamp(10px,2.5vw,15px);color:#0f2e55;
-  text-shadow:0 1px 3px rgba(255,255,255,.9)}
-.howto{margin:10px auto 12px;max-width:430px;background:rgba(255,250,240,.93);border-radius:16px;
-  padding:9px 12px;font-size:clamp(10px,2.4vw,13px);line-height:1.7;color:var(--ink);
-  box-shadow:0 4px 14px rgba(16,40,70,.25);text-align:left}
-.howto span{display:inline-block;min-width:2.6em;font-family:var(--num);color:var(--pink)}
-.courses{display:flex;gap:9px;justify-content:center;flex-wrap:wrap}
-.course{flex:1 1 100px;max-width:190px;border:none;border-radius:19px;cursor:pointer;padding:13px 8px 11px;
-  display:flex;flex-direction:column;align-items:stretch;
-  font-family:var(--jp);font-weight:800;color:var(--ink);background:#fffaf0;
-  box-shadow:0 5px 0 rgba(20,40,70,.3),0 8px 18px rgba(16,40,70,.25);transition:transform .07s,box-shadow .07s}
-.course:active,.course.kf{transform:translateY(5px);box-shadow:0 0 0 rgba(20,40,70,.3)}
-.course.kf{outline:4px solid #fff;outline-offset:3px}
-.course b{display:block;font-size:clamp(14px,3.4vw,20px);line-height:1.2}
-.course small{display:block;font-size:9.5px;color:var(--ink-soft);font-weight:700;margin-top:2px}
-.course .bar{display:block;margin-top:7px;height:7px;border-radius:999px;background:#e3eaf3;overflow:hidden}
-.course .bar i{display:block;height:100%;border-radius:999px;background:var(--mint)}
-.course .num{display:block;margin-top:4px;font-size:10px;color:var(--ink-soft)}
-.t-foot{margin-top:12px;font-size:clamp(9px,2vw,12px);color:#10325c;
-  text-shadow:0 1px 3px rgba(255,255,255,.85)}
+.menuWrap{position:relative;width:100%;
+  max-width:calc((100vh - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 1456 / 820);
+  aspect-ratio:1456/820;max-height:100%}
+#menuImg{width:100%;height:100%;display:block;object-fit:contain}
+.hit{position:absolute;border:none;background:transparent;cursor:pointer;border-radius:999px;padding:0;
+  -webkit-tap-highlight-color:transparent;transition:transform .08s}
+.hit:active{transform:translateY(3px) scale(.985)}
+.hit.kf{outline:4px solid #fff;outline-offset:4px;box-shadow:0 0 0 10px rgba(255,79,163,.55)}
+.h0{left:9.8%;top:32.4%;width:23.8%;height:16.7%}
+.h1{left:38.2%;top:32.4%;width:23.5%;height:16.7%}
+.h2{left:66.4%;top:32.4%;width:24.2%;height:16.7%}
+.prog{position:absolute;top:50.2%;transform:translateX(-50%);white-space:nowrap;
+  font-size:clamp(8px,1.35vw,13px);font-weight:800;color:#5a3312;
+  background:rgba(255,252,242,.92);border-radius:999px;padding:1px 9px;
+  box-shadow:0 2px 5px rgba(60,35,10,.3);pointer-events:none}
+.g0{left:21.6%} .g1{left:49.9%} .g2{left:78.5%}
+.t-how{position:absolute;left:4%;right:4%;bottom:7.6%;text-align:center;pointer-events:none;
+  font-size:clamp(8px,1.5vw,14px);color:#4a2a0c}
+.t-how span{background:rgba(255,252,242,.88);border-radius:999px;padding:3px 12px;
+  box-shadow:0 2px 6px rgba(60,35,10,.25)}
+.t-foot{position:absolute;left:0;right:0;bottom:1.4%;text-align:center;pointer-events:none;
+  font-size:clamp(7px,1.1vw,11px);color:#5a3312;text-shadow:0 1px 2px rgba(255,250,235,.8)}
 
 /* ====== ゲーム ====== */
 #game{display:none;flex-direction:column;height:100%}
@@ -178,19 +171,15 @@ body{
 
   <!-- タイトル -->
   <div id="title">
-    <div class="tcard">
-      <h1 class="logo">
-        <b>フテ猫の<i>つみおろし</i></b>
-        <span class="sub">よこから見た　にもつ つみあげ パズル</span>
-      </h1>
-      <div class="howto">
-        <div><span>◀ ▶</span>あるく。にもつが あれば おす</div>
-        <div><span>▲</span>となりの かべ・にもつの 上に のぼる</div>
-        <div><span>✋</span>にもつを かつぐ／おろす</div>
-        <div><span>★</span>ぜんぶに にもつを のせたら クリア</div>
-        <div><span>★</span>ぜんぶに にもつを のせたら クリア</div>
-      </div>
-      <div class="courses" id="courses"></div>
+    <div class="menuWrap">
+      <img id="menuImg" src="menu.webp" alt="フテ猫のつみおろし　やさしい・ふつう・むずかしい">
+      <button class="hit h0" data-c="0" aria-label="やさしい コースを はじめる"></button>
+      <button class="hit h1" data-c="1" aria-label="ふつう コースを はじめる"></button>
+      <button class="hit h2" data-c="2" aria-label="むずかしい コースを はじめる"></button>
+      <div class="prog g0"><span id="pg0"></span></div>
+      <div class="prog g1"><span id="pg1"></span></div>
+      <div class="prog g2"><span id="pg2"></span></div>
+      <div class="t-how"><span>◀▶ あるく・おす　／　▲ のぼる　／　✋ かつぐ・おろす</span></div>
       <div class="t-foot">© 泉正道 / フテ猫実行委員会</div>
     </div>
   </div>
@@ -793,6 +782,7 @@ function loadLevel(c,i){
   L = { w:d.w, h:d.h, wall, R, S, S0:JSON.parse(JSON.stringify(S)),
         goals:d.g.map(a=>({x:a[0], y:a[1]})), best:d.best, name:d.t,
         moves:0, lifts:0, hist:[], done:false, taunted:false };
+  stuck = false;
   L.vTop = viewTop();                       // 上の あいている空は 2ますぶんだけ 見せる
   $('stName').textContent = (i+1) + '. ' + d.t;
   $('stCourse').textContent = COURSES[c].name;
@@ -883,6 +873,7 @@ function finishAct(){
   if(isWin(L.S, L.goals)){ win(); return; }
   if(curAct && (a==='left'||a==='right'||a==='climb')) idleAnim();
   else setTimeout(() => { if(!anim && !L.done) idleAnim(); }, 450);
+  checkStuck();
   if(!L.taunted && L.moves > L.best + 8){
     L.taunted = true;
     say('kuro','フン、おれなら ' + L.best + '手で おわるけどな。');
@@ -892,21 +883,46 @@ function finishAct(){
 function undo(){
   if(busy || anim || !L || L.done || !L.hist.length) return;
   restore(L.hist.pop());
+  stuck = false;
   syncCrates(); updateHUD();
   catPivot.position.set(WX(L.S.x), WY(L.S.y)-0.5, 0);
   catPivot.rotation.y = catYaw = targetYaw = yawOf(L.S.f);
   S.undo(); idleAnim();
+  say('chappy','1つ もどしたよ。');
 }
 function resetLevel(){
   if(busy || !L) return;
   anim = null; L.done = false;
   L.S = JSON.parse(JSON.stringify(L.S0));
-  L.moves = 0; L.lifts = 0; L.hist = [];
+  L.moves = 0; L.lifts = 0; L.hist = []; stuck = false;
   syncCrates(); updateHUD();
   catPivot.position.set(WX(L.S.x), WY(L.S.y)-0.5, 0);
   catPivot.rotation.y = catYaw = targetYaw = yawOf(L.S.f);
   S.undo(); idleAnim();
   say('chappy','さいしょから やってみよう！');
+}
+
+/* ================= 詰み しらべ =================
+   高いところから おりると もどれないことがある。
+   一手ごとに「まだ クリアできるか」を しらべて、だめなら すぐ おしえる。 */
+let stuck = false;
+function checkStuck(){
+  if(!L || L.done) return;
+  setTimeout(() => {
+    if(!L || L.done || anim || busy) return;
+    const r = bfs(L.R, L.S, L.goals, 140000);
+    if(r === null){
+      if(!stuck){
+        stuck = true;
+        S.bump();
+        say('kuro','おい、このままじゃ ★に のせられないぞ。「もどす」で やりなおせ。');
+        const u = $('btnUndo');
+        u.classList.add('kf'); setTimeout(() => u.classList.remove('kf'), 2600);
+      }
+    } else if(r !== undefined){
+      stuck = false;
+    }
+  }, 40);
 }
 
 /* ================= ヒント ================= */
@@ -984,16 +1000,10 @@ function nextLevel(){
 
 /* ================= 一覧・タイトル ================= */
 function buildCourseMenu(){
-  const box = $('courses'); box.innerHTML = '';
   COURSES.forEach((c,i) => {
     const done = progress[i].filter(v=>v>0).length;
-    const b = document.createElement('button');
-    b.className = 'course'; b.dataset.c = i;
-    b.innerHTML = '<b>' + c.name + '</b><small>' + c.sub + '</small>' +
-      '<span class="bar"><i style="width:' + Math.round(done/c.lv.length*100) + '%"></i></span>' +
-      '<span class="num">' + done + ' / ' + c.lv.length + ' めん</span>';
-    b.addEventListener('click', () => { ac(); ensureBGM(); loadLevel(i, firstUndone(i)); });
-    box.appendChild(b);
+    const el = $('pg'+i);
+    if(el) el.textContent = done + ' / ' + c.lv.length + ' めん';
   });
 }
 function firstUndone(c){
@@ -1042,7 +1052,7 @@ const TOOLS = ['btnUndo','btnReset','btnHint','btnList','btnSound'];
 function paintFocus(){
   clearFocus();
   if(kmode === 'title'){
-    const cs = document.querySelectorAll('.course');
+    const cs = document.querySelectorAll('.hit');
     if(cs[kCourse]) cs[kCourse].classList.add('kf');
   } else if(kmode === 'menu'){
     $(TOOLS[kTool]).classList.add('kf');
@@ -1075,7 +1085,7 @@ addEventListener('keydown', e => {
     const n = COURSES.length;
     if(dir === 'left'){ kCourse = (kCourse+n-1)%n; paintFocus(); }
     else if(dir === 'right'){ kCourse = (kCourse+1)%n; paintFocus(); }
-    else if(k === 'Enter') document.querySelectorAll('.course')[kCourse].click();
+    else if(k === 'Enter') document.querySelectorAll('.hit')[kCourse].click();
     return;
   }
   if(kmode === 'menu'){
@@ -1113,6 +1123,14 @@ function listKey(dir,k){
   }
   paintFocus();
 }
+
+document.querySelectorAll('.hit').forEach(b => {
+  b.addEventListener('click', () => {
+    ac(); ensureBGM();
+    const i = +b.dataset.c;
+    loadLevel(i, firstUndone(i));
+  });
+});
 
 /* ================= 入力 ================= */
 $('btnHome').addEventListener('click', () => { ac(); toTitle(); });
