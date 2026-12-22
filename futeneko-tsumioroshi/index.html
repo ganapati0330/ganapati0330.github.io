@@ -86,6 +86,22 @@ body{
 .tools button.kf{outline:3px solid var(--pink);outline-offset:2px;background:var(--gold)}
 .tools button.off{opacity:.42}
 
+/* せまい画面では 上のならびを つめる。「もどす」は 下のボタンに あるので はずす */
+@media (max-width:540px){
+  #hud{gap:5px;padding-left:7px;padding-right:7px}
+  .hbtn{width:34px;height:34px}
+  .hbtn svg{width:18px;height:18px}
+  .tools{gap:4px}
+  .tools button{width:32px;height:32px;border-radius:9px}
+  .tools button svg{width:17px;height:17px}
+  .hstat{gap:5px}
+  .hstat div{min-width:34px;padding:2px 4px}
+  .hstat .vl{font-size:14px}
+  .hinfo b{font-size:11.5px}
+  .hinfo span{font-size:9px}
+  #btnUndo{display:none}
+}
+
 #stage{flex:1;position:relative;min-height:0;touch-action:none}
 #cv{position:absolute;inset:0;width:100%;height:100%;display:block}
 #loading{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
@@ -111,6 +127,16 @@ body{
 .pb b{font-size:18px;line-height:1}
 #btnCarry b{font-size:21px}
 .pb i{font-style:normal;font-size:9.5px;line-height:1;color:var(--ink-soft)}
+.pb.undo{background:rgba(255,236,244,.95);margin-left:14px}
+.pb.undo b{color:#d6487f;font-size:21px}
+.pb.undo i{color:#b03a6a}
+.pb.off{opacity:.38}
+/* 詰んだら ここを 押してほしいので 光らせる */
+.pb.ping{animation:ping 1s ease-in-out infinite}
+@keyframes ping{
+  0%,100%{box-shadow:0 4px 0 rgba(20,40,70,.22),0 6px 14px rgba(20,40,70,.18)}
+  50%{box-shadow:0 4px 0 rgba(20,40,70,.22),0 0 0 9px rgba(255,79,163,.45),0 6px 14px rgba(20,40,70,.18);background:#ffd9e8}
+}
 
 #talk{position:absolute;left:10px;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));
   display:flex;align-items:center;gap:9px;padding:6px 12px 6px 6px;
@@ -210,6 +236,7 @@ body{
         <div class="pg">
           <button class="pb" data-a="left" aria-label="ひだりへ あるく"><b>◀</b><i>あるく</i></button>
           <button class="pb" data-a="right" aria-label="みぎへ あるく"><b>▶</b><i>あるく</i></button>
+          <button class="pb undo" id="padUndo" data-a="undo" aria-label="1つ まえに もどす"><b>↩</b><i>もどす</i></button>
         </div>
         <div class="pg">
           <button class="pb" data-a="climb" aria-label="1だん のぼる"><b>▲</b><i>のぼる</i></button>
@@ -731,6 +758,12 @@ function cratePos(st, id){
   if(st.c && st.ci === id) return {x:st.x, y:st.y-1};
   return null;
 }
+function paintUndoBtn(){
+  const b = $('padUndo'); if(!b || !L) return;
+  const can = L.hist.length > 0 && !L.done;
+  b.classList.toggle('off', !can);
+  b.classList.toggle('ping', can && stuck);
+}
 function paintCarryBtn(){
   const on = !!(L && L.S.c);
   const b = $('btnCarry'), t = $('carryLbl');
@@ -738,7 +771,7 @@ function paintCarryBtn(){
   if(b) b.setAttribute('aria-label', on ? 'にもつを おろす' : 'にもつを かつぐ');
 }
 function syncCrates(){
-  paintCarryBtn();
+  paintCarryBtn(); paintUndoBtn();
   crateMesh.forEach((m,id) => {
     const p = cratePos(L.S, id);
     if(p) m.position.set(WX(p.x), WY(p.y), 0);
@@ -916,6 +949,7 @@ function checkStuck(){
         stuck = true;
         S.bump();
         say('kuro','おい、このままじゃ ★に のせられないぞ。「もどす」で やりなおせ。');
+        paintUndoBtn();
         const u = $('btnUndo');
         u.classList.add('kf'); setTimeout(() => u.classList.remove('kf'), 2600);
       }
@@ -1155,7 +1189,7 @@ $('pad').addEventListener('click', e => {
   const b = e.target.closest('.pb'); if(!b) return;
   ac(); ensureBGM();
   b.classList.add('flash'); setTimeout(() => b.classList.remove('flash'), 120);
-  act(b.dataset.a);
+  if(b.dataset.a === 'undo') undo(); else act(b.dataset.a);
 });
 
 let tx=0, ty=0, tracking=false;
