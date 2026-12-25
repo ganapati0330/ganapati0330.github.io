@@ -6,7 +6,7 @@
 import asyncio, os, sys, threading, http.server, functools, math
 from playwright.async_api import async_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PORT = 8791
+PORT = 8792
 def serve():
     class Q(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *a): pass
@@ -103,7 +103,7 @@ async def main():
         # JWW：同じ縮尺の別グループ間（ChatGPT指摘：5倍誤差）
         await ev("T.load('t_jww_groups.jww')")
         await ev("__cad.zoomTo([-10,-30,220,30]); __cad.draw()")
-        r = await ev("""(()=>{ const a=T.snap(0,0,2,2), b=T.snap(200,0,-2,2); const g=e=>__cad.DOC.ents[e].P.leaf.gi;
+        r = await ev("""(()=>{ const a=T.snap(0,0,-2,2), b=T.snap(200,0,-2,2); const g=e=>__cad.DOC.ents[e].P.leaf.gi;
               const pts=[{x:a.x,y:a.y,g:g(a.e),k:a.k},{x:b.x,y:b.y,g:g(b.e),k:b.k}]; const e=__cad.addResult('dist',pts); const R=__cad.MEAS.results.at(-1); return [e, R.value, R.basis, pts[0].g, pts[1].g]; })()""")
         check('JWW 同じ縮尺(1/500)の別グループ間 200mm → 100 m', r[0] is None and near(r[1],100,1e-9), r)
         await ev("__cad.zoomTo([240,-60,360,60]); __cad.draw()")
@@ -231,6 +231,70 @@ async def main():
         await ev("document.getElementById('txtSearch').value='地番'; document.getElementById('txtSearch').dispatchEvent(new Event('input'))")
         await pg.wait_for_timeout(300); await pg.click('#searchRes .sr')
         r = await ev("!!document.querySelector('#searchRes .sr')"); check('文字検索の結果から移動', r, r)
+
+        # ======== v1.21 追加テスト ========
+        px = "((x,y)=>{ const [X,Y]=__cad.w2s(x,y); const d=document.getElementById('cv').getContext('2d').getImageData(Math.round(X),Math.round(Y),1,1).data; return [d[0],d[1],d[2]]; })"
+        pxmax = "((x,y,k)=>{ const [X,Y]=__cad.w2s(x,y); const d=document.getElementById('cv').getContext('2d').getImageData(Math.round(X)-k,Math.round(Y)-k,2*k+1,2*k+1).data; let m=0; for(let i=0;i<d.length;i+=4) m=Math.max(m,d[i]+d[i+1]+d[i+2]); return m; })"
+        for f, word in [('t_strict.dxf','読めない'), ('t_missing.dxf','必須'), ('t_negradius.dxf','必須')]:
+            r = await ev(f"T.load('{f}').then(()=>[__cad.DOC.status, __cad.DOC.diag.map(d=>d.msg).join('|')])")
+            check(f'不正値の検出（{f}）→ 読込異常', r[0]=='err' and word in r[1], r)
+        r = await ev("T.load('t_negradius.dxf').then(()=>__cad.DOC.ents.some(e=>e.t==='CIRCLE' && e.len<0))"); check('負の半径の円は登録しない', r is False, r)
+        # 高倍率での円弧スナップ・円弧の描画
+        await ev("T.load('t_curves.dxf')")
+        r = await ev("""(()=>{ const a=0.7, x=100*Math.cos(a), y=100*Math.sin(a); __cad.zoomTo([x-0.002,y-0.002,x+0.002,y+0.002]); __cad.draw(); const s=T.snap(x,y,1,0); return s && [s.k, Math.hypot(s.x,s.y)-100, Math.hypot(s.x-x,s.y-y)]; })()""")
+        check('高倍率（4mm四方）でも円周上に厳密スナップ', r and r[0]==7 and abs(r[1])<1e-9 and r[2]<0.001, r)
+        r = await ev("(()=>{ const a=0.7; return " + pxmax + "(100*Math.cos(a),100*Math.sin(a),3); })()")
+        check('高倍率でも円が厳密な位置（±3px）に描かれる（画素検査：背景74より明るい）', r > 150, r)
+        # 4000頂点超の多角形の検証
+        r = await ev("""(()=>{ const n=4001, p=[]; for(let i=0;i<n;i++){ const a=2*Math.PI*i/n; p.push(Math.cos(a)*100, Math.sin(a)*100); } p[2*2000]=150; p[2*2000+1]=0; const t0=performance.now(); const v=__cad.validatePolygon(p); return [v, performance.now()-t0]; })()""")
+        check('4001頂点の自己交差多角形を検出', any('交差' in w for w in r[0]), r)
+        r = await ev("""(()=>{ const n=100000, p=[]; for(let i=0;i<n;i++){ const a=2*Math.PI*i/n; p.push(Math.cos(a)*1000, Math.sin(a)*1000); } const t0=performance.now(); const v=__cad.validatePolygon(p); return [v, performance.now()-t0]; })()""")
+        check('10万頂点の正常な多角形を2秒以内に検証（警告なし）', r[0]==[] and r[1] < 2000, r)
+        # 図形情報から円を記録 → CSVに円弧パラメータ
+        await ev("__cad.zoomTo([-150,-150,150,150]); __cad.draw(); __cad.MEAS.results.length=0; __cad.setMode(null)")
+        box = await ev("(()=>{const r=document.getElementById('cv').getBoundingClientRect(); return [r.left,r.top]})()")
+        X,Y = await ev("__cad.w2s(0,-100).map(v=>v/__cad.VIEW.dpr)")
+        await pg.mouse.click(box[0]+X, box[1]+Y); await pg.wait_for_timeout(80)
+        if await ev("!!document.getElementById('eiArea')"): await pg.click('#eiArea')
+        r = await ev("__cad.measCsv()"); check('CSVに円の中心・半径・角度（厳密値）を出力', '0.0000;0.0000;100.0000;' in r and '厳密値' in r, r[-400:])
+        # 参考値の区別（自己交差の面積）
+        r = await ev("(()=>{ __cad.addResult('area',[{x:500,y:0},{x:510,y:10},{x:510,y:0},{x:500,y:10}]); return [__cad.MEAS.results.at(-1).ref, __cad.measCsv().includes('参考値')]; })()")
+        check('自己交差の面積は「参考値」として区別（CSVにも区分）', r==[True,True], r)
+        # 参考値計測の許可を途中で外す
+        await ev("T.load('t_truncated.dxf')")
+        r = await ev("""(()=>{ const cb=document.getElementById('cRef'); cb.checked=true; cb.onchange(); __cad.setMode('dist'); const m1=__cad.MEAS.mode;
+              cb.checked=false; cb.onchange(); const n=__cad.MEAS.results.length; const e=__cad.addResult('dist',[{x:0,y:0},{x:1,y:0}]); return [m1, !!e, __cad.MEAS.results.length-n]; })()""")
+        check('参考値の許可を外した後は確定できない', r==['dist',True,0], r)
+        r = await ev("""(()=>{ const cb=document.getElementById('cRef'); cb.checked=true; cb.onchange(); const e=__cad.addResult('dist',[{x:0,y:0},{x:1,y:0}]); const R=__cad.MEAS.results.at(-1); cb.checked=false; cb.onchange(); return [e, R.ref]; })()""")
+        check('読込異常の図面での参考計測は「参考値」', r==[None,True], r)
+        # JWW：縮尺の異なるグループの線の交点
+        await ev("T.load('t_jww_groups.jww')")
+        await ev("__cad.zoomTo([40,-10,60,10]); __cad.draw()")
+        r = await ev("""(()=>{ const s=T.snap(50,0,3,3); const g=e=>e>=0?__cad.DOC.ents[e].P.leaf.gi:-1; const p={x:s.x,y:s.y,g:g(s.e),g2:g(s.e2),k:s.k}; const f=__cad.factorFor([p,{x:0,y:0,g:1}]); return [s.k, p.g, p.g2, !!f.block]; })()""")
+        check('JWW 縮尺の異なる線の交点は両方の縮尺を判定（確定不可）', r[0]==5 and sorted([r[1],r[2]])==[0,1] and r[3], r)
+        r = await ev("(()=>{ __cad.DOC.jw.mode=0; const f=__cad.factorFor([{g:1},{g:1}]); __cad.DOC.jw.mode='auto'; return [f.ref, f.warn.length]; })()")
+        check('JWW 指定グループと異なる縮尺の計測は参考値', r==[True,1], r)
+        # 塗りの重なり・ワイプアウトと文字/点の前後（画素検査）
+        await ev("T.load('t_order.dxf')")
+        await ev("__cad.zoomTo([-5,-5,85,45]); __cad.draw()")
+        r = await ev(px+"(7.5,5)"); check('同じ色の塗りの重なり部分が消えない（画素検査）', r[0]>200 and r[1]<60, r)
+        r = await ev(px+"(23.2,4.5)"); bg = await ev("(()=>{ const c=getComputedStyle(document.body); return [22,24,28]; })()")
+        check('ワイプアウトの前に描いた文字は隠れる（画素検査）', abs(r[0]-22)<8 and abs(r[1]-24)<8, r)
+        r = await ev(px+"(24,8)"); check('ワイプアウトの前に描いた点も隠れる（画素検査）', abs(r[0]-22)<8, r)
+        r = await ev(pxmax+"(44,5,8)"); check('ワイプアウトの後に描いた文字は表示される（画素検査）', r > 300, r)
+        r = await ev("(()=>{ const E=__cad.DOC.ents.find(e=>e.t==='HATCH' && e.curve); return E && [E.exact, Math.abs(E.area-Math.PI*50)]; })()")
+        check('曲線境界のハッチは近似値として扱う', r and r[0] is False and r[1] < 0.5, r)
+        r = await ev("__cad.DOC.ents.some(e=>e.t==='SPLINE' && e.geo.length>0 && e.len>0)"); check('スプラインを表示', r, r)
+        # 読込の中止後も内部状態（LOAD）は前の図面のまま
+        await ev("T.load('t_basic.dxf')")
+        r = await ev("""(async()=>{ let s='0\\nSECTION\\n2\\nENTITIES\\n'; const parts=[]; for(let i=0;i<300000;i++) parts.push('0\\nLINE\\n8\\n0\\n10\\n'+i+'\\n20\\n0\\n11\\n'+i+'\\n21\\n1\\n'); s+=parts.join('')+'0\\nENDSEC\\n0\\nEOF\\n';
+              const buf=new TextEncoder().encode(s).buffer; const p=__cad.loadBuffer(buf,'big_cancel2.dxf','dxf'); setTimeout(()=>{ __cad.LOAD.ctl.cancel=true; }, 600);
+              try{ await p; }catch(e){} return [__cad.DOC.name, __cad.LOAD.last.name, __cad.LOAD.info.name]; })()""")
+        check('展開中に中止しても DOC・LOAD とも前の図面のまま', r==['t_basic.dxf']*3, r)
+        r = await ev("__cad.DOC.stateKey"); check('レイヤー表示状態はファイル内容のハッシュで保存', r.startswith('cadv:ly:') and len(r)==8+40, r)
+        # PNG 下部の記載（画素で確認）
+        r = await ev("""(()=>{ __cad.exportPng(); const c=document.getElementById('cv'), g=c.getContext('2d'); const H=c.height, y=H-Math.round(13*__cad.VIEW.dpr); const d=g.getImageData(0,y,Math.min(c.width,600),1).data; let br=0; for(let i=0;i<d.length;i+=4) if(d[i]>150) br++; return br; })()""")
+        check('PNG保存時に下部へファイル名・状態を記載（画素で確認）', r > 20, r)
         check('ページのエラーなし', not errors, errors)
         await b.close()
     ng = [r for r in results if not r[1]]

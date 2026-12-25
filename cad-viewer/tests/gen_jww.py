@@ -58,7 +58,7 @@ items=[] if GROUPS else [
  lambda: sen(-50,-50,1200,-50,ly=0,gl=1),
 ]
 if GROUPS:
-    items=[lambda: sen(0,0,100,0,ly=0,gl=1), lambda: sen(100,0,200,0,ly=0,gl=2), lambda: sen(0,10,50,10,ly=0,gl=0), lambda: sen(0,20,50,20,ly=0,gl=0), lambda: enko(300,0,50,0,2*math.pi,0,1,1,ly=0,gl=1)]
+    items=[lambda: sen(0,0,100,0,ly=0,gl=1), lambda: sen(100,0,200,0,ly=0,gl=2), lambda: sen(0,10,50,10,ly=0,gl=0), lambda: sen(0,20,50,20,ly=0,gl=0), lambda: enko(300,0,50,0,2*math.pi,0,1,1,ly=0,gl=1), lambda: sen(50,-20,50,20,ly=0,gl=0)]
 for f in items: f()
 # solid
 def solid():

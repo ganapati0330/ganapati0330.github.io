@@ -81,3 +81,32 @@ for v in ['R12','R2010']:
     d.saveas(f'data/t_binary_{v}.dxf', fmt='bin')
 subprocess.check_call([sys.executable, 'gen_jww.py', 'groups'])
 print('ok v1.20')
+
+# ===== v1.21 で追加したテスト図面 =====
+src = open('data/t_basic.dxf', encoding='utf-8').read().split('\n')
+def first_entity(lines, typ):
+    for i in range(1,len(lines)):
+        if lines[i].strip()==typ and lines[i-1].strip()=='0': return i
+L = src[:]; i = first_entity(L, 'LINE')
+for j in range(i, i+40):
+    if L[j].strip()=='10': L[j+1] = '12abc'; break
+open('data/t_strict.dxf','w',encoding='utf-8').write('\n'.join(L))
+L = src[:]; i = first_entity(L, 'LINE')
+for j in range(i, i+40):
+    if L[j].strip()=='10': del L[j:j+2]; break
+open('data/t_missing.dxf','w',encoding='utf-8').write('\n'.join(L))
+L = src[:]; i = first_entity(L, 'CIRCLE')
+for j in range(i, i+40):
+    if L[j].strip()=='40': L[j+1] = '-10.0'; break
+open('data/t_negradius.dxf','w',encoding='utf-8').write('\n'.join(L))
+# 重なる塗り・ワイプアウトと文字/点の前後・曲線境界のハッチ・スプライン
+d = ezdxf.new('R2010'); d.header['$INSUNITS'] = 6; m = d.modelspace()
+for x0 in (0, 5):
+    h = m.add_hatch(color=1); h.paths.add_polyline_path([(x0,0),(x0+10,0),(x0+10,10),(x0,10)])
+m.add_text('■■', height=4, dxfattribs={'insert':(22,3)}); m.add_point((24,8))
+m.add_wipeout([(20,0),(30,0),(30,10),(20,10)])
+m.add_text('■■', height=4, dxfattribs={'insert':(42,3)})
+h = m.add_hatch(color=3); ep = h.paths.add_edge_path(); ep.add_line((60,0),(80,0)); ep.add_arc((70,0),10,0,180,ccw=True)
+m.add_spline([(0,30),(10,40),(20,30),(30,40)])
+d.saveas('data/t_order.dxf')
+print('ok v1.21')

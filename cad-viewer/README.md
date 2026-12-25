@@ -47,6 +47,6 @@ python tests/run_tests.py
 # テスト図面を作り直す場合: cd tests && python gen_testdata.py
 ```
 
-`tests/data/` の図面（`tests/gen_testdata.py` で生成）を読み込み、交点スナップ・円の面積・単位・ブロック表示・外れ値・JWW縮尺・不正なファイル・バイナリDXF・DWG変換・マウス操作など75項目を正解値と照合します。
+`tests/data/` の図面（`tests/gen_testdata.py` で生成）を読み込み、交点スナップ・円の面積・単位・ブロック表示・外れ値・JWW縮尺・不正なファイル・バイナリDXF・DWG変換・マウス操作など98項目を正解値と照合します（画素単位の描画検査を含む）。
 
 © 泉正道
