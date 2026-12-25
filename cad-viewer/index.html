@@ -3,10 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CADビューア v1.21</title>
+<title>CADビューア v1.22</title>
 <!--
   CADビューア（DXF / DWG / JWW 閲覧・計測ツール）単一HTML
   ─ 変更履歴 ─
+  v1.22 (2026-12-26) 外部レビュー4回目（9.1点）の残課題を修正
+    ・図形情報の選択も円弧は厳密な距離で判定（高倍率でも円を選択できる）
+    ・JWW：縮尺が混在する図面で、図形にスナップしていない点だけの計測は「参考値」
+    ・crypto.subtle が使えない環境でもファイル内容のハッシュ（FNV-1a）でレイヤー表示状態を識別
+    ・CSVの値・座標・円弧パラメータを丸めずに出力
   v1.21 (2026-12-26) 外部レビュー3回目の指摘に対応（境界条件と状態管理）
     ・円・円弧は Path2D の arc() で厳密に描画（拡大しても線とスナップ位置が一致）。円弧のスナップ候補は折れ線とのずれ分だけ広げて探し、厳密な距離で判定
     ・面積の形状検証を格子で高速化し、頂点数の上限なしで実行。交差・接触・重なり・面積ゼロの図形の面積は「参考値」として区別
@@ -171,7 +176,7 @@ button.pri{background:var(--ac);border-color:var(--ac);color:#08111d;font-weight
 <body>
 <div id="tb">
   <button id="bSide" title="サイドバーの表示／非表示">☰</button>
-  <span class="ttl">CADビューア <span style="color:var(--tx2);font-weight:400">v1.21</span></span>
+  <span class="ttl">CADビューア <span style="color:var(--tx2);font-weight:400">v1.22</span></span>
   <button id="bOpen" title="DXF / DWG / JWW を開く（ドラッグ＆ドロップでも可）">📂 開く</button>
   <input id="file" type="file" accept=".dxf,.dwg,.jww,.jwc" style="display:none">
   <div class="sep"></div>
@@ -296,7 +301,7 @@ button.pri{background:var(--ac);border-color:var(--ac);color:#08111d;font-weight
 /* =====================================================================
    基本ユーティリティ
    ===================================================================== */
-const APP_VER = '1.21';
+const APP_VER = '1.22';
 const $ = id => document.getElementById(id);
 const FONT_FAMILY = '"MS Gothic","Meiryo","Yu Gothic",monospace';
 const FONT_SERIF = '"MS Mincho","Yu Mincho","Hiragino Mincho ProN",serif';
@@ -1819,6 +1824,12 @@ function showError(msg){
 function alertBox(msg){
   const t = $('tip'); t.innerHTML = '⛔ '+escapeHtml(msg)+'<span class="x" onclick="this.parentNode.style.display=\'none\'">✕</span>'; t.style.display='block';
 }
+/* crypto.subtle が使えない環境（file:// など）用のハッシュ（FNV-1a を2系統、64bit） */
+function fnvHash(u8){
+  let a = 0x811c9dc5, b = 0x01000193 ^ 0x5bd1e995;
+  for(let i=0;i<u8.length;i++){ a ^= u8[i]; a = Math.imul(a, 16777619); b ^= u8[i]; b = Math.imul(b, 0x5bd1e995) ^ (b >>> 15); }
+  return 'fnv' + (a>>>0).toString(16).padStart(8,'0') + (b>>>0).toString(16).padStart(8,'0') + '-' + u8.length;
+}
 async function loadBuffer(buf, name, ext, opts){
   opts = opts || {};
   const u8 = new Uint8Array(buf);
@@ -1841,7 +1852,7 @@ async function loadBuffer(buf, name, ext, opts){
       info.fmt = 'DXF';
       const d = await dxfTokens(u8, opts.enc, ctl); info.enc = d.enc; info.encForced = !!opts.enc; if(d.binary) info.binary = true; ctx = await parseDXF(d.tok, info, ctl);
     }
-    try { const h = await crypto.subtle.digest('SHA-1', buf); info.hash = [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join(''); } catch(e){ info.hash = name+':'+buf.byteLength; }
+    try { const h = await crypto.subtle.digest('SHA-1', buf); info.hash = [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join(''); } catch(e){ info.hash = fnvHash(new Uint8Array(buf)); }
     const space = (!ctx.hasModel && ctx.spaces.length>1) ? ctx.spaces[1].key : 'model';
     // 図面データの作成が最後まで成功したときだけ、表示中の図面（DOC・LOAD）を切り替える
     await buildDoc(space, ctl, performance.now()-t0, opts.keepUnit, {ctx, info, last:{buf, name, ext}});
@@ -1929,7 +1940,8 @@ function factorFor(pts){
   let g, block = null, ref = false;
   if(jw.mode==='auto'){
     if(scales.length===1) g = gs[0];
-    else if(scales.length===0){ g = jw.def; if(pts.length) warn.push('図形にスナップしていない点だけで計測したため、既定のグループ'+hx(g)+'（1/'+fmtScale(jwGroupScale(g))+'）の縮尺で換算しました'); }
+    else if(scales.length===0){ g = jw.def; if(pts.length){ warn.push('図形にスナップしていない点だけで計測したため、既定のグループ'+hx(g)+'（1/'+fmtScale(jwGroupScale(g))+'）の縮尺で換算しました');
+        if(new Set(jw.groups.map(x=>x.sc)).size > 1) ref = true; } }
     else { g = gs[0]; block = '縮尺の異なるグループ（'+gs.map(x=>hx(x)+':1/'+fmtScale(jwGroupScale(x))).join('、')+'）の図形をまたいでいるため、実寸に換算できません。「単位」ボタンで計測に使うグループを指定してください'; }
     if(!block && scales.length===1 && unknown) warn.push('スナップしていない点はグループ'+hx(g)+'の縮尺で換算しています');
   } else {
@@ -2340,9 +2352,14 @@ function findSnap(X, Y){
 function pickCandidates(X, Y){
   if(!DOC) return [];
   const r = 10*VIEW.dpr/VIEW.s, [wx,wy] = s2w(X,Y);
-  const segs = nearbySegs(wx, wy, r, true, 3000); if(!segs) return [];
+  const segs = nearbySegs(wx, wy, r + (DOC.smax||0), true, 3000); if(!segs) return [];
   const g = DOC.seg.g, best = new Map();
-  for(const s of segs){ const e = DOC.seg.e[s]; const d = distSeg(wx,wy,g[4*s],g[4*s+1],g[4*s+2],g[4*s+3]).d + ((DOC.seg.f[s]&2)?r*0.3:0); if(!best.has(e) || d < best.get(e)) best.set(e, d); }
+  for(const s of segs){ const e = DOC.seg.e[s], a = DOC.seg.a[s];
+    let d;
+    if(a >= 0){ const q = arcNearest(DOC.arcs[a], wx, wy); if(!q) continue; d = Math.hypot(q[0]-wx, q[1]-wy); }   // 円弧は厳密な距離
+    else d = distSeg(wx,wy,g[4*s],g[4*s+1],g[4*s+2],g[4*s+3]).d;
+    if(d > r) continue;
+    d += ((DOC.seg.f[s]&2)?r*0.3:0); if(!best.has(e) || d < best.get(e)) best.set(e, d); }
   for(const p of DOC.points){ if(!p.P.vis) continue; const d = Math.hypot(p.x-wx,p.y-wy); if(d < r && (!best.has(p.e) || d < best.get(p.e))) best.set(p.e, d); }
   return [...best.entries()].sort((a,b)=>a[1]-b[1]).map(x=>x[0]);
 }
@@ -2737,13 +2754,13 @@ function measRows(meta){
   MEAS.results.forEach((r,i)=>{
     const d = measDesc(r), isArea = r.type==='area'||r.type==='earea';
     let pts;
-    if(r.rings) pts = r.rings.map(rg=>{ const o=[]; for(let k=0;k<rg.length;k+=2) o.push((rg[k]*r.f).toFixed(4)+';'+(rg[k+1]*r.f).toFixed(4)); return o.join(' '); }).join(' | ');
-    else pts = r.pts.map(p=>(p.x*r.f).toFixed(4)+';'+(p.y*r.f).toFixed(4)).join(' ');
+    if(r.rings) pts = r.rings.map(rg=>{ const o=[]; for(let k=0;k<rg.length;k+=2) o.push(String(rg[k]*r.f)+';'+String(rg[k+1]*r.f)); return o.join(' '); }).join(' | ');
+    else pts = r.pts.map(p=>String(p.x*r.f)+';'+String(p.y*r.f)).join(' ');
     const nv = r.rings ? r.rings.reduce((a,rg)=>a+rg.length/2,0) : r.pts.length;
-    const arcs = (r.arcs||[]).map(A=>[(A[0]*r.f).toFixed(4),(A[1]*r.f).toFixed(4),(A[2]*r.f).toFixed(4),(A[3]*180/Math.PI).toFixed(6),(A[4]*180/Math.PI).toFixed(6)].join(';')).join(' ');
-    rows.push([i+1, r.ref?'参考値':'計測値', d.k, {n: isArea ? r.value.toFixed(3) : r.value.toFixed(4)}, isArea?'m2':'m', r.basis, r.unitState||'', r.accuracy||'', r.warn.join(' / '),
+    const arcs = (r.arcs||[]).map(A=>[A[0]*r.f, A[1]*r.f, A[2]*r.f, A[3]*180/Math.PI, A[4]*180/Math.PI].map(v=>String(v)).join(';')).join(' ');
+    rows.push([i+1, r.ref?'参考値':'計測値', d.k, {n: String(r.value)}, isArea?'m2':'m', r.basis, r.unitState||'', r.accuracy||'', r.warn.join(' / '),
       STATUS_JA[r.status]||'', r.space==='model'?'モデル空間':r.space, r.time.toLocaleString('ja-JP'), r.file||'', r.layer||'', (r.snaps||[]).join(' '), {n:nv}, pts, arcs]);
-    if(r.type==='area') rows.push(['', '', '　周長', {n:r.per.toFixed(4)}, 'm', '', '', '', '', '', '', '', '', '', '', '', '', '']);
+    if(r.type==='area') rows.push(['', '', '　周長', {n:String(r.per)}, 'm', '', '', '', '', '', '', '', '', '', '', '', '', '']);
   });
   return rows;
 }
@@ -2798,7 +2815,7 @@ view.addEventListener('drop', ev=>{ ev.preventDefault(); $('drop').classList.rem
 window.addEventListener('resize', resize);
 resize(); renderMeasPanel();
 /* テスト用フック */
-window.__cad = {measCsv, pickCandidates, setSolo, exportPng, perpFoot, nearbyPrims, validatePolygon, get SOLO(){return SOLO;}, loadBuffer, get DOC(){return DOC;}, VIEW, MEAS, fitView, draw, findSnap, pickEntity, setMode, addResult, factorFor, coordFactor,
+window.__cad = {fnvHash, measCsv, pickCandidates, setSolo, exportPng, perpFoot, nearbyPrims, validatePolygon, get SOLO(){return SOLO;}, loadBuffer, get DOC(){return DOC;}, VIEW, MEAS, fitView, draw, findSnap, pickEntity, setMode, addResult, factorFor, coordFactor,
   setUnit(f, name){ DOC.unit = {state:'manual', f, name:name||'test'}; afterUnitChange(); }, w2s, s2w, buildDoc, LOAD, measRows, layersChanged, zoomTo};
 </script>
 </body>

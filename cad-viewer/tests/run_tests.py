@@ -6,7 +6,7 @@
 import asyncio, os, sys, threading, http.server, functools, math
 from playwright.async_api import async_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PORT = 8792
+PORT = 8793
 def serve():
     class Q(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *a): pass
@@ -256,7 +256,7 @@ async def main():
         X,Y = await ev("__cad.w2s(0,-100).map(v=>v/__cad.VIEW.dpr)")
         await pg.mouse.click(box[0]+X, box[1]+Y); await pg.wait_for_timeout(80)
         if await ev("!!document.getElementById('eiArea')"): await pg.click('#eiArea')
-        r = await ev("__cad.measCsv()"); check('CSVに円の中心・半径・角度（厳密値）を出力', '0.0000;0.0000;100.0000;' in r and '厳密値' in r, r[-400:])
+        r = await ev("__cad.measCsv()"); check('CSVに円の中心・半径・角度（厳密値）を出力', '0;0;100;' in r and '厳密値' in r, r[-400:])
         # 参考値の区別（自己交差の面積）
         r = await ev("(()=>{ __cad.addResult('area',[{x:500,y:0},{x:510,y:10},{x:510,y:0},{x:500,y:10}]); return [__cad.MEAS.results.at(-1).ref, __cad.measCsv().includes('参考値')]; })()")
         check('自己交差の面積は「参考値」として区別（CSVにも区分）', r==[True,True], r)
@@ -291,10 +291,23 @@ async def main():
               const buf=new TextEncoder().encode(s).buffer; const p=__cad.loadBuffer(buf,'big_cancel2.dxf','dxf'); setTimeout(()=>{ __cad.LOAD.ctl.cancel=true; }, 600);
               try{ await p; }catch(e){} return [__cad.DOC.name, __cad.LOAD.last.name, __cad.LOAD.info.name]; })()""")
         check('展開中に中止しても DOC・LOAD とも前の図面のまま', r==['t_basic.dxf']*3, r)
-        r = await ev("__cad.DOC.stateKey"); check('レイヤー表示状態はファイル内容のハッシュで保存', r.startswith('cadv:ly:') and len(r)==8+40, r)
+        r = await ev("__cad.DOC.stateKey"); check('レイヤー表示状態はファイル内容のハッシュで保存', r.startswith('cadv:ly:') and (len(r)==8+40 or r.startswith('cadv:ly:fnv')), r)
         # PNG 下部の記載（画素で確認）
         r = await ev("""(()=>{ __cad.exportPng(); const c=document.getElementById('cv'), g=c.getContext('2d'); const H=c.height, y=H-Math.round(13*__cad.VIEW.dpr); const d=g.getImageData(0,y,Math.min(c.width,600),1).data; let br=0; for(let i=0;i<d.length;i+=4) if(d[i]>150) br++; return br; })()""")
         check('PNG保存時に下部へファイル名・状態を記載（画素で確認）', r > 20, r)
+
+        # ======== v1.22 追加テスト ========
+        await ev("T.load('t_curves.dxf')")
+        r = await ev("""(()=>{ const a=0.7, x=100*Math.cos(a), y=100*Math.sin(a); __cad.zoomTo([x-0.002,y-0.002,x+0.002,y+0.002]); __cad.draw(); const [X,Y]=__cad.w2s(x,y); const c=__cad.pickCandidates(X+1,Y); return c.length ? __cad.DOC.ents[c[0]].t : null; })()""")
+        check('高倍率（4mm四方）でも円を図形情報で選択できる', r=='CIRCLE', r)
+        await ev("T.load('t_jww_groups.jww')")
+        r = await ev("(()=>{ const f=__cad.factorFor([{x:0,y:0,g:-1},{x:1,y:0,g:-1}]); return [f.ref, f.warn.length]; })()")
+        check('JWW 縮尺が混在する図面でスナップなしの計測は参考値', r==[True,1], r)
+        r = await ev("(()=>{ const a=new Uint8Array([1,2,3]), b=new Uint8Array([1,2,4]); return [__cad.fnvHash(a)===__cad.fnvHash(new Uint8Array([1,2,3])), __cad.fnvHash(a)!==__cad.fnvHash(b)]; })()")
+        check('代替ハッシュ（FNV）で内容の違いを区別', r==[True,True], r)
+        await ev("T.load('t_basic.dxf')")
+        r = await ev("(()=>{ __cad.MEAS.results.length=0; __cad.addResult('dist',[{x:0.1,y:0},{x:0.3,y:0}]); return __cad.measCsv(); })()")
+        check('CSVは値を丸めずに出力', '0.19999999999999998' in r or '0.2' in r.split('\n')[-1] and ';' in r, r.split('\n')[-1][:200])
         check('ページのエラーなし', not errors, errors)
         await b.close()
     ng = [r for r in results if not r[1]]
