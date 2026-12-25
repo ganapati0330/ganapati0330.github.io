@@ -1,4 +1,5 @@
-import struct, math
+import struct, math, sys
+GROUPS = len(sys.argv)>1 and sys.argv[1]=='groups'
 VER=600
 out=bytearray()
 def u8(v): out.extend(struct.pack('<B',v))
@@ -13,7 +14,7 @@ def s(t):
     out.extend(b)
 out.extend(b'JwwData.'); u32(VER); s('テスト図面メモ'); u32(3); u32(0)
 for g in range(16):
-    u32(2 if g!=5 else 0); u32(0); f64(100.0 if g==0 else (1.0 if g==1 else 50.0)); u32(0)
+    u32(2 if g!=5 else 0); u32(0); f64((100.0 if g==0 else 500.0) if GROUPS else (100.0 if g==0 else (1.0 if g==1 else 50.0))); u32(0)
     for l in range(16): u32(2 if not (g==0 and l==9) else 0); u32(0)
 pad(14*4+5*4+4+4+16+8+4+4+8+16+16)
 for g in range(16):
@@ -44,7 +45,7 @@ def moji_body(x1,y1,x2,y2,sx,sy,ang,txt,**k): base(**k); [f64(v) for v in (x1,y1
 def moji(*a,**k): tag('CDataMoji'); moji_body(*a,**k)
 ents=[]
 # 1000x600 paper mm at 1/100 => 100m x 60m
-items=[
+items=[] if GROUPS else [
  lambda: sen(0,0,1000,0,ly=0), lambda: sen(1000,0,1000,600,ly=0), lambda: sen(1000,600,0,600,ly=0), lambda: sen(0,600,0,0,ly=0),
  lambda: sen(0,-100,1000,-100,ps=2,pc=3,ly=0),
  lambda: enko(500,300,100,0,2*math.pi,0,1,1,pc=5,ly=1),
@@ -56,27 +57,29 @@ items=[
  lambda: sen(0,0,50,50,ly=9),
  lambda: sen(-50,-50,1200,-50,ly=0,gl=1),
 ]
+if GROUPS:
+    items=[lambda: sen(0,0,100,0,ly=0,gl=1), lambda: sen(100,0,200,0,ly=0,gl=2), lambda: sen(0,10,50,10,ly=0,gl=0), lambda: sen(0,20,50,20,ly=0,gl=0), lambda: enko(300,0,50,0,2*math.pi,0,1,1,ly=0,gl=1)]
 for f in items: f()
 # solid
 def solid():
     tag('CDataSolid'); base(pc=10,ly=1); [f64(v) for v in (1100,200, 1300,400, 1300,200, 1100,400)]; u32(0x0000FF)  # x1,y1,x4,y4,x2,y2,x3,y3 ; red
-solid()
+if not GROUPS: solid()
 # dimension
 def sunpou():
     tag('CDataSunpou'); base(ly=0)
     sen_body(0,-50,1000,-50,ly=0); moji_body(480,-45,520,-45,3,3,0,'100000',ly=0)
     u16(0); sen_body(0,0,0,-55,ly=0); sen_body(1000,0,1000,-55,ly=0)
     for (x,y) in ((0,-50),(1000,-50),(0,0),(1000,0)): ten_body(x,y,ly=0)
-sunpou()
+if not GROUPS: sunpou()
 # block insert
 def blockins(x,y,ang):
     tag('CDataBlock'); base(ly=1); f64(x);f64(y);f64(1);f64(1);f64(ang); u32(7)
-blockins(1400,600,0); blockins(1500,600,math.pi/4)
-NMAIN=len(items)+1+1+2
+if not GROUPS: blockins(1400,600,0); blockins(1500,600,math.pi/4)
+NMAIN=len(items)+(0 if GROUPS else 1+1+2)
 out[HDR:HDR]=struct.pack('<H',NMAIN)
 # block list
 u16(1)
 tag('CDataList'); base(); u32(7); u32(1); u32(0); s('マーク')
 u16(3)
 sen(-20,0,20,0,pc=6); sen(0,-20,0,20,pc=6); enko(0,0,15,0,2*math.pi,0,1,1,pc=6)
-open('data/t_jww.jww','wb').write(out); print(len(out))
+open('data/t_jww_groups.jww' if GROUPS else 'data/t_jww.jww','wb').write(out); print(len(out))
