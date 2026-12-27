@@ -706,6 +706,7 @@ async function parseDXF(tok, info, ctl){
           const rings = h.rings.map(rg=>{ const a=[]; for(let k=0;k<rg.length;k+=2) pushPt(a,Mo,rg[k],rg[k+1]); return a; });
           const E = B.ent(t, R.L); E.closed = true; const kh=simScale(Mo), det=Math.abs(Mo[0]*Mo[3]-Mo[1]*Mo[2]); E.area = Math.abs(h.rings.reduce((s,g,i)=>s+(h.dep[i]%2?-1:1)*Math.abs(ringSignedArea(g)+(g.dA||0)),0))*det; E.exactA = true;
           if(kh){ E.len = h.rings.reduce((s,g)=>s+g.len,0)*kh; E.exact = true; } else E.len = rings.reduce((s,a)=>s+flatLen(a,true),0); E.pattern = h.name; E.rings = rings; if(h.curvy) E.curve = true;
+          if(h.gap){ E.gap = h.gap*Math.sqrt(det); gapN++; }
           const hc = h.rings.map(q=>q.cv ? mapCurve(q.cv, Mo) : null), pick = () => rings.forEach((a,i)=>{ if(hc[i]) B.pickCurve(E,hc[i]); else B.pickRing(E,a,true); });
           if(rings.length>1 && crossT<2000){ const t0=performance.now(); E.cross = ringsCross(rings); crossT += performance.now()-t0; if(E.cross && isHardIssue(E.cross)) crossN++; }
           if(h.solid){ B.fill(E,R.c,h.grad?0.45:1,rings,true,false,h.dep,hc); pick(); }
@@ -741,9 +742,9 @@ async function parseDXF(tok, info, ctl){
     }
     /* 曲線を含む輪郭：折れ線は下書き、面積・長さ・拡大表示・選択は曲線の式から */
     function useCurve(ring, C){ for(let i=0;i<C.p.length-2;i++) ring.push(C.p[i]); ring.dA = curveBow(C); ring.len = curveLen(C); ring.cv = C; }
-    let crossT = 0, crossN = 0;
+    let crossT = 0, crossN = 0, gapN = 0;
     function parseHatch(r){
-      let k=r.s; const end=r.e, rings=[], fams=[]; let solid=0, grad=0, name='', curvy=false, got=0, np=0, ended=false;
+      let k=r.s; const end=r.e, rings=[], fams=[]; let solid=0, grad=0, name='', curvy=false, got=0, np=0, ended=false, gap=0;
       let isl=0; for(let q=end-1;q>=r.s;q--) if(C[q]===75){ isl=num(q)|0; break; }
       while(k<end && C[k]!==91){ if(C[k]===70) solid=num(k)|0; else if(C[k]===2) name=str(k); k++; }
       for(let q=k;q<end;q++) if(C[q]===450) grad=1;
@@ -784,7 +785,7 @@ async function parseDXF(tok, info, ctl){
                 const cv = nurbsCurve(deg|0, kn, cp, w.length===nc && w.some(z=>z!==w[0]) ? w : null); if(!cv) throw new Error('スプラインが不正'); parts.push(cv);
               }
             }
-            if(parts.length){ const Cv = joinCurve(parts); useCurve(ring, Cv); if(!curved) ring.cv = null; }
+            if(parts.length){ const Cv = joinCurve(parts); useCurve(ring, Cv); if(!curved) ring.cv = null; if(Cv.gap) gap = Math.max(gap, Cv.gap); }
           }
           got++; if(ring.length>=6) rings.push(ring);
         }
@@ -804,7 +805,7 @@ async function parseDXF(tok, info, ctl){
       // 島の扱い：0=通常（交互） 1=外側のみ 2=島を無視。表示・模様・面積のすべてに同じ輪郭を使う
       let use = rings, dep = ringDepths(rings); if(!dep){ hatchMany++; return {rings:[], solid, grad, fams, name, short:got!==np}; }
       if(isl && rings.length > 1){ const keep = rings.map((g,i)=> isl===2 ? dep[i]===0 : dep[i]<=1); use = rings.filter((g,i)=>keep[i]); dep = dep.filter((g,i)=>keep[i]); if(use.length !== rings.length) islandSel++; }
-      return {short: got!==np, dep, rings:use, solid, grad, fams, name, curvy};
+      return {gap, short: got!==np, dep, rings:use, solid, grad, fams, name, curvy};
     }
 
     const sp = spaces.find(x=>x.key===space) || spaces[0], list = sp.list;
@@ -860,6 +861,7 @@ async function parseDXF(tok, info, ctl){
     if(bad.size) B.warn('err', `必須の値が欠けている、または値の範囲が不正な図形 ${[...bad.values()].reduce((a,b)=>a+b,0)}件（${[...bad].map(([t,n])=>t+':'+n).join('、')}）を表示から除外しました`);
     if(short.size) B.warn('err', `宣言された頂点・境界などの数と、実際のデータの数が合わない図形 ${[...short.values()].reduce((a,b)=>a+b,0)}件（${[...short].map(([t,n])=>t+':'+n).join('、')}）があります。形や面積が元の図面と違うおそれがあります`);
     if(hatchErr) B.warn('err', `境界を正しく読み取れないハッチが ${hatchErr}件あります（一部の境界を省略）。面積が正しくないおそれがあります`);
+    if(gapN) B.warn('warn', `境界が途中で切れているハッチ ${gapN}件があります。切れた部分を直線でつないで表示しています。塗りの範囲と面積が正しくない可能性があります（面積は「参考値」になります）`);
     if(crossN) B.warn('warn', `輪郭どうしが重なっているハッチ ${crossN}件があります。塗りの範囲と面積が正しくない可能性があります（面積は「参考値」になります）`);
     if(hatchMany) B.warn('err', `輪郭が複雑すぎるハッチ ${hatchMany}件は表示していません`);
     if(clipBad) B.warn('warn', `切り抜き（XCLIP）を反映できないブロック ${clipBad}件は、切り抜かずに表示しています。元の図面では隠れている部分が見えている可能性があります`);

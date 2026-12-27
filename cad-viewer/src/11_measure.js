@@ -174,6 +174,7 @@ function showEntityInfo(id, cand){
   const P = E.P, lay = P.leaf.label, rows = [];
   const rings = []; for(const g of E.geo){ if(g.p && !g.sg) rings.push({p:g.p, cl:!!g.cl}); else if(g.rs) g.rs.forEach(r=>rings.push({p:r, cl:true})); }
   const issues = E.closed && E.area!=null ? [...new Set((E.rings ? E.rings : rings.filter(r=>r.cl).map(r=>r.p)).flatMap(p=>validatePolygon(p)))] : [];
+  if(E.gap) issues.push('境界が途中で切れているため、直線でつないでいます');
   if(E.rings && E.rings.length>1){ if(E.cross === undefined) E.cross = ringsCross(E.rings); if(E.cross) issues.push(E.cross); }
   const okA = E.exact || E.exactA, cut = partHidden(E);
   rows.push(['種類', tName(E.t) + (E.pattern ? '（'+E.pattern+'）' : '')]);

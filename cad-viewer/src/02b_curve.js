@@ -29,11 +29,17 @@ function bulgeCurve(v, closed, M){
 /* 直線・円弧・スプラインをつないだ閉じた輪郭（ハッチ境界）を1本の曲線にまとめる。parts：{at, ts} */
 function joinCurve(parts){
   const P=[], add = q => P.push(q), pt = (q,e) => q.at(e ? q.ts[q.ts.length-1] : q.ts[0]), line = (a,b) => ({at:u=>[a[0]+(b[0]-a[0])*u, a[1]+(b[1]-a[1])*u, b[0]-a[0], b[1]-a[1]], ts:[0,1]});
-  parts.forEach((q,i)=>{ if(i){ const a=pt(P[P.length-1],1), b=pt(q,0); if(Math.hypot(a[0]-b[0],a[1]-b[1])>1e-9) add(line(a,b)); } add(q); });
+  const D = (a,b) => Math.hypot(a[0]-b[0],a[1]-b[1]), flip = q => { const s=q.ts[0]+q.ts[q.ts.length-1]; return {at:u=>{ const v=q.at(s-u); return [v[0],v[1],-v[2],-v[3]]; }, ts:Array.from(q.ts, t=>s-t).reverse()}; };
+  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity; for(const q of parts) for(const t of q.ts){ const v=q.at(t); x0=Math.min(x0,v[0]);x1=Math.max(x1,v[0]);y0=Math.min(y0,v[1]);y1=Math.max(y1,v[1]); }
+  const tol = Math.max(x1-x0,y1-y0)*1e-5; let gap = 0;       // これより大きい隙間は「境界の欠落」として知らせる
+  parts = parts.slice();     // 向きが逆に記録された辺は、つながる向きにそろえる
+  if(parts.length>1){ const [p,q]=parts, e=pt(p,1), s=pt(p,0), near=z=>Math.min(D(z,pt(q,0)),D(z,pt(q,1))); if(near(e)>tol && near(s)<=tol) parts[0]=flip(p); }
+  for(let i=1;i<parts.length;i++){ const e=pt(parts[i-1],1); if(D(e,pt(parts[i],0))>tol && D(e,pt(parts[i],1))<=tol) parts[i]=flip(parts[i]); }
+  parts.forEach((q,i)=>{ gap = Math.max(gap, D(pt(q,1), pt(parts[(i+1)%parts.length],0))); if(i){ const a=pt(P[P.length-1],1), b=pt(q,0); if(Math.hypot(a[0]-b[0],a[1]-b[1])>1e-9) add(line(a,b)); } add(q); });
   { const a=pt(P[P.length-1],1), b=pt(P[0],0); if(Math.hypot(a[0]-b[0],a[1]-b[1])>1e-9) add(line(a,b)); }
   const ts=[0]; P.forEach((q,i)=>{ const z=q.ts, T=z[z.length-1]-z[0]; for(let k=1;k<z.length;k++) ts.push(k===z.length-1 ? i+1 : i+(z[k]-z[0])/T); });
   const at = t => { const i=Math.max(0,Math.min(P.length-1,Math.floor(t))), q=P[i], a=q.ts[0], T=q.ts[q.ts.length-1]-a, v=q.at(a+(t-i)*T); return [v[0],v[1],v[2]*T,v[3]*T]; };
-  return makeCurve(at, ts);
+  const J = makeCurve(at, ts); J.gap = gap>tol ? gap : 0; return J;
 }
 /* NURBS（de Boor。最後の段から微分も求める）。値が不正なら null */
 function nurbsCurve(deg, knots, cp, w){
@@ -200,5 +206,9 @@ function partHidden(E){
     for(let i=0;i<last;i+=st){ const j=(i+1)%n, ax=p[2*i],ay=p[2*i+1],bx=p[2*j],by=p[2*j+1], dx=bx-ax, dy=by-ay, l2=dx*dx+dy*dy, ts=[0,1]; if(performance.now()-t0>800) return true;
       for(const r of rs){ const k=r.length/2; for(let q=0;q<k;q++){ const z=(q+1)%k, h=segInter(ax,ay,bx,by,r[2*q],r[2*q+1],r[2*z],r[2*z+1]); if(h && l2>0) ts.push(((h[0]-ax)*dx+(h[1]-ay)*dy)/l2); } }
       ts.sort((a,b)=>a-b); for(let q=0;q+1<ts.length;q++) if(ts[q+1]-ts[q]>1e-9){ const t=(ts[q]+ts[q+1])/2; if(covered(E, ax+dx*t, ay+dy*t)) return true; } } }
+  // 塗りの内側だけが隠れる場合（輪郭には触れないワイプアウト）
+  const reg = E.rings || E.geo.filter(o=>o.rs).flatMap(o=>o.rs); if(!reg.length) return false;
+  for(const r of rs){ const n=r.length/2, s=ringSignedArea(r)<0?-1:1; for(let i=0;i<n;i++){ const j=(i+1)%n, dx=r[2*j]-r[2*i], dy=r[2*j+1]-r[2*i+1], x=(r[2*i]+r[2*j])/2-dy*s*1e-6, y=(r[2*i+1]+r[2*j+1])/2+dx*s*1e-6;
+    if(covered(E,x,y)){ let d=0; for(const q of reg) if(pointInRing(x,y,q)) d++; if(d%2) return true; } if(performance.now()-t0>800) return true; } }
   return false;
 }

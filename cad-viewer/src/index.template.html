@@ -3,10 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CADビューア v1.60</title>
+<title>CADビューア v1.61</title>
 <!--
   CADビューア（DXF / DWG / JWW 閲覧・計測ツール）単一HTML
   ─ 変更履歴 ─
+  v1.61 (2026-12-28) ハッチの境界が途中で切れているとき、診断で知らせて面積を参考値に。
+    塗りの内側だけがワイプアウトで隠れる場合も「隠れた部分も含む値」と表示
   v1.60 (2026-12-28) 3回目の外部レビューで再現した不具合の修正
     ・ハッチ：輪郭どうしの重なり（辺が一部だけ重なる場合を含む）を検出し、面積を参考値に。読込診断でも通知。
       曲線の輪郭も、拡大時に塗り・選択位置を元の式から計算
@@ -102,7 +104,7 @@
 <body>
 <div id="tb">
   <button id="bSide" title="サイドバーの表示／非表示">☰</button>
-  <span class="ttl">CADビューア <span style="color:var(--tx2);font-weight:400">v1.60</span></span>
+  <span class="ttl">CADビューア <span style="color:var(--tx2);font-weight:400">v1.61</span></span>
   <button id="bOpen" title="DXF / DWG / JWW を開く（ドラッグ＆ドロップでも可）">📂 開く</button>
   <input id="file" type="file" accept=".dxf,.dwg,.jww,.jwc" style="display:none">
   <div class="sep"></div>

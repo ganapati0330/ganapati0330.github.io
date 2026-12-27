@@ -3,10 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CADビューア v1.60</title>
+<title>CADビューア v1.61</title>
 <!--
   CADビューア（DXF / DWG / JWW 閲覧・計測ツール）単一HTML
   ─ 変更履歴 ─
+  v1.61 (2026-12-28) ハッチの境界が途中で切れているとき、診断で知らせて面積を参考値に。
+    塗りの内側だけがワイプアウトで隠れる場合も「隠れた部分も含む値」と表示
   v1.60 (2026-12-28) 3回目の外部レビューで再現した不具合の修正
     ・ハッチ：輪郭どうしの重なり（辺が一部だけ重なる場合を含む）を検出し、面積を参考値に。読込診断でも通知。
       曲線の輪郭も、拡大時に塗り・選択位置を元の式から計算
@@ -216,7 +218,7 @@ button.pri{background:var(--ac);border-color:var(--ac);color:#08111d;font-weight
 <body>
 <div id="tb">
   <button id="bSide" title="サイドバーの表示／非表示">☰</button>
-  <span class="ttl">CADビューア <span style="color:var(--tx2);font-weight:400">v1.60</span></span>
+  <span class="ttl">CADビューア <span style="color:var(--tx2);font-weight:400">v1.61</span></span>
   <button id="bOpen" title="DXF / DWG / JWW を開く（ドラッグ＆ドロップでも可）">📂 開く</button>
   <input id="file" type="file" accept=".dxf,.dwg,.jww,.jwc" style="display:none">
   <div class="sep"></div>
@@ -352,7 +354,7 @@ button.pri{background:var(--ac);border-color:var(--ac);color:#08111d;font-weight
 /* =====================================================================
    基本ユーティリティ
    ===================================================================== */
-const APP_VER = '1.60';
+const APP_VER = '1.61';
 const $ = id => document.getElementById(id);
 const FONT_FAMILY = '"MS Gothic","Meiryo","Yu Gothic",monospace';
 const FONT_SERIF = '"MS Mincho","Yu Mincho","Hiragino Mincho ProN",serif';
@@ -851,7 +853,7 @@ function arcArcInter(A, Bc){
   return out;
 }
 /* 多角形の検証：自己交差・非隣接頂点の接触・辺の重なり・重複頂点・面積ゼロ（格子で候補を絞って高速化） */
-const POLY_HARD = ['辺が交差しています','頂点が他の辺に接しています','辺が重なっています','面積がゼロです','頂点が3点未満です','輪郭どうしが重なっています','同じ輪郭が重複しています'];
+const POLY_HARD = ['辺が交差しています','頂点が他の辺に接しています','辺が重なっています','面積がゼロです','頂点が3点未満です','輪郭どうしが重なっています','同じ輪郭が重複しています','境界が途中で切れているため、直線でつないでいます'];
 function validatePolygon(p){
   const n = p.length/2, issues = new Set(), tStart = performance.now(); let ops = 0, over = false;
   const late = () => { if((++ops & 65535)===0 && performance.now()-tStart > 1500) over = true; return over; };
@@ -976,11 +978,17 @@ function bulgeCurve(v, closed, M){
 /* 直線・円弧・スプラインをつないだ閉じた輪郭（ハッチ境界）を1本の曲線にまとめる。parts：{at, ts} */
 function joinCurve(parts){
   const P=[], add = q => P.push(q), pt = (q,e) => q.at(e ? q.ts[q.ts.length-1] : q.ts[0]), line = (a,b) => ({at:u=>[a[0]+(b[0]-a[0])*u, a[1]+(b[1]-a[1])*u, b[0]-a[0], b[1]-a[1]], ts:[0,1]});
-  parts.forEach((q,i)=>{ if(i){ const a=pt(P[P.length-1],1), b=pt(q,0); if(Math.hypot(a[0]-b[0],a[1]-b[1])>1e-9) add(line(a,b)); } add(q); });
+  const D = (a,b) => Math.hypot(a[0]-b[0],a[1]-b[1]), flip = q => { const s=q.ts[0]+q.ts[q.ts.length-1]; return {at:u=>{ const v=q.at(s-u); return [v[0],v[1],-v[2],-v[3]]; }, ts:Array.from(q.ts, t=>s-t).reverse()}; };
+  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity; for(const q of parts) for(const t of q.ts){ const v=q.at(t); x0=Math.min(x0,v[0]);x1=Math.max(x1,v[0]);y0=Math.min(y0,v[1]);y1=Math.max(y1,v[1]); }
+  const tol = Math.max(x1-x0,y1-y0)*1e-5; let gap = 0;       // これより大きい隙間は「境界の欠落」として知らせる
+  parts = parts.slice();     // 向きが逆に記録された辺は、つながる向きにそろえる
+  if(parts.length>1){ const [p,q]=parts, e=pt(p,1), s=pt(p,0), near=z=>Math.min(D(z,pt(q,0)),D(z,pt(q,1))); if(near(e)>tol && near(s)<=tol) parts[0]=flip(p); }
+  for(let i=1;i<parts.length;i++){ const e=pt(parts[i-1],1); if(D(e,pt(parts[i],0))>tol && D(e,pt(parts[i],1))<=tol) parts[i]=flip(parts[i]); }
+  parts.forEach((q,i)=>{ gap = Math.max(gap, D(pt(q,1), pt(parts[(i+1)%parts.length],0))); if(i){ const a=pt(P[P.length-1],1), b=pt(q,0); if(Math.hypot(a[0]-b[0],a[1]-b[1])>1e-9) add(line(a,b)); } add(q); });
   { const a=pt(P[P.length-1],1), b=pt(P[0],0); if(Math.hypot(a[0]-b[0],a[1]-b[1])>1e-9) add(line(a,b)); }
   const ts=[0]; P.forEach((q,i)=>{ const z=q.ts, T=z[z.length-1]-z[0]; for(let k=1;k<z.length;k++) ts.push(k===z.length-1 ? i+1 : i+(z[k]-z[0])/T); });
   const at = t => { const i=Math.max(0,Math.min(P.length-1,Math.floor(t))), q=P[i], a=q.ts[0], T=q.ts[q.ts.length-1]-a, v=q.at(a+(t-i)*T); return [v[0],v[1],v[2]*T,v[3]*T]; };
-  return makeCurve(at, ts);
+  const J = makeCurve(at, ts); J.gap = gap>tol ? gap : 0; return J;
 }
 /* NURBS（de Boor。最後の段から微分も求める）。値が不正なら null */
 function nurbsCurve(deg, knots, cp, w){
@@ -1147,6 +1155,10 @@ function partHidden(E){
     for(let i=0;i<last;i+=st){ const j=(i+1)%n, ax=p[2*i],ay=p[2*i+1],bx=p[2*j],by=p[2*j+1], dx=bx-ax, dy=by-ay, l2=dx*dx+dy*dy, ts=[0,1]; if(performance.now()-t0>800) return true;
       for(const r of rs){ const k=r.length/2; for(let q=0;q<k;q++){ const z=(q+1)%k, h=segInter(ax,ay,bx,by,r[2*q],r[2*q+1],r[2*z],r[2*z+1]); if(h && l2>0) ts.push(((h[0]-ax)*dx+(h[1]-ay)*dy)/l2); } }
       ts.sort((a,b)=>a-b); for(let q=0;q+1<ts.length;q++) if(ts[q+1]-ts[q]>1e-9){ const t=(ts[q]+ts[q+1])/2; if(covered(E, ax+dx*t, ay+dy*t)) return true; } } }
+  // 塗りの内側だけが隠れる場合（輪郭には触れないワイプアウト）
+  const reg = E.rings || E.geo.filter(o=>o.rs).flatMap(o=>o.rs); if(!reg.length) return false;
+  for(const r of rs){ const n=r.length/2, s=ringSignedArea(r)<0?-1:1; for(let i=0;i<n;i++){ const j=(i+1)%n, dx=r[2*j]-r[2*i], dy=r[2*j+1]-r[2*i+1], x=(r[2*i]+r[2*j])/2-dy*s*1e-6, y=(r[2*i+1]+r[2*j+1])/2+dx*s*1e-6;
+    if(covered(E,x,y)){ let d=0; for(const q of reg) if(pointInRing(x,y,q)) d++; if(d%2) return true; } if(performance.now()-t0>800) return true; } }
   return false;
 }
 /* =====================================================================
@@ -1857,6 +1869,7 @@ async function parseDXF(tok, info, ctl){
           const rings = h.rings.map(rg=>{ const a=[]; for(let k=0;k<rg.length;k+=2) pushPt(a,Mo,rg[k],rg[k+1]); return a; });
           const E = B.ent(t, R.L); E.closed = true; const kh=simScale(Mo), det=Math.abs(Mo[0]*Mo[3]-Mo[1]*Mo[2]); E.area = Math.abs(h.rings.reduce((s,g,i)=>s+(h.dep[i]%2?-1:1)*Math.abs(ringSignedArea(g)+(g.dA||0)),0))*det; E.exactA = true;
           if(kh){ E.len = h.rings.reduce((s,g)=>s+g.len,0)*kh; E.exact = true; } else E.len = rings.reduce((s,a)=>s+flatLen(a,true),0); E.pattern = h.name; E.rings = rings; if(h.curvy) E.curve = true;
+          if(h.gap){ E.gap = h.gap*Math.sqrt(det); gapN++; }
           const hc = h.rings.map(q=>q.cv ? mapCurve(q.cv, Mo) : null), pick = () => rings.forEach((a,i)=>{ if(hc[i]) B.pickCurve(E,hc[i]); else B.pickRing(E,a,true); });
           if(rings.length>1 && crossT<2000){ const t0=performance.now(); E.cross = ringsCross(rings); crossT += performance.now()-t0; if(E.cross && isHardIssue(E.cross)) crossN++; }
           if(h.solid){ B.fill(E,R.c,h.grad?0.45:1,rings,true,false,h.dep,hc); pick(); }
@@ -1892,9 +1905,9 @@ async function parseDXF(tok, info, ctl){
     }
     /* 曲線を含む輪郭：折れ線は下書き、面積・長さ・拡大表示・選択は曲線の式から */
     function useCurve(ring, C){ for(let i=0;i<C.p.length-2;i++) ring.push(C.p[i]); ring.dA = curveBow(C); ring.len = curveLen(C); ring.cv = C; }
-    let crossT = 0, crossN = 0;
+    let crossT = 0, crossN = 0, gapN = 0;
     function parseHatch(r){
-      let k=r.s; const end=r.e, rings=[], fams=[]; let solid=0, grad=0, name='', curvy=false, got=0, np=0, ended=false;
+      let k=r.s; const end=r.e, rings=[], fams=[]; let solid=0, grad=0, name='', curvy=false, got=0, np=0, ended=false, gap=0;
       let isl=0; for(let q=end-1;q>=r.s;q--) if(C[q]===75){ isl=num(q)|0; break; }
       while(k<end && C[k]!==91){ if(C[k]===70) solid=num(k)|0; else if(C[k]===2) name=str(k); k++; }
       for(let q=k;q<end;q++) if(C[q]===450) grad=1;
@@ -1935,7 +1948,7 @@ async function parseDXF(tok, info, ctl){
                 const cv = nurbsCurve(deg|0, kn, cp, w.length===nc && w.some(z=>z!==w[0]) ? w : null); if(!cv) throw new Error('スプラインが不正'); parts.push(cv);
               }
             }
-            if(parts.length){ const Cv = joinCurve(parts); useCurve(ring, Cv); if(!curved) ring.cv = null; }
+            if(parts.length){ const Cv = joinCurve(parts); useCurve(ring, Cv); if(!curved) ring.cv = null; if(Cv.gap) gap = Math.max(gap, Cv.gap); }
           }
           got++; if(ring.length>=6) rings.push(ring);
         }
@@ -1955,7 +1968,7 @@ async function parseDXF(tok, info, ctl){
       // 島の扱い：0=通常（交互） 1=外側のみ 2=島を無視。表示・模様・面積のすべてに同じ輪郭を使う
       let use = rings, dep = ringDepths(rings); if(!dep){ hatchMany++; return {rings:[], solid, grad, fams, name, short:got!==np}; }
       if(isl && rings.length > 1){ const keep = rings.map((g,i)=> isl===2 ? dep[i]===0 : dep[i]<=1); use = rings.filter((g,i)=>keep[i]); dep = dep.filter((g,i)=>keep[i]); if(use.length !== rings.length) islandSel++; }
-      return {short: got!==np, dep, rings:use, solid, grad, fams, name, curvy};
+      return {gap, short: got!==np, dep, rings:use, solid, grad, fams, name, curvy};
     }
 
     const sp = spaces.find(x=>x.key===space) || spaces[0], list = sp.list;
@@ -2011,6 +2024,7 @@ async function parseDXF(tok, info, ctl){
     if(bad.size) B.warn('err', `必須の値が欠けている、または値の範囲が不正な図形 ${[...bad.values()].reduce((a,b)=>a+b,0)}件（${[...bad].map(([t,n])=>t+':'+n).join('、')}）を表示から除外しました`);
     if(short.size) B.warn('err', `宣言された頂点・境界などの数と、実際のデータの数が合わない図形 ${[...short.values()].reduce((a,b)=>a+b,0)}件（${[...short].map(([t,n])=>t+':'+n).join('、')}）があります。形や面積が元の図面と違うおそれがあります`);
     if(hatchErr) B.warn('err', `境界を正しく読み取れないハッチが ${hatchErr}件あります（一部の境界を省略）。面積が正しくないおそれがあります`);
+    if(gapN) B.warn('warn', `境界が途中で切れているハッチ ${gapN}件があります。切れた部分を直線でつないで表示しています。塗りの範囲と面積が正しくない可能性があります（面積は「参考値」になります）`);
     if(crossN) B.warn('warn', `輪郭どうしが重なっているハッチ ${crossN}件があります。塗りの範囲と面積が正しくない可能性があります（面積は「参考値」になります）`);
     if(hatchMany) B.warn('err', `輪郭が複雑すぎるハッチ ${hatchMany}件は表示していません`);
     if(clipBad) B.warn('warn', `切り抜き（XCLIP）を反映できないブロック ${clipBad}件は、切り抜かずに表示しています。元の図面では隠れている部分が見えている可能性があります`);
@@ -3147,6 +3161,7 @@ function showEntityInfo(id, cand){
   const P = E.P, lay = P.leaf.label, rows = [];
   const rings = []; for(const g of E.geo){ if(g.p && !g.sg) rings.push({p:g.p, cl:!!g.cl}); else if(g.rs) g.rs.forEach(r=>rings.push({p:r, cl:true})); }
   const issues = E.closed && E.area!=null ? [...new Set((E.rings ? E.rings : rings.filter(r=>r.cl).map(r=>r.p)).flatMap(p=>validatePolygon(p)))] : [];
+  if(E.gap) issues.push('境界が途中で切れているため、直線でつないでいます');
   if(E.rings && E.rings.length>1){ if(E.cross === undefined) E.cross = ringsCross(E.rings); if(E.cross) issues.push(E.cross); }
   const okA = E.exact || E.exactA, cut = partHidden(E);
   rows.push(['種類', tName(E.t) + (E.pattern ? '（'+E.pattern+'）' : '')]);

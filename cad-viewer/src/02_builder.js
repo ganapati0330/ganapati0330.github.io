@@ -412,7 +412,7 @@ function arcArcInter(A, Bc){
   return out;
 }
 /* 多角形の検証：自己交差・非隣接頂点の接触・辺の重なり・重複頂点・面積ゼロ（格子で候補を絞って高速化） */
-const POLY_HARD = ['辺が交差しています','頂点が他の辺に接しています','辺が重なっています','面積がゼロです','頂点が3点未満です','輪郭どうしが重なっています','同じ輪郭が重複しています'];
+const POLY_HARD = ['辺が交差しています','頂点が他の辺に接しています','辺が重なっています','面積がゼロです','頂点が3点未満です','輪郭どうしが重なっています','同じ輪郭が重複しています','境界が途中で切れているため、直線でつないでいます'];
 function validatePolygon(p){
   const n = p.length/2, issues = new Set(), tStart = performance.now(); let ops = 0, over = false;
   const late = () => { if((++ops & 65535)===0 && performance.now()-tStart > 1500) over = true; return over; };

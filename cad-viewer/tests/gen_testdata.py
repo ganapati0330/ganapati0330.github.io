@@ -256,3 +256,20 @@ d.saveas('data/t_hidemid.dxf')
 d = ezdxf.new('R2010'); d.header['$INSUNITS'] = 6; m = d.modelspace(); h = m.add_hatch(color=1); e = h.paths.add_edge_path(); e.add_arc((0,0),100,0,360); h = m.add_hatch(color=1); h.set_pattern_fill('ANSI31',scale=5); h.paths.add_polyline_path([(300,0,1),(500,0,1)], is_closed=True)
 m.add_line((-200,100),(200,100), dxfattribs={'layer':'接線'}); m.add_ellipse((1000,0), major_axis=(100,0), ratio=0.5); m.add_line((900,50),(1100,50), dxfattribs={'layer':'接線'}); d.saveas('data/t_arc_hatch.dxf')
 print('ok v1.60')
+
+# ===== v1.61 で追加したテスト図面 =====
+d = ezdxf.new('R2010'); d.header['$INSUNITS'] = 6; m = d.modelspace()
+def eh(layer, segs, dx):
+    h = m.add_hatch(color=1, dxfattribs={'layer':layer}); e = h.paths.add_edge_path()
+    for a,b in segs: e.add_line((a[0]+dx,a[1]),(b[0]+dx,b[1]))
+eh('欠落', [((0,0),(100,0)),((80,30),(100,100)),((100,100),(0,100)),((0,100),(0,0))], 0)
+eh('正常', [((0,0),(100,0)),((100,0),(100,100)),((100,100),(0,100)),((0,100),(0,0))], 200)
+eh('逆向き', [((100,0),(0,0)),((100,0),(100,100)),((0,100),(100,100)),((0,100),(0,0))], 400)
+eh('端数', [((0,0),(100,0)),((100,0.0001),(100,100)),((100,100),(0,100)),((0,100),(0,0))], 600)
+eh('閉じない', [((0,0),(100,0)),((100,0),(100,100)),((100,100),(0,100))], 800)
+d.saveas('data/t_hatchgap.dxf')
+d = ezdxf.new('R2010'); d.header['$INSUNITS'] = 6; m = d.modelspace(); q = lambda x,a: [(x-a,-a),(x+a,-a),(x+a,a),(x-a,a)]
+h = m.add_hatch(color=1, dxfattribs={'layer':'塗り'}); h.paths.add_polyline_path(q(0,50)); h = m.add_hatch(color=1, dxfattribs={'layer':'穴あき'}); h.paths.add_polyline_path(q(200,50)); h.paths.add_polyline_path(q(200,30),flags=16)
+h = m.add_hatch(color=1, dxfattribs={'layer':'隠れない'}); h.paths.add_polyline_path(q(400,50)); m.add_lwpolyline(q(0,40), close=True, dxfattribs={'layer':'枠線'})
+m.add_wipeout(q(0,30)); m.add_wipeout(q(200,20)); d.saveas('data/t_hidefill.dxf')
+print('ok v1.61')

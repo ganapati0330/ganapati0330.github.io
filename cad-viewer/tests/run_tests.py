@@ -512,6 +512,15 @@ async def main():
         r = await ev("""(()=>{ const C=__cad.DOC.curves[0], q=__cad.curveNearAll(C,2000,1500); let b=1e99, bt=0; for(let i=0;i<2e6;i++){ const t=i/2e6*Math.PI/2, d=Math.hypot(1000*Math.cos(t)-2000,500*Math.sin(t)-1500); if(d<b){b=d;bt=t;} } const v=C.at(q.t); return [q.d-b, Math.hypot(q.x-1000*Math.cos(bt),q.y-500*Math.sin(bt)), ((q.x-2000)*v[2]+(q.y-1500)*v[3])/Math.hypot(v[2],v[3])]; })()"""); check('R22 離れた点から楕円への最短距離（200万点の総当たりと一致、直交条件も満たす）', abs(r[0])<1e-6 and r[1]<2e-3 and abs(r[2])<1e-6, r)
         await ev("T.load('t_arc_hatch.dxf')"); await ev("__cad.zoomTo([999,49,1001,51]); __cad.draw()")
         r = await ev("(()=>{ const o=Object.assign({},__cad.SNAP_ON); for(const k in o) __cad.SNAP_ON[k]=k==='int'?1:0; const s=T.snap(1000,50,2,2); Object.assign(__cad.SNAP_ON,o); return s&&[s.k,s.x,s.y]; })()"); check('R23 楕円と直線の接点に交点スナップ', r and r[0]==5 and near(r[1],1000,1e-3) and near(r[2],50,1e-9), r)
+
+        # ======== v1.61 追加テスト（4回目の独立レビュー R24・R25） ========
+        await ev("T.load('t_hidefill.dxf')")
+        r = await ev("(()=>{ const D=__cad.DOC, o={}; for(const n of ['塗り','穴あき','隠れない','枠線']) o[n]=__cad.partHidden(D.ents.find(e=>e.P.leaf.name===n)); const i=D.ents.findIndex(e=>e.P.leaf.name==='塗り'); __cad.showEntityInfo(i,[i]); document.getElementById('eiArea').click(); const R=__cad.MEAS.results.at(-1); return [o, R.value, R.cau, R.warn.join('|')]; })()")
+        check('R24 塗りの内側だけが隠れる場合も要確認（穴の中だけ・隠れない・枠線は対象外）', r[0]=={'塗り':True,'穴あき':False,'隠れない':False,'枠線':False} and near(r[1],10000,1e-9) and r[2] and '隠れた部分も含む' in r[3], r)
+        await ev("T.load('t_hatchgap.dxf')")
+        r = await ev("(()=>{ const D=__cad.DOC, H=['欠落','正常','逆向き','端数','閉じない'].map(n=>D.ents.find(e=>e.P.leaf.name===n)); const i=H[0].id; __cad.showEntityInfo(i,[i]); document.getElementById('eiArea').click(); const R=__cad.MEAS.results.at(-1); return [H.map(e=>e.gap||0), H.map(e=>e.area), D.status, D.diag.map(d=>d.msg).join('|'), R.ref, R.warn.join('|')]; })()")
+        check('R25 境界の欠落（途中・終わり）を検出して参考値に', near(r[0][0],math.hypot(20,30),1e-9) and near(r[0][4],100,1e-9) and r[2]=='partial' and 'ハッチ 2件' in r[3] and r[4] and '切れている' in r[5], r)
+        check('R25 正常・逆向きに記録された辺・数値誤差の隙間は正常（面積10000 m²）', r[0][1:4]==[0,0,0] and all(near(a,10000,0.01) for a in r[1][1:4]), r)
         check('ページのエラーなし', not errors, errors)
         await b.close()
     ng = [r for r in results if not r[1]]
