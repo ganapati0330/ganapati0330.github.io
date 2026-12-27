@@ -6,11 +6,13 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults: { run: { working-directory: cad-viewer } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
+      - run: python build.py --check
       - run: pip install playwright
       - run: playwright install --with-deps chromium
       - run: python tests/run_tests.py

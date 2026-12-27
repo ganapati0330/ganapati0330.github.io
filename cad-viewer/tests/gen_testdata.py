@@ -110,3 +110,149 @@ h = m.add_hatch(color=3); ep = h.paths.add_edge_path(); ep.add_line((60,0),(80,0
 m.add_spline([(0,30),(10,40),(20,30),(30,40)])
 d.saveas('data/t_order.dxf')
 print('ok v1.21')
+
+# ===== v1.40 で追加したテスト図面（正解値は ezdxf の座標変換で計算し expected_v140.json に保存） =====
+import json
+from ezdxf.math import OCS, Vec3
+exp = {}
+def tilt(name, ent, pts_ocs, ex):
+    ocs = OCS(ex); exp[name] = [[round(ocs.to_wcs(Vec3(p)).x,9), round(ocs.to_wcs(Vec3(p)).y,9)] for p in pts_ocs]
+for i, ex in enumerate([(0,0.6,0.8),(0.3,-0.5,0.7),(0,0,-1)]):
+    d = ezdxf.new('R2010'); d.header['$INSUNITS'] = 6; m = d.modelspace(); ex = Vec3(ex).normalize()
+    m.add_circle((10,20,100), 5, dxfattribs={'extrusion':ex}); tilt(f'circle{i}', None, [(10,20,100)], ex)
+    m.add_lwpolyline([(0,0),(10,0),(10,5)], dxfattribs={'extrusion':ex,'elevation':40}); tilt(f'lw{i}', None, [(0,0,40),(10,0,40),(10,5,40)], ex)
+    m.add_solid([(0,0,30),(4,0,30),(0,4,30),(4,4,30)], dxfattribs={'extrusion':ex}); tilt(f'solid{i}', None, [(0,0,30),(4,0,30),(4,4,30),(0,4,30)], ex)
+    m.add_text('T', height=1, dxfattribs={'extrusion':ex,'insert':(3,4,50)}); tilt(f'text{i}', None, [(3,4,50)], ex)
+    b = d.blocks.new('Q'); b.add_line((0,0),(1,0)); m.add_blockref('Q',(7,8,60), dxfattribs={'extrusion':ex}); tilt(f'ins{i}', None, [(7,8,60),(8,8,60)], ex)
+    m.add_point((1,2,3), dxfattribs={'extrusion':ex})
+    d.saveas(f'data/t_ocs{i}.dxf')
+json.dump(exp, open('data/expected_v140.json','w'))
+sq = lambda x,y,a: [(x-a,y-a),(x+a,y-a),(x+a,y+a),(x-a,y+a)]
+d = ezdxf.new('R2010'); d.header['$INSUNITS'] = 6; m = d.modelspace()
+for i, st in enumerate([0,1,2]):       # 100m角・60m角・20m角 → 通常 6800 / 外側のみ 6400 / 無視 10000
+    for solid in (True, False):
+        h = m.add_hatch(color=1, dxfattribs={'hatch_style':st});  cx = i*200; cy = 0 if solid else 200
+        if not solid: h.set_pattern_fill('ANSI31', scale=1)
+        h.dxf.hatch_style = st
+        for a, f in ((50,1),(30,16),(10,0)): h.paths.add_polyline_path(sq(cx,cy,a), is_closed=True, flags=f)
+d.saveas('data/t_island.dxf')
+d = ezdxf.new('R2010'); d.header['$INSUNITS'] = 6; m = d.modelspace()
+m.add_line((0,0),(100,0)); m.add_wipeout([(40,-10),(60,-10),(60,10),(40,10)])
+m.add_lwpolyline([(0,50,2,10,0),(100,50,0,0,0)], format='xyseb')              # 可変幅 2m→10m
+st = d.mline_styles.get('Standard')
+m.add_mline([(0,100),(100,100),(100,150)])
+m.add_xline((0,-50),(1,0)); m.add_ray((0,-60),(1,0))
+t = m.add_text('フィット', height=5, dxfattribs={'insert':(0,200)}); t.dxf.halign = 5; t.dxf.align_point = (80,200)
+t = m.add_text('両端揃え', height=5, dxfattribs={'insert':(0,230)}); t.dxf.halign = 3; t.dxf.align_point = (80,230)
+b = d.blocks.new('C'); b.add_circle((0,0),10); m.add_blockref('C',(200,0), dxfattribs={'xscale':2,'yscale':1})
+d.saveas('data/t_width.dxf')
+# ビューポート（1/500、90度回転つき1枚）
+d = ezdxf.new('R2010', setup=True); d.header['$INSUNITS'] = 6; m = d.modelspace()
+m.add_circle((1000,2000), 20); m.add_text('現地', height=5, dxfattribs={'insert':(1000,2000)}); m.add_line((1000,2000),(5000,2000))
+p = d.layout('Layout1'); p.add_viewport(center=(100,100), size=(100,80), view_center_point=(1000,2000), view_height=160)
+d.saveas('data/t_viewport.dxf')
+# 異常値
+def one(name, body): open('data/'+name,'w').write('0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n6\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nLINE\n8\n0\n10\n0\n20\n0\n11\n10\n21\n0\n'+body+'0\nENDSEC\n0\nEOF\n')
+one('t_hugeangle.dxf', '0\nARC\n8\n0\n10\n0\n20\n0\n40\n5\n50\n1e20\n51\n-1e20\n')
+one('t_hugecount.dxf', '0\nHATCH\n8\n0\n10\n0\n20\n0\n30\n0\n2\nX\n70\n1\n71\n0\n91\n999999999\n92\n2\n72\n0\n73\n1\n93\n2000000000\n10\n0\n20\n0\n10\n1\n20\n0\n10\n1\n20\n1\n97\n0\n75\n0\n76\n1\n')
+blk = ''.join(f'0\nBLOCK\n8\n0\n2\nN{i}\n70\n0\n10\n0\n20\n0\n' + (f'0\nINSERT\n8\n0\n2\nN{i+1}\n10\n0\n20\n0\n'*30 if i<12 else '0\nLINE\n8\n0\n10\n0\n20\n0\n11\n1\n21\n1\n') + '0\nENDBLK\n8\n0\n' for i in range(13))
+open('data/t_bomb.dxf','w').write('0\nSECTION\n2\nBLOCKS\n'+blk+'0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nINSERT\n8\n0\n2\nN0\n10\n0\n20\n0\n0\nENDSEC\n0\nEOF\n')
+# 版ごとの互換性（日本語・ブロック・寸法・ハッチ・ポリライン）
+for v in ['R12','R2000','R2004','R2007','R2010','R2013','R2018']:
+    d = ezdxf.new(v, setup=True); 
+    if v < 'R2007' or v=='R12': d.encoding = 'cp932'
+    d.header['$INSUNITS'] = 6; m = d.modelspace(); d.layers.add('道路', color=3)
+    m.add_line((0,0),(100,0), dxfattribs={'layer':'道路'}); m.add_text('地番12-3', height=2, dxfattribs={'insert':(5,5),'layer':'道路'})
+    b = d.blocks.new('印'); b.add_circle((0,0),3); m.add_blockref('印',(50,50))
+    if v!='R12':
+        m.add_lwpolyline([(0,0),(100,0),(100,60),(0,60)], close=True)
+        h = m.add_hatch(); h.paths.add_polyline_path([(10,10),(20,10),(20,20),(10,20)])
+        m.add_linear_dim(base=(0,-10), p1=(0,0), p2=(100,0)).render()
+    else: m.add_polyline2d([(0,0),(100,0),(100,60),(0,60)], close=True)
+    d.saveas(f'data/t_ver_{v}.dxf')
+for a in ('overlap','badradius','block'): subprocess.check_call([sys.executable, 'gen_jww.py', a])
+print('ok v1.40')
+
+# ===== v1.50 で追加したテスト図面 =====
+from ezdxf.xclip import XClip
+d = ezdxf.new('R2010'); d.header['$INSUNITS'] = 6; m = d.modelspace()
+b = d.blocks.new('路線'); b.add_line((0,0),(100,0)); b.add_line((0,5),(100,5)); b.add_text('枠の外', height=2, dxfattribs={'insert':(80,1)}); b.add_text('枠の中', height=2, dxfattribs={'insert':(42,1)})
+i1 = m.add_blockref('路線',(1000,500), dxfattribs={'rotation':90}); XClip(i1).set_block_clipping_path([(40,-10),(60,10)])
+i2 = m.add_blockref('路線',(2000,0), dxfattribs={'xscale':2,'yscale':2}); XClip(i2).set_wcs_clipping_path([(2020,-20),(2060,-20),(2040,20)])
+m.add_blockref('路線',(0,-300))
+i4 = m.add_blockref('路線',(0,-600)); XClip(i4).set_block_clipping_path([(40,-10),(60,10)]); XClip(i4).disable_clipping()
+d.saveas('data/t_xclip.dxf')
+# 欠落・不一致
+def raw(name, ents, blocks=''):
+    open('data/'+name,'w').write('0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n6\n0\nENDSEC\n'+(('0\nSECTION\n2\nBLOCKS\n'+blocks+'0\nENDSEC\n') if blocks else '')+'0\nSECTION\n2\nENTITIES\n'+ents+'0\nENDSEC\n0\nEOF\n')
+vt = lambda x,y: f'0\nVERTEX\n8\n0\n10\n{x}\n'+(f'20\n{y}\n' if y is not None else '')
+raw('t_lack_poly.dxf', '0\nPOLYLINE\n8\n0\n66\n1\n70\n0\n10\n0\n20\n0\n'+vt(0,100)+vt(100,None)+vt(200,100)+'0\nSEQEND\n')
+raw('t_lack_seqend.dxf', '0\nPOLYLINE\n8\n0\n66\n1\n70\n0\n10\n0\n20\n0\n'+vt(0,100)+vt(100,0)+'0\nLINE\n8\n0\n10\n0\n20\n0\n11\n1\n21\n1\n')
+raw('t_lack_lw.dxf', '0\nLWPOLYLINE\n8\n0\n90\n4\n70\n1\n10\n0\n20\n0\n10\n100\n20\n0\n10\n100\n20\n100\n')
+lp = '92\n2\n72\n0\n73\n1\n93\n4\n10\n0\n20\n0\n10\n100\n20\n0\n10\n100\n20\n100\n10\n0\n20\n100\n97\n0\n'
+raw('t_lack_hatch.dxf', '0\nHATCH\n8\n0\n10\n0\n20\n0\n30\n0\n2\nSOLID\n70\n1\n71\n0\n91\n2\n'+lp+'75\n0\n76\n1\n98\n0\n')
+raw('t_lack_hatchv.dxf', '0\nHATCH\n8\n0\n10\n0\n20\n0\n30\n0\n2\nSOLID\n70\n1\n71\n0\n91\n1\n'+lp.replace('93\n4','93\n6')+'75\n0\n76\n1\n98\n0\n')
+raw('t_lack_spline.dxf', '0\nSPLINE\n8\n0\n70\n8\n71\n3\n72\n8\n73\n5\n74\n0\n'+''.join(f'40\n{k}\n' for k in (0,0,0,0,1,1,1,1))+''.join(f'10\n{x}\n20\n{x*x}\n' for x in range(4)))
+# 模様の基準点が極端に遠い・間隔が極端に細かいハッチ
+pat = lambda bx,off,dash: '78\n1\n53\n45\n43\n%s\n44\n%s\n45\n-%s\n46\n%s\n79\n%d\n%s' % (bx,bx,off,off,len(dash),''.join(f'49\n{x}\n' for x in dash))
+for n,(bx,off,dash) in enumerate([('1e300',1,()),('1e17',1,(0.5,-0.5)),('0','1e-9',()),('0',5,('1e-12','-1e-12')),('0',0.02,('0.001','-0.001')) ]):
+    raw(f't_hatchx{n}.dxf', '0\nHATCH\n8\n0\n10\n0\n20\n0\n30\n0\n2\nX\n70\n0\n71\n0\n91\n1\n'+lp+'75\n0\n76\n0\n52\n0\n41\n1\n77\n0\n'+pat(bx,off,dash)+'98\n0\n')
+# 曲線：楕円・変形した円弧・スプライン（制御点/有理/通過点だけ）・曲線境界のハッチ
+d = ezdxf.new('R2010'); d.header['$INSUNITS'] = 6; m = d.modelspace()
+m.add_ellipse((0,0), major_axis=(1000,0), ratio=0.5, dxfattribs={'layer':'楕円'})
+b = d.blocks.new('A'); b.add_arc((0,0),10,0,90); m.add_blockref('A',(3000,0), dxfattribs={'xscale':20,'yscale':10})
+from ezdxf.math import BSpline, rational_bspline_from_arc
+sp = m.add_spline(dxfattribs={'layer':'制御点'}); cp=[(5000,0),(5100,300),(5300,-300),(5500,200),(5600,0)]; bs=BSpline(cp,order=4); sp.apply_construction_tool(bs)
+rs = m.add_spline(dxfattribs={'layer':'有理'}); rs.apply_construction_tool(rational_bspline_from_arc((7000,0),100,0,180))
+m.add_line((-2000,100),(2000,100), dxfattribs={'layer':'線'})
+h = m.add_hatch(color=2, dxfattribs={'layer':'ハッチ'}); e = h.paths.add_edge_path(); e.add_ellipse((9000,0),(200,0),0.5,0,360)
+h2 = m.add_hatch(color=3, dxfattribs={'layer':'ハッチ2'}); e = h2.paths.add_edge_path(); e.add_line((10000,0),(10100,0)); e.add_arc((10000,0),100,0,180); e.add_line((9900,0),(10000,0))
+d.saveas('data/t_curve.dxf')
+json.dump({'spline_len': None, 'pts':[[p.x,p.y] for p in bs.points([bs.max_t*k/7 for k in range(8)])], 'rat':[[p.x,p.y] for p in rs.construction_tool().points([rs.construction_tool().max_t*k/7 for k in range(8)])]}, open('data/expected_v150.json','w'))
+raw('t_fitspline.dxf', '0\nSPLINE\n8\n0\n70\n0\n71\n3\n72\n0\n73\n0\n74\n4\n'+''.join(f'11\n{x}\n21\n{y}\n' for x,y in ((0,0),(100,100),(200,0),(300,100))))
+# 定数属性・見える/見えない属性
+d = ezdxf.new('R2010'); d.header['$INSUNITS'] = 6; m = d.modelspace(); b = d.blocks.new('地番'); b.add_circle((0,0),5)
+b.add_attdef('BAN', (0,0), text='地番123', height=2, dxfattribs={'flags':2}); b.add_attdef('VAR', (0,5), text='既定値', height=2); b.add_attdef('HID', (0,9), text='見えない', height=2, dxfattribs={'flags':3})
+m.add_blockref('地番',(100,100)); d.saveas('data/t_attdef.dxf')
+# バイナリDXF：310番台・XDATA 1004
+import struct as _st
+def bindxf(name, tags):
+    o = bytearray(b'AutoCAD Binary DXF\r\n\x1a\x00')
+    for c,v in tags:
+        o += _st.pack('<h',c)
+        if isinstance(v,bytes): o += bytes([len(v)])+v
+        elif isinstance(v,float): o += _st.pack('<d',v)
+        elif isinstance(v,int): o += _st.pack('<h',v)
+        else: o += v.encode('utf-8')+b'\0'
+    open('data/'+name,'wb').write(o)
+ln = lambda y: [(0,'LINE'),(8,'0'),(10,0.0),(20,float(y)),(11,10.0),(21,float(y))]
+bindxf('t_bin_data.dxf', [(0,'SECTION'),(2,'HEADER'),(9,'$ACADVER'),(1,'AC1021'),(9,'$INSUNITS'),(70,6),(0,'ENDSEC'),(0,'SECTION'),(2,'ENTITIES')]+ln(0)+[(310,bytes(range(200))),(1001,'APP'),(1004,b'\x00\x01\x02LINE\x00'+bytes(60)),(1070,5)]+ln(5)+[(0,'ENDSEC'),(0,'SECTION'),(2,'OBJECTS'),(0,'ENDSEC'),(0,'EOF')])
+# 可変幅ポリラインの直角、曲線化ポリラインの制御点、重なる輪郭のハッチ
+d = ezdxf.new('R2010'); d.header['$INSUNITS'] = 6; m = d.modelspace()
+m.add_lwpolyline([(0,0,10,10.001,0),(100,0,10,10.001,0),(100,100,0,0,0)], format='xyseb')
+h = m.add_hatch(); h.paths.add_polyline_path([(200,0),(300,0),(300,100),(200,100)]); h.paths.add_polyline_path([(250,50),(350,50),(350,150),(250,150)])
+d.saveas('data/t_join.dxf')
+# ビューポート：凍結レイヤーと円形の切り抜き
+d = ezdxf.new('R2010', setup=True); d.header['$INSUNITS'] = 6; m = d.modelspace(); d.layers.add('凍結'); d.layers.add('表示')
+m.add_line((0,0),(100,0), dxfattribs={'layer':'凍結'}); m.add_line((0,10),(100,10), dxfattribs={'layer':'表示'})
+p = d.layout('Layout1'); c = p.add_circle((100,100),20); vp = p.add_viewport(center=(100,100), size=(40,40), view_center_point=(50,10), view_height=40); vp.frozen_layers = ['凍結']
+vp.dxf.clipping_boundary_handle = c.dxf.handle; vp.dxf.flags = vp.dxf.flags | 0x10000
+d.saveas('data/t_vpclip.dxf')
+# ワイプアウト：垂線の足が隠れる
+d = ezdxf.new('R2010'); d.header['$INSUNITS'] = 6; m = d.modelspace(); m.add_line((0,0),(100,0)); m.add_wipeout([(40,-10),(60,-10),(60,10),(40,10)]); d.saveas('data/t_wipefoot.dxf')
+for a in ('mid','scale','circsolid','ver900','ellipse'): subprocess.check_call([sys.executable, 'gen_jww.py', a])
+print('ok v1.50')
+
+# ===== v1.60 で追加したテスト図面 =====
+d = ezdxf.new('R2010'); d.header['$INSUNITS'] = 6; m = d.modelspace()
+rc = lambda x,y,w,h: [(x,y),(x+w,y),(x+w,y+h),(x,y+h)]
+for i,(a,b) in enumerate([(rc(0,0,100,100),rc(50,0,100,100)), (rc(0,0,100,100),rc(20,0,50,40)), (rc(0,0,100,100),rc(100,0,50,100)), (rc(0,0,100,100),rc(0,0,100,100)), ([(0,0),(100,0),(100,100),(0,100)],[(-50,-50),(150,150),(-50,150)])]):
+    h = m.add_hatch(color=1, dxfattribs={'layer':f'組{i}'}); h.paths.add_polyline_path([(x+i*400,y) for x,y in a]); h.paths.add_polyline_path([(x+i*400,y) for x,y in b])
+d.saveas('data/t_ringover.dxf')
+d = ezdxf.new('R2010'); d.header['$INSUNITS'] = 6; m = d.modelspace(); b = d.blocks.new('凹'); b.add_line((0,0),(10,0)); b.add_line((0,-3),(10,-3))
+i1 = m.add_blockref('凹',(0,0)); XClip(i1).set_block_clipping_path([(-1,-5),(11,-5),(11,2),(8,2),(8,-1),(2,-1),(2,2),(-1,2)])
+m.add_line((0,50),(100,50)); m.add_line((0,80),(100,80)); m.add_wipeout([(40,45),(60,45),(60,55),(40,55)])
+d.saveas('data/t_hidemid.dxf')
+d = ezdxf.new('R2010'); d.header['$INSUNITS'] = 6; m = d.modelspace(); h = m.add_hatch(color=1); e = h.paths.add_edge_path(); e.add_arc((0,0),100,0,360); h = m.add_hatch(color=1); h.set_pattern_fill('ANSI31',scale=5); h.paths.add_polyline_path([(300,0,1),(500,0,1)], is_closed=True)
+m.add_line((-200,100),(200,100), dxfattribs={'layer':'接線'}); m.add_ellipse((1000,0), major_axis=(100,0), ratio=0.5); m.add_line((900,50),(1100,50), dxfattribs={'layer':'接線'}); d.saveas('data/t_arc_hatch.dxf')
+print('ok v1.60')

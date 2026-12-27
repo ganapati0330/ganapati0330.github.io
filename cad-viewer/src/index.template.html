@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CADビューア v1.60</title>
+<!--
+  CADビューア（DXF / DWG / JWW 閲覧・計測ツール）単一HTML
+  ─ 変更履歴 ─
+  v1.60 (2026-12-28) 3回目の外部レビューで再現した不具合の修正
+    ・ハッチ：輪郭どうしの重なり（辺が一部だけ重なる場合を含む）を検出し、面積を参考値に。読込診断でも通知。
+      曲線の輪郭も、拡大時に塗り・選択位置を元の式から計算
+    ・JWW：スナップのON/OFFや計測モードによらず、カーソルの下の図形の縮尺で座標表示・換算。図形の外は「既定の縮尺」と表示
+    ・切り抜き・ワイプアウトで線の途中だけが隠れる図形にも「隠れた部分を含む値」と表示
+    ・通過点から補ったスプライン上の点・交点・離隔を「近似」と明示（計測中・一覧・CSV）
+    ・曲線への最短距離を、離れた点からでも正確に計算。曲線と直線・円の接点にもスナップ。交点は両方の図形が見えている場合だけ
+  v1.50 (2026-12-28) 2回目の外部レビューで再現した不具合の修正
+    ・JWW：スナップの種類によらず、その位置に重なる図形をすべて調べて縮尺の混在を検出（離隔の測り先も同じ）。
+      混在するときは、その場でグループを選ぶ画面を出す。座標表示も一方の縮尺だけで表示しない
+    ・ブロックの切り抜き（XCLIP）、矩形以外のビューポート、ビューポートごとのレイヤー凍結を反映
+    ・離隔の測り先が、ワイプアウトや切り抜きで隠れた部分に入るときは確定しない
+    ・頂点数・境界数などの宣言と実データを照合し、欠落があれば読込異常にする。旧形式ポリラインの座標欠落も検出
+    ・楕円・変形した円・スプラインを、倍率によらず元の式で表示・スナップ・計測。ハッチ面積も厳密計算
+    ・通過点だけのスプラインを滑らかに補間。定数属性（ATTDEF）の文字を表示・検索。可変幅ポリラインの角を埋める
+    ・バイナリDXFの長さ付きデータ（310番台・1004）を正しく読み飛ばす
+    ・極端な模様・縮尺・単位で、処理が止まらなくなる／無限大が記録される問題を修正。形状検査に時間制限を追加
+    ・状態に「簡略表示あり」を追加。欠落のある図面での計測は「要確認」と区別。計測時のレイヤー表示をCSVに記録
+    ・表示の組合せに単独表示の状態も保存。挿入元が非表示で見えない図形も集計。検索結果に見えない理由を表示
+  v1.40 (2026-12-28) 独立した外部レビューで再現した不具合の修正
+    ・傾いた座標系（法線ベクトル）の図形：標高を反映して正しい水平位置に投影。POINT は元からWCSとして扱う
+    ・ハッチの島の扱い（通常／外側のみ／無視）を、塗り・模様・面積に反映
+    ・JWW：同じ位置に縮尺の違う図形が重なるときは確定不可に。ブロック内の図形は配置したグループの縮尺で換算。
+      半径・角度・縮尺・レイヤ番号などの値の検証、巨大ブロックの分割展開、座標表示も図形の縮尺で換算
+    ・異常な角度・件数・入れ子が入ったファイルでも処理が必ず終わる（無制限の繰返しを廃止）
+    ・ワイプアウトで隠れた部分は、スナップ・選択の対象外に
+    ・可変幅ポリライン、マルチライン（複数線）、無限線、文字のフィット・両端揃え、レイアウトのビューポート表示に対応
+    ・単位・縮尺を変えたら、記録済みの計測も計算し直す。離隔は「線の端まで」と「延長線上」を選択
+    ・読込に失敗したら、前の図面を表示中であることを確認するまで計測できない
+    ・スナップの種類の選択、レイヤーの単独表示ボタン（◎）、表示の組合せの保存、非表示レイヤー数の常時表示
+    ・外部サイトからのライブラリ読込は既定でオフ。DWG変換の警告を種類別に表示。CSVに識別値・換算設定・非表示レイヤーを記載
+  v1.30 (2026-12-28) 処理速度・安定性の強化
+    ・スナップ・選択の索引を作り直し：線分は通過するセルを漏れなく登録、円弧は専用の索引に厳密な形で登録、
+      遠方に孤立図形があっても主要部の細かさを保つ、密集部でも必ず近い図形から選ぶ
+    ・巨大なブロック（入れ子を含む）・図形の読取・描画データ・索引の作成を約30msごとに分割し、画面が固まらず中止も効くように
+    ・テキストDXFを分割して文字変換し、1行ずつ読み進める方式にしてメモリ使用量を削減
+  v1.22 (2026-12-26) 外部レビュー4回目（9.1点）の残課題を修正
+    ・図形情報の選択も円弧は厳密な距離で判定（高倍率でも円を選択できる）
+    ・JWW：縮尺が混在する図面で、図形にスナップしていない点だけの計測は「参考値」
+    ・crypto.subtle が使えない環境でもファイル内容のハッシュ（FNV-1a）でレイヤー表示状態を識別
+    ・CSVの値・座標・円弧パラメータを丸めずに出力
+  v1.21 (2026-12-26) 外部レビュー3回目の指摘に対応（境界条件と状態管理）
+    ・円・円弧は Path2D の arc() で厳密に描画（拡大しても線とスナップ位置が一致）。円弧のスナップ候補は折れ線とのずれ分だけ広げて探し、厳密な距離で判定
+    ・面積の形状検証を格子で高速化し、頂点数の上限なしで実行。交差・接触・重なり・面積ゼロの図形の面積は「参考値」として区別
+    ・JWWの交点スナップは両方の図形のグループで縮尺を判定。指定グループと異なる縮尺の計測は参考値
+    ・数値の厳密な検証（12abc などは不正）、図形ごとの必須項目・値域の検証（座標の欠落、負の半径など）→ 除外して読込異常
+    ・計測の可否を、記録する関数（手動計測・図形情報・校正）でも再確認。参考値の許可を外すと確定できない
+    ・独立した塗り（ハッチ・ソリッド）の重なりが消える不具合を修正（輪郭の向きをそろえて nonzero で描画）。塗り同士の前後関係も保持、点も描画順序に含める
+    ・読込の中止・失敗時は、表示中の図面の内部状態（DOC・LOAD）を一切変えない。バイナリDXFの解析も中止可能に
+    ・計測記録：輪郭の座標を省略せず出力、円弧は中心・半径・角度も出力、曲線を含むハッチは近似値と明示、クリップボードにも数式対策
+    ・レイヤー表示状態はファイル内容のハッシュで保存（同名・同サイズの別図面に引き継がない）
+  v1.20 (2026-12-26) 外部レビュー2回目の指摘に対応（計測・読込の信頼性）
+    ・JWW縮尺：同じ縮尺の別グループ間の計測を正しく換算。縮尺の異なるグループをまたぐ計測は確定不可に。
+      スナップ点に図形IDを直接保持（中心点などでもグループを正しく判定）
+    ・円・円弧（ポリラインの円弧部・JWWの円弧を含む）は折れ線ではなく厳密な円として
+      線上・交点（直線×円弧、円弧×円弧）・中点スナップ、離隔（円弧への最短距離）を計算
+    ・DXFの検証：SECTION の無いファイルは読込拒否、EOF/ENDSEC 欠落・不正なグループコード・数値として読めない値は「読込異常」、
+      座標が不正な図形は除外して件数を表示（0への置換をやめた）
+    ・読込異常の図面は計測を停止（参考値として計測する場合は明示的に選択）。注意ありの図面の計測結果・CSV・画像にも注記
+    ・面積の形状検証（交差・接触・辺の重なり・重複頂点・面積ゼロ）を手動計測と図形選択の両方に適用
+    ・レイアウト（ペーパー空間）はレイアウト名ごとに切替。レイアウトでは実寸計測を停止。計測結果は図面・空間ごとに表示
+    ・計測記録に図形の全輪郭・スナップ種類・精度・読込状態・単位の状態・空間を保持。CSVに図面情報と診断を記載、数式インジェクション対策
+    ・描画順序：塗り（ハッチ・ソリッド・ワイプアウト）と線の前後関係を保持、SORTENTSTABLE を反映
+    ・WIPEOUT（背景で隠す）、ポリラインの幅、文字スタイル（明朝/ゴシック・斜体・縦書き）、寸法ブロックが無い寸法の簡易表示、バイナリDXF に対応
+    ・ハッチ境界の読取失敗・配列の上限超過・JWWの入れ子上限や展開エラーも読込診断に記録
+    ・レイヤー単独表示を通常の表示状態と分けて管理（ブロック内の図形も表示、解除で元に戻る）、親ブロックの範囲を集計
+    ・重なった図形は同じ場所の再クリックで切替。表示中レイヤーへの拡大は実際に描画される図形から算出
+    ・DWG変換を別スレッド（Web Worker）で実行し中止可能に。外部サイトからライブラリを読み込まない設定
+  v1.10 (2026-12-26) 外部レビュー（ChatGPT）の指摘に基づく大幅改修
+    ・計測の信頼性：図面単位の状態管理（ファイル指定／未確認／確認済み／校正済み）、
+      単位未確認のまま計測を始めると単位確認を求める、既知の距離による校正、INSUNITS全単位対応、
+      面積計算を相対座標化（大きな測量座標での桁落ち対策）、自己交差の警告、
+      JWWは図形のグループ縮尺を自動適用し、縮尺の異なるグループをまたぐ計測を警告
+    ・スナップ追加：交点・中点・線上（最近点）。スナップ種類を画面に表示
+    ・図形情報モード：線をクリックで種類・レイヤー・長さ・面積（円弧は厳密値）を表示し、計測結果へ記録
+    ・離隔（垂直距離）計測、計測バー（確定／1点戻す／中止）、スケールバー
+    ・読込診断：正常／簡略表示あり／注意あり／読込異常を常時表示。未対応図形・外部参照・欠落ブロック・
+      入れ子上限・解析中断などを一覧化（消えない）
+    ・表示：ハッチ模様の線を再現、線の太さ（370）表示、MULTILEADER表示、ペーパー空間の切替
+    ・ブロック：挿入したレイヤーを非表示にするとブロック内の図形もすべて非表示
+    ・レイヤー：単独表示（ダブルクリック）、範囲へ拡大、初期状態に戻す、表示状態の保存・復元
+    ・文字検索（地番・測点番号など）と該当位置への拡大
+    ・全体表示を「主要部／全図形／表示中レイヤー」から選択（外れ値判定を四分位法に変更）
+    ・計測結果のCSV保存（ファイル名・日時・換算基準・頂点座標つき）、画面のPNG保存
+    ・読込の進捗表示と中止、文字コードの手動指定、DWG変換エラーの判定
+    ・使い方ガイド、ヒント表示、サイドバーの折りたたみ・幅変更
+  v1.00 (2026-12-09) 初版
+-->
+<style>
+/*@@CSS@@*/
+</style>
+</head>
+<body>
+<div id="tb">
+  <button id="bSide" title="サイドバーの表示／非表示">☰</button>
+  <span class="ttl">CADビューア <span style="color:var(--tx2);font-weight:400">v1.60</span></span>
+  <button id="bOpen" title="DXF / DWG / JWW を開く（ドラッグ＆ドロップでも可）">📂 開く</button>
+  <input id="file" type="file" accept=".dxf,.dwg,.jww,.jwc" style="display:none">
+  <div class="sep"></div>
+  <div class="dd"><button id="bFit" title="全体表示 (F)">⤢ 全体 ▾</button>
+    <div class="menu" id="fitMenu">
+      <button data-fit="main">主要部を表示（遠くの孤立図形を除く）</button>
+      <button data-fit="all">全図形を表示</button>
+      <button data-fit="vis">表示中のレイヤーを表示</button>
+    </div></div>
+  <select id="sSpace" title="表示する空間" style="display:none"><option value="model">モデル空間</option><option value="paper">ペーパー空間</option></select>
+  <div class="sep"></div>
+  <button id="bDist" title="距離計測 (D)">📏 距離</button>
+  <button id="bArea" title="面積計測 (A)">⬠ 面積</button>
+  <button id="bPerp" title="離隔（点から線への垂直距離）(P)">⊥ 離隔</button>
+  <button id="bPick" title="図形情報 (I)：線をクリックすると長さ・面積などを表示">ℹ 図形情報</button>
+  <label title="端点・中点・交点・中心・線上にスナップ"><input type="checkbox" id="cSnap" checked>スナップ</label><div class="dd"><button id="bSnapSel" title="吸着する点の種類を選ぶ" style="padding:4px 5px">▾</button><div class="menu" id="snapMenu" style="padding:6px 10px"></div></div>
+  <div class="sep"></div>
+  <button id="bUnit" title="図面単位・縮尺の確認と変更">単位: —</button>
+  <label title="座標の表示を測量の並び（X=北, Y=東）に入れ替えます。座標系や測地系の変換はしません"><input type="checkbox" id="cSurvey">X=北 表示</label>
+  <label title="線の太さを表示"><input type="checkbox" id="cLw" checked>線幅</label>
+  <button id="bBg" title="背景色 黒/白 切替">背景</button>
+  <button id="bPng" title="いまの表示をPNG画像で保存">🖼 画像保存</button>
+  <div class="sp"></div>
+  <span id="stBadge" class="badge none" title="読込状態（クリックで詳細）">未読込</span>
+  <button id="bHelp" title="使い方">？ 使い方</button>
+</div>
+
+<div id="main">
+  <aside id="side">
+    <div class="sec grow" id="secLayer">
+      <h3><span><span class="tw">▾</span>レイヤー</span><span id="lyCount"></span></h3>
+      <div id="layerTools">
+        <button id="lyAll">全表示</button><button id="lyNone">全非表示</button><button id="lyInv">反転</button><button id="lyReset" title="図面を開いた時点の表示状態に戻す">初期状態</button>
+      </div>
+      <input id="layerFilter" placeholder="レイヤー名で絞込み">
+      <div id="soloBar" style="display:none;margin:0 10px 5px;padding:4px 8px;background:#173a5e;border:1px solid var(--ac);border-radius:5px;align-items:center;gap:6px;font-size:12px">単独表示：<b id="soloName" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></b><button id="soloOff" style="padding:1px 8px;font-size:12px">単独表示を解除</button></div>
+      <div id="fltNote">絞込み中：全表示などのボタンは一覧に出ているレイヤーだけに効きます</div>
+      <div id="layers"></div>
+      <details id="lyMore" style="padding:4px 10px 0;font-size:12px"><summary style="cursor:pointer;color:var(--tx2)">表示の組合せを保存・呼び出し</summary>
+        <div style="display:flex;gap:4px;padding-top:4px"><select id="lySet" style="flex:1;min-width:0"><option value="">表示の組合せ…</option></select><button id="lyDel" disabled title="選んだ組合せを削除">削除</button></div>
+        <div style="display:flex;gap:4px;padding-top:4px"><input id="lyName" placeholder="いまの表示に名前を付けて保存" style="flex:1;min-width:0"><button id="lySave">保存</button></div></details>
+      <div class="small" style="padding:4px 10px">◎＝そのレイヤーだけ表示（もう一度で解除）　⤢＝その範囲へ拡大</div>
+    </div>
+    <div class="sec" id="secSearch">
+      <h3><span><span class="tw">▾</span>文字検索</span><span id="srCount"></span></h3>
+      <input id="txtSearch" placeholder="地番・測点番号・文字列を検索">
+      <div id="searchRes"></div>
+    </div>
+    <div class="sec" id="secMeas">
+      <h3><span><span class="tw">▾</span>計測結果</span><span class="small">XY平面上の水平値</span></h3>
+      <div id="measTools"><button id="bCsv">CSV保存</button><button id="bCopy">コピー</button><button id="bClear">全消去</button></div>
+      <div id="measPanel"></div>
+    </div>
+    <div class="sec" id="secDiag">
+      <h3><span><span class="tw">▾</span>読込診断</span><span id="diagSum"></span></h3>
+      <div id="diagPanel"><div class="small">ファイルを開くと、表示できなかった要素などをここに表示します</div></div>
+    </div>
+    <div class="sec closed" id="secInfo">
+      <h3><span><span class="tw">▸</span>図面情報</span></h3>
+      <div id="infoPanel"></div>
+    </div>
+  </aside>
+  <div id="resizer"></div>
+  <div id="view">
+    <canvas id="cv"></canvas>
+    <div id="drop"><div class="box"><b>DXF / DWG / JWW をここにドロップ</b>
+      または左上の「📂 開く」からファイルを選んでください。
+      <ol>
+        <li>ホイールで拡大縮小、ドラッグで移動、<kbd>F</kbd> で全体表示</li>
+        <li>左の「レイヤー」で表示を切り替え（名前のダブルクリックでそのレイヤーだけ）</li>
+        <li>「📏 距離」「⬠ 面積」でクリックして計測、「確定」で記録</li>
+        <li>「ℹ 図形情報」で線をクリックすると長さや面積がすぐわかります</li>
+      </ol>
+      <div class="small" style="margin-top:10px">図面はこのパソコンのブラウザの中だけで読み込みます。どこにも送信しません。</div></div></div>
+    <div id="mbar"><span class="t" id="mbarText"></span><label id="mbExtW" style="display:none;font-size:12px;cursor:pointer" title="オフ：線の端までで一番近い点を測る／オン：線をまっすぐ延ばした先への垂直距離も測る"><input type="checkbox" id="mbExt">延長線上も測る</label><button id="mbOk" class="pri">確定</button><button id="mbBack">1点戻す</button><button id="mbCancel">中止</button></div>
+    <div id="einfo"></div>
+    <div id="tip"></div>
+    <div id="busy"><div class="bx"><div id="busyMsg">読み込み中…</div><div class="bar"><div id="busyBar"></div></div>
+      <div style="text-align:right"><button id="bCancelLoad">中止</button></div></div></div>
+  </div>
+</div>
+<div id="st">
+  <span id="stXY">X: —　Y: —</span>
+  <span id="stZoom"></span>
+  <span id="stFile"></span>
+  <span id="stHid" style="color:var(--warn)"></span>
+</div>
+
+<!-- 単位ダイアログ -->
+<div class="modal" id="mUnit"><div class="bx">
+  <h2 id="muTitle">図面単位の確認</h2>
+  <div id="muBody"></div>
+  <div class="row"><button id="muCalib">既知の距離で校正する</button><button id="muCancel">キャンセル</button><button id="muOk" class="pri">この単位で確定</button></div>
+</div></div>
+<!-- 校正入力 -->
+<div class="modal" id="mCalib"><div class="bx">
+  <h2>校正：実際の長さを入力</h2>
+  <div class="note" id="mcInfo"></div>
+  <label>実際の長さ <input type="number" id="mcLen" step="any" min="0" style="width:140px"> m</label>
+  <div class="row"><button id="mcCancel">キャンセル</button><button id="mcOk" class="pri">校正する</button></div>
+</div></div>
+<!-- 読込失敗 -->
+<div class="modal" id="mFail"><div class="bx">
+  <h2>⛔ ファイルを開けませんでした</h2>
+  <div>「<b id="mfNew"></b>」</div><div class="warnbox" id="mfMsg"></div>
+  <div class="note">画面に表示されているのは、前に開いた図面「<b id="mfOld"></b>」です。取り違えにご注意ください。</div>
+  <div class="row"><button id="mfPrev">前の図面を使う</button><button id="mfOpen" class="pri">別のファイルを開く</button></div>
+</div></div>
+<!-- ヘルプ -->
+<div class="modal" id="mHelp"><div class="bx">
+  <h2>使い方</h2>
+  <table class="help">
+    <tr><td>開く</td><td>「📂 開く」またはドラッグ＆ドロップ。DXF・DWG・JWW に対応。図面はブラウザ内だけで処理し、送信しません。</td></tr>
+    <tr><td>見る</td><td>ホイール＝拡大縮小／ドラッグ＝移動／<kbd>F</kbd>＝全体表示（▾で「全図形」「表示中レイヤー」も選べます）</td></tr>
+    <tr><td>レイヤー</td><td>チェックで表示切替。名前をダブルクリックでそのレイヤーだけ表示、⤢ でその範囲へ拡大、「初期状態」で開いた時の状態に戻ります。ブロックを挿入したレイヤーを消すと、ブロック全体が消えます。</td></tr>
+    <tr><td>単位</td><td>ツールバーの「単位」ボタンで確認・変更。ファイルに単位が無い図面は、計測前に単位の確認を求めます。図面上の既知の長さ（寸法など）を使った校正もできます。JWW は図形のグループの縮尺で実寸に換算します。</td></tr>
+    <tr><td>📏 距離</td><td>クリックで点を追加し、「確定」（またはダブルクリック・右クリック・<kbd>Enter</kbd>）で記録。<kbd>Backspace</kbd>で1点戻す、<kbd>Esc</kbd>で中止。</td></tr>
+    <tr><td>⬠ 面積</td><td>頂点を順にクリックして確定。線が交差する図形は警告を出します。</td></tr>
+    <tr><td>⊥ 離隔</td><td>1点目をクリックし、次に線や円弧をクリックすると、その線までの垂直距離（円弧は最短距離）を測ります（道路幅員・離隔距離など）。</td></tr>
+    <tr><td>ℹ 図形情報</td><td>線をクリックすると、種類・レイヤー・長さ・面積（閉じた図形）を表示。「記録」で計測結果に追加できます。円・円弧・ポリラインの曲線部は厳密値です。図形が重なっているときは、同じ場所をもう一度クリックすると次の図形に切り替わります。</td></tr>
+    <tr><td>スナップ</td><td>カーソル近くの <b>端点・中心・交点・中点・線上</b> に自動で吸着し、種類を緑の印の横に表示します。円・円弧へのスナップは厳密な円として計算します。</td></tr>
+    <tr><td>計測できない場合</td><td>読込異常の図面、縮尺の異なるJWWのグループをまたぐ計測、レイアウト（ペーパー空間）では、誤った値を防ぐため計測を止めます。理由は画面に表示されます。</td></tr>
+    <tr><td>文字検索</td><td>地番・測点番号などを入力し、結果をクリックするとその場所へ移動します。</td></tr>
+    <tr><td>保存</td><td>計測結果は「CSV保存」でExcelに読み込めます（ファイル名・日時・換算基準・頂点座標つき）。「🖼 画像保存」で表示中の画面をPNGに保存。</td></tr>
+    <tr><td>読込診断</td><td>右上の印：<span class="badge ok">正常</span> <span class="badge simp">簡略表示あり</span> <span class="badge warn">注意あり</span> <span class="badge err">読込異常</span>。注意あり・読込異常のときは「読込診断」で内容を確認してください。</td></tr>
+  </table>
+  <div class="note" style="margin-top:12px"><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="cOffline"> DWG変換ライブラリが同じ場所の lib フォルダに無いとき、外部サイト（jsDelivr）から読み込むことを許可する（既定はオフ。図面そのものは、どちらの設定でも送信しません）</label></div>
+  <div class="row"><button id="mhClose" class="pri">閉じる</button></div>
+</div></div>
+
+<script>
+/*@@JS@@*/
+</script>
+</body>
+</html>

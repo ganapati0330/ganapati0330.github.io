@@ -1,6 +1,7 @@
 import struct, math, sys
-GROUPS = len(sys.argv)>1 and sys.argv[1]=='groups'
-VER=600
+MODE = sys.argv[1] if len(sys.argv)>1 else ''
+GROUPS = MODE != ''
+VER=900 if MODE=='ver900' else 600
 out=bytearray()
 def u8(v): out.extend(struct.pack('<B',v))
 def u16(v): out.extend(struct.pack('<H',v))
@@ -14,7 +15,7 @@ def s(t):
     out.extend(b)
 out.extend(b'JwwData.'); u32(VER); s('テスト図面メモ'); u32(3); u32(0)
 for g in range(16):
-    u32(2 if g!=5 else 0); u32(0); f64((100.0 if g==0 else 500.0) if GROUPS else (100.0 if g==0 else (1.0 if g==1 else 50.0))); u32(0)
+    u32(2 if g!=5 else 0); u32(0); f64((1e308 if MODE=='scale' else 100.0 if g==0 else 1.0 if MODE=='mid' else 500.0) if GROUPS else (100.0 if g==0 else (1.0 if g==1 else 50.0))); u32(0)
     for l in range(16): u32(2 if not (g==0 and l==9) else 0); u32(0)
 pad(14*4+5*4+4+4+16+8+4+4+8+16+16)
 for g in range(16):
@@ -59,6 +60,20 @@ items=[] if GROUPS else [
 ]
 if GROUPS:
     items=[lambda: sen(0,0,100,0,ly=0,gl=1), lambda: sen(100,0,200,0,ly=0,gl=2), lambda: sen(0,10,50,10,ly=0,gl=0), lambda: sen(0,20,50,20,ly=0,gl=0), lambda: enko(300,0,50,0,2*math.pi,0,1,1,ly=0,gl=1), lambda: sen(50,-20,50,20,ly=0,gl=0)]
+if MODE=='overlap':     # 同じ位置に 1/100（グループ0）と 1/500（グループ1）の線
+    items=[lambda: sen(0,0,100,0,ly=0,gl=0), lambda: sen(0,0,100,0,ly=0,gl=1), lambda: sen(0,50,100,50,ly=0,gl=0)]
+if MODE=='mid':         # 1/100 の線の両端が、1/1 の長い線の途中に重なる
+    items=[lambda: sen(0,0,100,0,ly=0,gl=0), lambda: sen(-50,0,150,0,ly=0,gl=1), lambda: sen(0,40,100,40,ly=0,gl=0)]
+if MODE in ('scale','ver900'): items=[lambda: sen(0,0,100,0,ly=0,gl=0)]
+if MODE=='ellipse': items=[lambda: enko(0,0,1000,0,2*math.pi,0,0.5,1,ly=0,gl=0), lambda: enko(3000,0,1000,0,math.pi/2,math.pi/6,0.5,0,ly=0,gl=0)]
+if MODE=='circsolid': items=[lambda: sen(0,0,100,0,ly=0,gl=0), lambda: csolid()]
+def csolid(): tag('CDataSolid'); base(ps=101,ly=0); [f64(v) for v in (0,0,50,1,0,0,2*math.pi,100)]
+if MODE=='badradius':
+    items=[lambda: sen(0,0,100,0,ly=0,gl=0), lambda: enko(0,0,-100,0,2*math.pi,0,1,1,ly=0,gl=0), lambda: enko(0,0,50,1e20,1e20,0,1,0,ly=0,gl=0)]
+if MODE=='block':       # グループ1（1/500）に配置したブロック。中の図形はグループ0
+    items=[lambda: sen(0,0,10,0,ly=0,gl=1), lambda: blk1(200,0)]
+def blk1(x,y):
+    tag('CDataBlock'); base(ly=0,gl=1); f64(x);f64(y);f64(1);f64(1);f64(0); u32(7)
 for f in items: f()
 # solid
 def solid():
@@ -82,4 +97,4 @@ u16(1)
 tag('CDataList'); base(); u32(7); u32(1); u32(0); s('マーク')
 u16(3)
 sen(-20,0,20,0,pc=6); sen(0,-20,0,20,pc=6); enko(0,0,15,0,2*math.pi,0,1,1,pc=6)
-open('data/t_jww_groups.jww' if GROUPS else 'data/t_jww.jww','wb').write(out); print(len(out))
+open(('data/t_jww_%s.jww' % MODE) if GROUPS else 'data/t_jww.jww','wb').write(out); print(len(out))

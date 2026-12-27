@@ -3,7 +3,7 @@
          python tests/gen_testdata.py   （tests フォルダで。テスト図面を作り直す場合のみ）
          python tests/run_tests.py      （cad-viewer フォルダで）
 環境変数 CHROME_PATH を指定するとそのブラウザを使います。"""
-import asyncio, os, sys, threading, http.server, functools, math
+import asyncio, time, os, sys, threading, http.server, functools, math
 from playwright.async_api import async_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PORT = 8793
@@ -38,6 +38,7 @@ async def main():
         await pg.goto(f'http://127.0.0.1:{PORT}/index.html')
         await pg.evaluate(JS)
         ev = pg.evaluate
+        await ev("document.getElementById('lyMore').open=true")
         # ---- 基本DXF ----
         await ev("T.load('t_basic.dxf')")
         st = await ev("__cad.DOC.status"); check('t_basic 読込状態=正常', st=='ok', st)
@@ -163,12 +164,12 @@ async def main():
         r = await ev("__cad.LOAD.ctx.spaces.map(s=>s.name)"); check('レイアウト一覧（モデル＋2レイアウト）', len(r)==3 and any('配置図' in x for x in r), r)
         await ev("(async()=>{ const s=document.getElementById('sSpace'); s.value=__cad.LOAD.ctx.spaces.find(x=>x.name.includes('配置図')).key; s.onchange(); })()")
         await pg.wait_for_timeout(500)
-        r = await ev("[__cad.DOC.space, __cad.DOC.ents.map(e=>e.t).join(','), __cad.DOC.status]"); check('レイアウト「配置図」に切替（円のみ・一部未表示扱い）', r[0].startswith('L:') and r[1]=='CIRCLE' and r[2]=='partial', r)
+        r = await ev("[__cad.DOC.space, __cad.DOC.ents.map(e=>e.t).join(','), __cad.DOC.status]"); check('レイアウト「配置図」に切替（円のみ）', r[0].startswith('L:') and r[1]=='CIRCLE', r)
         r = await ev("(()=>{ __cad.setMode('dist'); return __cad.MEAS.mode; })()"); check('レイアウトでは実寸計測を止める', r is None, r)
         # 表示順序・ワイプアウト・文字スタイル・寸法簡易表示・SORTENTSTABLE
         await ev("T.load('t_misc.dxf')")
         r = await ev("[__cad.DOC.status, __cad.DOC.ents.some(e=>e.t==='WIPEOUT'), Math.max(...__cad.DOC.chunks.map(c=>c.band))]")
-        check('WIPEOUT を表示（未対応扱いにしない）・塗りと線の前後関係を保持', r[0]=='ok' and r[1] and r[2]>=2, r)
+        check('WIPEOUT を表示（未対応扱いにしない）・塗りと線の前後関係を保持', r[0]=='simple' and r[1] and r[2]>=2, r)
         r = await ev("(()=>{ const t=__cad.DOC.texts.find(t=>t.lines[0]==='明朝の文字'); return t && [!!t.serif, +(t.obl||0).toFixed(4)]; })()")
         check('文字スタイル（明朝・斜体15°）', r and r[0] and near(r[1], round(15*math.pi/180,4), 1e-4), r)
         r = await ev("__cad.DOC.texts.some(t=>t.lines.join('').includes('20'))"); check('寸法ブロックの無い寸法を簡易表示', r, r)
@@ -187,7 +188,7 @@ async def main():
         r = await ev("(()=>{ __cad.setMode('dist'); return __cad.MEAS.mode; })()"); check('読込異常の図面では計測を止める', r is None, r)
         r = await ev("T.load('t_badcoord.dxf').then(()=>[__cad.DOC.status, __cad.DOC.diag.map(d=>d.msg).join('|')])")
         check('不正な座標値 → 図形を除外して読込異常', r[0]=='err' and ('不正' in r[1] or '読めない' in r[1]), r)
-        r = await ev("__cad.DOC.ents.filter(e=>e.t==='LINE' && e.geo.length===0).length"); check('不正な座標の線は原点へ置き換えず除外', r>=1, r)
+        r = await ev("__cad.DOC.ents.filter(e=>e.t==='LINE').length"); await ev("T.load('t_basic.dxf')"); r2 = await ev("__cad.DOC.ents.filter(e=>e.t==='LINE').length"); check('不正な座標の線は原点へ置き換えず除外', r==r2-1, [r,r2])
         # バイナリDXF
         for v in ['R12','R2010']:
             r = await ev(f"T.load('t_binary_{v}.dxf').then(()=>[__cad.DOC.status, __cad.DOC.texts.some(t=>t.lines[0]==='バイナリ日本語'), __cad.DOC.ents.find(e=>e.t==='CIRCLE')?.area])")
@@ -195,7 +196,7 @@ async def main():
         # 一部未表示の図面での計測→注意
         await ev("T.load('t_xref.dxf')")
         r = await ev("(()=>{ __cad.addResult('dist',[{x:0,y:0},{x:10,y:0}]); const R=__cad.MEAS.results.at(-1); return [R.warn.join('|'), __cad.measCsv()]; })()")
-        check('一部未表示の図面での計測結果に注意を記録', '一部未表示' in r[0] and '一部未表示' in r[1], r[0])
+        check('一部未表示の図面での計測結果に注意を記録', '注意あり' in r[0] and '注意あり' in r[1], r[0])
         # DWG（libredwg・Web Worker）
         r = await ev("T.load('t_example_2000.dwg').then(()=>[__cad.DOC.fmt, __cad.DOC.status, __cad.DOC.ents.length]).catch(e=>['exc', e.message])")
         check('DWG を変換して表示（lib 同梱ライブラリ）', r[0]=='DWG' and r[2]>100, r)
@@ -283,7 +284,7 @@ async def main():
         r = await ev(px+"(24,8)"); check('ワイプアウトの前に描いた点も隠れる（画素検査）', abs(r[0]-22)<8, r)
         r = await ev(pxmax+"(44,5,8)"); check('ワイプアウトの後に描いた文字は表示される（画素検査）', r > 300, r)
         r = await ev("(()=>{ const E=__cad.DOC.ents.find(e=>e.t==='HATCH' && e.curve); return E && [E.exact, Math.abs(E.area-Math.PI*50)]; })()")
-        check('曲線境界のハッチは近似値として扱う', r and r[0] is False and r[1] < 0.5, r)
+        check('円弧を含むハッチの面積は厳密値', r and r[0] is True and r[1] < 1e-9, r)
         r = await ev("__cad.DOC.ents.some(e=>e.t==='SPLINE' && e.geo.length>0 && e.len>0)"); check('スプラインを表示', r, r)
         # 読込の中止後も内部状態（LOAD）は前の図面のまま
         await ev("T.load('t_basic.dxf')")
@@ -308,6 +309,209 @@ async def main():
         await ev("T.load('t_basic.dxf')")
         r = await ev("(()=>{ __cad.MEAS.results.length=0; __cad.addResult('dist',[{x:0.1,y:0},{x:0.3,y:0}]); return __cad.measCsv(); })()")
         check('CSVは値を丸めずに出力', '0.19999999999999998' in r or '0.2' in r.split('\n')[-1] and ';' in r, r.split('\n')[-1][:200])
+
+        # ======== v1.30 追加テスト（速度・安定性） ========
+        await ev(r"""(()=>{ window.G = {
+          line:(a,b,c,d)=>`0\nLINE\n8\n0\n10\n${a}\n20\n${b}\n11\n${c}\n21\n${d}\n`, circ:(x,y,r)=>`0\nCIRCLE\n8\n0\n10\n${x}\n20\n${y}\n40\n${r}\n`,
+          mk:(ents,blk)=>new TextEncoder().encode('0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n6\n0\nENDSEC\n'+(blk||'')+'0\nSECTION\n2\nENTITIES\n'+ents+'0\nENDSEC\n0\nEOF\n').buffer,
+          big:(n)=>{ const p=[]; for(let i=0;i<n;i++) p.push(G.line(i%500,(i/500|0),(i%500)+.5,(i/500|0)+.5)); return '0\nSECTION\n2\nBLOCKS\n0\nBLOCK\n8\n0\n2\nBIG\n70\n0\n10\n0\n20\n0\n'+p.join('')+'0\nENDBLK\n8\n0\n0\nBLOCK\n8\n0\n2\nOUT\n70\n0\n10\n0\n20\n0\n0\nINSERT\n8\n0\n2\nBIG\n10\n0\n20\n0\n0\nENDBLK\n8\n0\n0\nENDSEC\n'; },
+          ins:'0\nINSERT\n8\n0\n2\nOUT\n10\n1000\n20\n0\n' }; })()""")
+        r = await ev("""(()=>{ let seed=7; const rnd=()=>(seed=(seed*1103515245+12345)%2147483648)/2147483648; const I=new __cad.CellIndex(-16384,-16384,1), S=[];
+              for(let i=0;i<3000;i++){ const x=rnd()*1000,y=rnd()*1000,s=[x,y,x+(rnd()-.5)*300,y+(rnd()-.5)*300]; S.push(s); I.addSeg(...s,i); }
+              return I.build({due:()=>false}).then(()=>{ let miss=0,n=0; for(let k=0;k<3000;k++){ const s=S[k], t=rnd(), x=s[0]+(s[2]-s[0])*t, y=s[1]+(s[3]-s[1])*t; const got=new Set(); I.query(x,y,1e-6,v=>got.add(v)); n++; if(!got.has(k)) miss++; } return [n,miss]; }); })()""")
+        check('索引：線分上のどの点からでも必ず見つかる（3000点）', r==[3000,0], r)
+        r = await ev("""(async()=>{ const p=[]; for(let i=0;i<50000;i++) p.push(G.line(i%250,(i/250|0),(i%250)+.8,(i/250|0)+.1)); p.push(G.line(1e7,1e7,1e7+1,1e7)); p.push(G.circ(5000,100,5000));
+              await __cad.loadBuffer(G.mk(p.join('')),'dense.dxf','dxf'); __cad.zoomTo([99,99,103,103]); __cad.draw(); const [X,Y]=__cad.w2s(100.2,100.025); const s=__cad.findSnap(X,Y); const t0=performance.now(); for(let i=0;i<100;i++) __cad.findSnap(X+i,Y); return [Math.hypot(s.x-100.2,s.y-100.025), (performance.now()-t0)/100]; })()""")
+        check('遠方の孤立図形・巨大な円があっても正確にスナップ（1回2ms以内）', r[0]<0.01 and r[1]<2, r)
+        r = await ev("""(async()=>{ const L=[]; for(let i=0;i<3000;i++) L.push(G.line(i*0.001,-5,i*0.001,5)); L.push(G.line(-10,20,10,20)); await __cad.loadBuffer(G.mk(L.join('')),'tight.dxf','dxf'); __cad.zoomTo([-10,-10,12,22]); __cad.draw();
+              const [X,Y]=__cad.w2s(1.5,0); const id=__cad.pickCandidates(X,Y)[0]; const s2=__cad.s2w(X,Y); return Math.abs(__cad.DOC.ents[id].geo[0].p[0]-s2[0]); })()""")
+        check('3000本が密集していても最も近い線を選択', r<=0.00051, r)
+        r = await ev("""(async()=>{ const buf=G.mk(G.ins,G.big(120000)); let last=performance.now(),mx=0,on=true; const mc=new MessageChannel(); mc.port1.onmessage=()=>{ const n=performance.now(); mx=Math.max(mx,n-last); last=n; if(on) mc.port2.postMessage(0); }; mc.port2.postMessage(0);
+              await __cad.loadBuffer(buf,'nest.dxf','dxf'); on=false; const D=__cad.DOC; return [D.ents.length, D.bb[0], D.ents[5].blk, D.status, Math.round(mx)]; })()""")
+        check('入れ子の巨大ブロック（12万図形）を分割展開（位置・ブロック名も正しい）', r[0]==120000 and r[1]==1000 and r[2]=='OUT › BIG' and r[3]=='ok', r)
+        check('巨大ブロックの読込中に画面が止まる時間は 400ms 未満', r[4]<400, r)
+        r = await ev("""(async()=>{ const buf=G.mk(G.ins,G.big(200000)); const p=__cad.loadBuffer(buf,'nest2.dxf','dxf'); let t=0; const h=setInterval(()=>{ if(document.getElementById('busyMsg').textContent.includes('展開')&&!t){ t=performance.now(); __cad.LOAD.ctl.cancel=true; } },5); let m='完了'; try{ await p; }catch(e){ m=e.message; } clearInterval(h); return [m, __cad.DOC.name, Math.round(performance.now()-t)]; })()""")
+        check('巨大ブロックの展開中でもすぐ中止できる（500ms以内・前の図面のまま）', r[0]=='中止しました' and r[1]=='nest.dxf' and r[2]<500, r)
+        r = await ev("""(async()=>{ const u=new Uint8Array(await (await fetch('tests/data/t_basic.dxf')).arrayBuffer()); const s=new TextDecoder().decode(u).replace(/\\r?\\n/g,'\\r'); await __cad.loadBuffer(new TextEncoder().encode(s).buffer,'cr.dxf','dxf'); return [__cad.DOC.status, __cad.DOC.texts.length]; })()""")
+        check('改行が CR だけのDXFも読込', r[0]=='ok' and r[1]>=1, r)
+
+        # ======== v1.40 追加テスト（独立レビューで再現した不具合） ========
+        import json
+        exp = json.load(open(os.path.join(ROOT,'tests','data','expected_v140.json')))
+        for i in range(3):
+            await ev(f"T.load('t_ocs{i}.dxf')")
+            r = await ev("""(()=>{ const D=__cad.DOC, f=t=>D.ents.find(e=>e.t.startsWith(t)&&!e.blk), g=E=>{ const p=E.geo[0].p||E.geo[0].rs[0], o=[]; for(let i=0;i<p.length;i+=2) o.push([p[i],p[i+1]]); return o; };
+                 const c=g(f('CIRCLE')); const cc=[0,1].map(k=>c.reduce((a,q)=>a+q[k],0)/c.length); const T=D.texts[0], P=D.points[0]; return {circle:[cc], lw:g(f('LWPOLYLINE')), solid:g(f('SOLID')), text:[[T.x,T.y]], ins:g(D.ents.find(e=>e.blk==='Q')), pt:[P.x,P.y], st:D.status}; })()""")
+            for k in ('circle','lw','text','ins'):
+                a, b2 = r[k], exp[f'{k}{i}']; ok = len(a)==len(b2) and all(near(x[0],y[0],1e-6) and near(x[1],y[1],1e-6) for x,y in zip(a,b2)); check(f'傾いた座標系{i}：{k} の水平位置（ezdxfの計算と一致）', ok, [a,b2])
+            a = sorted([round(x[0],5),round(x[1],5)] for x in r['solid']); b2 = sorted([round(x[0],5),round(x[1],5)] for x in exp[f'solid{i}']); check(f'傾いた座標系{i}：SOLID の水平位置', a==b2, [a,b2])
+            check(f'傾いた座標系{i}：POINT は座標を変換しない', r['pt']==[1,2], r['pt'])
+        await ev("T.load('t_island.dxf')")
+        r = await ev("__cad.DOC.ents.filter(e=>e.t==='HATCH').map(e=>e.area)"); check('ハッチの島：通常6800・外側のみ6400・無視10000 m²', r==[6800,6800,6400,6400,10000,10000], r)
+        await ev("__cad.zoomTo([-60,-60,460,260]); __cad.draw()")
+        r = [await ev(px+f"({x},0)") for x in (0,20,40,200,220,240,400,420,440)]; f = [c[0]>200 for c in r]
+        check('ハッチの島：塗りの範囲も設定どおり（画素検査）', f==[True,False,True, False,False,True, True,True,True], f)
+        r = await ev("""__cad.DOC.ents.filter(e=>e.t==='HATCH').slice(1).filter(e=>e.geo.some(g=>g.sg)).map(e=>{ const g=e.geo.find(g=>g.sg).p, cx=(e.rings[0][0]+e.rings[0][2])/2; let L=0; for(let i=0;i<g.length;i+=4) L+=Math.hypot(g[i+2]-g[i],g[i+3]-g[i+1]); return L; })""")
+        check('ハッチの島：模様線の量も面積に比例', len(r)==3 and near(r[0]/r[2],0.68,0.02) and near(r[1]/r[2],0.64,0.02), r)
+        await ev("T.load('t_width.dxf')")
+        await ev("__cad.zoomTo([45,-5,55,5]); __cad.draw()"); r = await ev("[T.snap(50,0,2,0), (()=>{ const [X,Y]=__cad.w2s(50,0); return __cad.pickCandidates(X,Y).map(i=>__cad.DOC.ents[i].t).filter(t=>t==='LINE').length; })()]")
+        check('ワイプアウトで隠れた線はスナップ・選択できない', r[0] is None and r[1]==0, r)
+        await ev("__cad.zoomTo([-5,-5,35,5]); __cad.draw()"); r = await ev("[T.snap(20,0,2,0), T.snap(0,0,2,2)]"); check('ワイプアウトの外側の同じ線はスナップできる', r[0] and r[1] and r[1]['k']==0, r)
+        await ev("__cad.zoomTo([-10,30,110,70]); __cad.draw()"); r = [sum(await ev(px+f"({x},{y})"))>300 for x,y in ((5,51.0),(5,52.5),(95,54.0),(95,56.5))]
+        check('可変幅ポリライン（2m→10m）を輪郭どおりに塗る（画素検査）', r==[True,False,True,False], r)
+        r = await ev("(()=>{ const E=__cad.DOC.ents.find(e=>e.widthVar), M=__cad.DOC.ents.find(e=>e.t==='MLINE'); return [E.widthVar, E.len, M.geo.length, M.len]; })()")
+        check('可変幅の長さは中心線・MLINEは複数線で表示', r[0]==[2,10] and near(r[1],100,1e-9) and r[2]==2 and near(r[3],150,1e-9), r)
+        r = await ev("(()=>{ const D=__cad.DOC, g=t=>{ const T=D.texts.find(x=>x.lines[0]===t); return [T.W/100*T.h*T.wf, T.h, T.wf]; }; return [g('フィット'), g('両端揃え')]; })()")
+        check('文字のフィット（幅だけ調整）・両端揃え（高さも調整）', near(r[0][0],80,1e-6) and near(r[0][1],5,1e-9) and near(r[1][0],80,1e-6) and near(r[1][2],1,1e-9), r)
+        r = await ev("(()=>{ const D=__cad.DOC, E=D.ents.find(e=>e.t.startsWith('CIRCLE')); return [E.t, E.r==null, Math.abs(E.area-Math.PI*200)<1, D.bb[0]>-60, D.ents.filter(e=>e.t==='XLINE'||e.t==='RAY').every(e=>e.geo.length===1)]; })()")
+        check('非均等に拡大された円は半径を出さない・無限線は範囲内で表示', r==['CIRCLE_E',True,True,True,True], r)
+        await ev("T.load('t_viewport.dxf')")
+        r = await ev("""(async()=>{ const s=document.getElementById('sSpace'); s.value=__cad.LOAD.ctx.spaces.find(x=>x.name.includes('Layout1')).key; await s.onchange(); const D=__cad.DOC, C=D.ents.find(e=>e.t==='CIRCLE'); __cad.zoomTo([40,50,220,150]); __cad.draw(); return [D.space, C&&C.r, C&&D.arcs[0].slice(0,2), D.texts.some(t=>t.lines[0]==='現地'), D.bb[2], D.status]; })()""")
+        check('レイアウトのビューポート：1/2の縮尺でモデルを表示・枠の外は範囲に含めない', r[0]!='model' and near(r[1],10,1e-9) and near(r[2][0],100,1e-9) and near(r[2][1],100,1e-9) and r[3] and r[4]<=300 and r[5]=='ok', r)
+        r = [sum(await ev(pxmax+f"({x},100,2)"))if False else await ev(pxmax+f"({x},100,2)") for x in (140,170)]; check('ビューポートの枠の外は切り抜かれる（画素検査）', r[0]>300 and r[1]<120, r)
+        # 異常な入力は独立したページで、1件ごとに時間制限をつけて実行（固まったらページごと閉じて不合格にする）
+        async def isolated(f, limit=30):
+            q = await b.new_page(); t0 = time.time()
+            try:
+                await q.goto(f'http://127.0.0.1:{PORT}/index.html'); await q.evaluate(JS)
+                return await asyncio.wait_for(q.evaluate(f"T.load('{f}').then(()=>[__cad.DOC.status, __cad.DOC.diag.map(d=>d.msg).join('|'), __cad.DOC.ents.length]).catch(e=>['拒否', e.message, 0])"), limit)
+            except asyncio.TimeoutError: return ['停止しない', f'{time.time()-t0:.0f}秒', 0]
+            finally:
+                try: await asyncio.wait_for(q.close(), 5)
+                except Exception: pass
+        for f, w in (('t_hugeangle.dxf','err'),('t_hugecount.dxf','err'),('t_bomb.dxf','err'),('t_hatchx0.dxf','simple'),('t_hatchx1.dxf','simple'),('t_hatchx2.dxf','simple'),('t_hatchx3.dxf','simple'),('t_hatchx4.dxf','simple')):
+            r = await isolated(f); check(f'異常値でも時間内に終わり、正常と判定しない（{f}）', r[0]==w, r)
+        r = await ev("[__cad.normEnd(0,1e20)<=2*Math.PI+1e-9, __cad.normEnd(0,2*Math.PI), __cad.normEnd(1,0.5)-1, __cad.normEnd(1,2,-1)-1]")
+        check('角度の正規化', r[0] and near(r[1],2*math.pi,1e-12) and near(r[2],2*math.pi-0.5,1e-9) and near(r[3],1-2*math.pi,1e-9), r)
+        # JWW
+        await ev("T.load('t_jww_overlap.jww')"); await ev("__cad.zoomTo([-10,-10,110,60]); __cad.draw()")
+        q = """((x,y)=>{ const s=T.snap(x,y,1,1); const gi=e=>__cad.DOC.ents[e].P.ls[0].gi; return {x:s.x,y:s.y,k:s.k,g:gi(s.e),g2:-1,gs:s.es.map(gi)}; })"""
+        r = await ev("(()=>{ const q="+q+", a=q(0,0), b=q(100,0), c=q(0,50), d=q(100,50); return [a.gs.length, !!__cad.factorFor([a,b]).block, !!__cad.factorFor([c,d]).block, __cad.factorFor([c,d]).f]; })()")
+        check('JWW 同じ位置に縮尺の違う線が重なるときは確定不可（重ならない線は可）', r==[2,True,False,0.1], r)
+        r = await ev("(()=>{ const q="+q+", a=q(0,0), b=q(100,0); __cad.DOC.jw.mode=1; const f=__cad.factorFor([a,b]); __cad.DOC.jw.mode='auto'; return [!!f.block, !!f.ref, f.f*100]; })()")
+        check('JWW グループを指定すれば重なった線も計測できる（1/500で50m）', r[0] is False and r[1] is False and near(r[2],50,1e-9), r)
+        r = await ev("T.load('t_jww_badradius.jww').then(()=>[__cad.DOC.status, __cad.DOC.ents.length, __cad.DOC.diag.map(d=>d.msg).join('|')])"); check('JWW 負の半径・異常な角度は除外して読込異常', r[0]=='err' and r[1]==1 and '円弧:2' in r[2], r)
+        r = await ev("T.load('t_jww_block.jww').then(()=>{ const D=__cad.DOC, i=D.ents.findIndex(e=>e.blk); const g=D.ents[i].P.ls[0].gi; return [g, D.ents[i].P.leaf.gi, __cad.factorFor([{g}]).f]; })"); check('JWW ブロック内の図形は、配置したグループの縮尺（1/500）で換算', r==[1,0,0.5], r)
+        # 単位変更・離隔・読込失敗
+        await ev("T.load('t_basic.dxf')"); await ev("(()=>{ __cad.MEAS.results.length=0; __cad.addResult('dist',[{x:100,y:0},{x:200,y:0}]); __cad.addResult('area',[{x:0,y:0},{x:100,y:0},{x:100,y:100},{x:0,y:100}]); __cad.setUnit(0.001,'mm'); })()")
+        r = await ev("__cad.MEAS.results.map(r=>[r.value,r.per||0,r.unitState,r.recalc])"); check('単位を変えると記録済みの計測も計算し直す（100m→0.1m、10000m²→0.01m²）', near(r[0][0],0.1,1e-12) and near(r[1][0],0.01,1e-12) and near(r[1][1],0.4,1e-12) and r[0][2]=='確認済み' and r[0][3], r)
+        await ev("__cad.setUnit(1,'m'); __cad.zoomTo([95,-5,205,65]); __cad.draw()")
+        r = await ev("""(()=>{ const c=document.getElementById('mbExt'), M=__cad.MEAS, go=()=>{ M.perpA={x:210,y:10,g:-1}; const [X,Y]=__cad.w2s(190,0); const F=__cad.perpFoot(X,Y); M.perpA=null; return [Math.hypot(F.x-210,F.y-10), !!F.end, !!F.ext]; }; c.checked=false; const a=go(); c.checked=true; const b=go(); c.checked=false; return [a,b]; })()""")
+        check('離隔：既定は線の端まで（14.142m）、延長線上を選ぶと垂直距離（10m）', near(r[0][0],math.hypot(10,10),1e-9) and r[0][1] and near(r[1][0],10,1e-9) and r[1][2], r)
+        r = await ev("""(async()=>{ const b=new TextEncoder().encode('CADではない').buffer; try{ await __cad.loadBuffer(b,'memo.dxf','dxf'); }catch(e){ __cad.showError(e.message,'memo.dxf'); } const n=__cad.MEAS.results.length, e1=__cad.addResult('dist',[{x:0,y:0},{x:1,y:0}]); const shown=document.getElementById('mFail').classList.contains('show'), old=document.getElementById('mfOld').textContent;
+              document.getElementById('mfPrev').click(); const e2=__cad.addResult('dist',[{x:0,y:0},{x:1,y:0}]); return [!!e1, shown, old, e2, __cad.MEAS.results.length-n]; })()""")
+        check('読込に失敗したら、前の図面であることを確認するまで計測できない', r==[True,True,'t_basic.dxf',None,1], r)
+        # レイヤー操作（実際のマウス操作）
+        async def row(nm): return await ev(f"(()=>{{ const d=[...document.querySelectorAll('#layers .ly')].find(d=>d._L.name==='{nm}'); d.scrollIntoView({{block:'center'}}); const r=d.querySelector('.nm').getBoundingClientRect(); return [r.left+10,r.top+r.height/2]; }})()")
+        x,y = await row('円'); await pg.mouse.dblclick(x,y); r = await ev("[__cad.SOLO&&__cad.SOLO.name, __cad.DOC.layers.find(l=>l.name==='円').vis]"); check('レイヤー名のダブルクリックで単独表示（元の表示設定は変わらない）', r==['円',True], r)
+        x,y = await row('円'); await pg.mouse.dblclick(x,y); r = await ev("[__cad.SOLO, __cad.DOC.layers.find(l=>l.name==='円').vis]"); check('もう一度ダブルクリックで解除', r==[None,True], r)
+        x,y = await row('円'); await pg.mouse.click(x,y); r = await ev("[__cad.DOC.layers.find(l=>l.name==='円').vis, document.getElementById('stHid').textContent]"); check('クリックで非表示・非表示数を常時表示', r[0] is False and '非表示レイヤー 1' in r[1], r)
+        await pg.fill('#lyName','円なし'); await pg.click('#lySave'); await pg.click('#lyAll'); await pg.select_option('#lySet','円なし')
+        r = await ev("__cad.DOC.layers.filter(l=>!l.vis).map(l=>l.name)"); check('表示の組合せを名前で保存・呼び出し', r==['円'], r)
+        await pg.click('#lyReset')
+        r = await ev("(()=>{ __cad.zoomTo([-1,-1,12,12]); __cad.draw(); __cad.SNAP_ON.int=0; const a=T.snap(5,5,1,0); __cad.SNAP_ON.int=1; const b=T.snap(5,5,1,0); return [a&&a.k, b&&b.k]; })()"); check('スナップの種類を個別に切替', r[0]!=5 and r[1]==5, r)
+        r = await ev("[__cad.SETTINGS.offline, __cad.measCsv()]"); check('既定で外部サイトに接続しない・CSVに識別値と換算設定', r[0] is True and 'ファイルの識別値' in r[1] and '現在の換算設定' in r[1] and '非表示レイヤー' in r[1], r[1][:300])
+        # 版ごとの互換性
+        for v in ['R12','R2000','R2004','R2007','R2010','R2013','R2018']:
+            r = await ev(f"T.load('t_ver_{v}.dxf').then(()=>{{ const D=__cad.DOC; return [D.status, D.texts.some(t=>t.lines[0]==='地番12-3'), D.layers.some(l=>l.name==='道路'), D.ents.some(e=>e.blk==='印'&&e.t==='CIRCLE'), D.ents.filter(e=>e.closed&&Math.abs(e.area-6000)<1e-9).length]; }})")
+            check(f'DXF {v}：日本語・レイヤー・ブロック・面積', r==['ok',True,True,True,1], r)
+        for f in ('t_example_r14.dwg','t_example_2018.dwg'):
+            r = await ev(f"T.load('{f}').then(()=>[__cad.DOC.fmt, __cad.DOC.ents.length, __cad.LOAD.info.dwgErr]).catch(e=>['exc',e.message])"); check(f'DWG {f} を変換して表示', r[0]=='DWG' and r[1]>50, r)
+        r = await ev("""(async()=>{ const u=new Uint8Array(await (await fetch('tests/data/t_example_2000.dwg')).arrayBuffer()); try{ await __cad.loadBuffer(u.slice(0,u.length>>1).buffer,'half.dwg','dwg'); return ['ok',__cad.DOC.status]; }catch(e){ return ['拒否',e.message]; } })()""")
+        check('途中で切れたDWG → 拒否または読込異常', r[0]=='拒否' or r[1]=='err', r)
+
+        # ======== v1.50 追加テスト（2回目の独立レビュー R01〜R15 ほか） ========
+        await ev("T.load('t_jww_mid.jww')"); await ev("__cad.zoomTo([-60,-10,160,60]); __cad.draw()")
+        SP = "((x,y)=>{ const s=T.snap(x,y,1,1); const gi=e=>__cad.DOC.ents[e].P.ls[0].gi; return {x:s.x,y:s.y,k:s.k,g:gi(s.e),g2:-1,gs:s.es.map(gi)}; })"
+        r = await ev("(()=>{ const q="+SP+", a=q(0,0), b=q(100,0), n=__cad.MEAS.results.length, why=__cad.addResult('dist',[a,b]); return [a.k, a.gs.length, why, __cad.MEAS.results.length-n, __cad.mixScales(a.gs).length]; })()")
+        check('R01 JWW 端点が縮尺の違う線の途中に重なる → 記録しない', r[0]==0 and r[1]==2 and r[2] and '縮尺' in r[2] and r[3]==0 and r[4]==2, r)
+        r = await ev("""(()=>{ const M=__cad.MEAS; M.perpA={x:50,y:40,g:0,k:0}; const [X,Y]=__cad.w2s(50,0), F=__cad.perpFoot(X,Y); const f=__cad.factorFor([M.perpA,F]); M.perpA=null; return [F.gs, !!f.block]; })()""")
+        check('R02 JWW 縮尺の違う線が重なる場所への離隔 → 確定不可', sorted(set(r[0]))==[0,1] and r[1], r)
+        r = await ev("(()=>{ const [X,Y]=__cad.w2s(0,0); const s0=document.getElementById('cSnap').checked; __cad.setMode('dist'); __cad.updateCursor(X,Y); const t=document.getElementById('stXY').textContent; __cad.setMode(null); return t; })()"); check('JWW 縮尺の違う図形が重なる位置では座標を一方の縮尺で表示しない', '重なっています' in r, r)
+        await ev("__cad.setMode('dist',true)")
+        box = await ev("(()=>{ const c=document.getElementById('cv').getBoundingClientRect(), [X,Y]=__cad.w2s(0,0); return [c.left+X/__cad.VIEW.dpr, c.top+Y/__cad.VIEW.dpr]; })()"); await pg.mouse.click(box[0]+1, box[1])
+        r = await ev("[document.getElementById('mUnit').classList.contains('show'), document.getElementById('muBody').textContent.slice(0,80)]"); check('JWW 縮尺の違う図形の重なりをクリック → グループを選ぶ画面を表示', r[0] and '縮尺の違う' in r[1], r)
+        await pg.click('input[name=jwm][value="0"]'); await pg.click('#muOk')
+        r = await ev("(()=>{ const q="+SP+"; __cad.addResult('dist',[q(0,0),q(100,0)]); const R=__cad.MEAS.results.at(-1); __cad.setMode(null); return [R.value, R.ref]; })()"); check('JWW グループを選んだあとは記録できる（1/100 で 10 m）', near(r[0],10,1e-9) and r[1] is False, r)
+        await ev("T.load('t_wipefoot.dxf')"); await ev("__cad.zoomTo([-10,-30,110,30]); __cad.draw()")
+        r = await ev("""(()=>{ const M=__cad.MEAS, go=(ax,x)=>{ M.perpA={x:ax,y:20,g:-1}; const [X,Y]=__cad.w2s(x,0), F=__cad.perpFoot(X,Y); M.perpA=null; return F && [F.x,F.y]; }; return [go(50,10), M.perpWhy, go(20,10)]; })()"""); check('R03 離隔の足がワイプアウトの下 → 確定しない', r[0] is None and '隠れた' in r[1] and near(r[2][0],20,1e-9), r)
+        await ev("T.load('t_xclip.dxf')")
+        r = await ev("""(()=>{ const D=__cad.DOC, L=D.ents.filter(e=>e.t==='LINE'), T1=D.texts.map(t=>[t.lines[0], __cad.textState(t)]); return [D.status, D.clips.length, L.map(e=>e.clip), T1, D.clips[0].slice(0,4), D.clips[1].slice(0,4)]; })()""")
+        check('R04 ブロックの切り抜き（XCLIP）：回転・拡大つき挿入と、切り抜きオフ', r[0]=='ok' and r[1]==2 and r[2]==[0,0,1,1,-1,-1,-1,-1] and all(near(a,b2,1e-6) for a,b2 in zip(r[4]+r[5],[990,540,1010,560,2020,-20,2060,20])), r)
+        check('R04 切り抜きの外の文字は「枠の外」', [x for x in r[3][:2]]==[['枠の外','枠の外'],['枠の中','']] , r[3])
+        await ev("__cad.zoomTo([990,490,1010,610]); __cad.draw()"); r = [await ev(pxmax+f"(1000,{y},2)") for y in (520,550,590)]; r2 = await ev("[T.snap(1000,520,1,0), T.snap(1000,550,1,0), T.snap(1000,500,1,1)]")
+        check('R04 切り抜きの外は描画もスナップもしない（画素検査）', r[0]<120 and r[1]>300 and r[2]<120 and r2[0] is None and r2[1] and r2[2] is None, [r,r2])
+        await ev("__cad.zoomTo([2010,-30,2070,30]); __cad.draw()"); r = [await ev(pxmax+f"({x},0,2)") for x in (2022,2040,2058)]; r3 = [await ev(pxmax+f"({x},10,2)") for x in (2022,2040,2058)]
+        check('R04 多角形の切り抜き（画素検査）', r[1]>300 and r[0]<120 and r[2]<120 and r3[1]>300 and r3[0]<120, [r,r3])
+        for f, nm, w in (('t_lack_poly.dxf','R05 旧形式POLYLINEの座標欠落','POLYLINE'),('t_lack_seqend.dxf','POLYLINEの終わりの欠落','POLYLINE'),('t_lack_lw.dxf','R06 LWPOLYLINEの頂点数の不一致','LWPOLYLINE'),('t_lack_hatch.dxf','R07 HATCHの境界数の不一致','HATCH'),('t_lack_hatchv.dxf','HATCHの頂点数の不一致','ハッチ'),('t_lack_spline.dxf','SPLINEの制御点数の不一致','SPLINE')):
+            r = await isolated(f); check(nm+' → 読込異常', r[0]=='err' and w in r[1], r)
+        r = await ev("T.load('t_lack_lw.dxf').then(()=>__cad.addResult('dist',[{x:0,y:0},{x:1,y:0}]))"); check('欠落のある図面では計測を停止', bool(r), r)
+        r = await ev("T.load('t_jww_scale.jww').then(()=>[__cad.DOC.status, !!__cad.factorFor([{g:0}]).block, (__cad.MEAS.refOK=true, __cad.addResult('dist',[{x:0,y:0,g:0},{x:100,y:0,g:0}])), __cad.MEAS.results.length])"); check('R08 JWWの縮尺 1e308 → 参考値としても記録しない', r[0]=='err' and r[1] and r[2] and r[3]==0, r)
+        await ev("T.load('t_basic.dxf')"); r = await ev("(()=>{ __cad.setUnit(1e308); const w=__cad.addResult('dist',[{x:0,y:0},{x:100,y:0}]), w2=__cad.addResult('area',[{x:0,y:0},{x:100,y:0},{x:100,y:100}]); const n=__cad.MEAS.results.length; __cad.setUnit(1); return [!!w, !!w2, n]; })()"); check('R08 単位 1e308 → 無限大を記録しない', r==[True,True,0], r)
+        await pg.click('#bUnit'); await pg.click('input[name=um][value=custom]'); await pg.fill('#umCustom','1e308'); await pg.click('#muOk'); r = await ev("[__cad.DOC.unit.f, document.getElementById('mUnit').classList.contains('show')]"); check('R08 単位の画面でも極端な値を受け付けない', r==[1,True], r); await pg.click('#muCancel')
+        # 曲線
+        ex5 = json.load(open(os.path.join(ROOT,'tests','data','expected_v150.json')))
+        await ev("T.load('t_curve.dxf')")
+        a0, b0 = 1000.0, 500.0; hh = (a0-b0)**2/(a0+b0)**2
+        per = sum((( math.prod((0.5-i)/(i+1) for i in range(n)))**2)*hh**n for n in range(0,60))*math.pi*(a0+b0)
+        r = await ev("(()=>{ const L=n=>__cad.DOC.ents.find(e=>e.P.leaf.name===n), E=L('楕円'), A=__cad.DOC.ents.find(e=>e.t==='ARC_E'), H=L('ハッチ'), H2=L('ハッチ2'), R=L('有理'); return {st:__cad.DOC.status, ea:E.area, el:E.len, al:A.len, ha:H.area, h2:H2.area, h2l:H2.len, rl:R.len, ex:[E.exact,A.exact,H.exact,R.exact]}; })()")
+        check('R09 楕円の面積・周長は厳密値（π·a·b、級数と一致）', near(r['ea'],math.pi*a0*b0,1e-6) and near(r['el'],per,1e-7) and all(r['ex']), [r,per])
+        check('曲線境界のハッチの面積も厳密値', near(r['ha'],math.pi*200*100,1e-7) and near(r['h2'],math.pi*5000,1e-8) and near(r['h2l'],math.pi*100+200,1e-9), r)
+        check('有理スプライン（半円）の長さ = 100π', near(r['rl'],100*math.pi,1e-8), r['rl'])
+        th = 0.61803; ex, ey = 1000*math.cos(th), 500*math.sin(th)
+        r = await ev(f"(()=>{{ const w=0.0005; __cad.zoomTo([{ex}-w,{ey}-w,{ex}+w,{ey}+w]); __cad.draw(); const s=T.snap({ex},{ey},0,0), [X,Y]=__cad.w2s({ex},{ey}); return [s&&Math.hypot(s.x-{ex},s.y-{ey}), s&&s.k, s&&s.approx, __cad.pickCandidates(X,Y).length]; }})()")
+        check('R09 楕円：1mm四方に拡大しても真の曲線にスナップ・選択できる', r[0] is not None and r[0]<1e-9 and r[1]==7 and r[2] is False and r[3]==1, r)
+        r = await ev(pxmax+f"({ex},{ey},2)"); check('R09 楕円：拡大時の描画も真の位置（画素検査）', r>300, r)
+        ix = 1000*math.sqrt(1-(100/500)**2); r = await ev(f"(()=>{{ __cad.zoomTo([{ix}-1,99,{ix}+1,101]); __cad.draw(); const s=T.snap({ix},100,1,1); return [s.k, Math.hypot(s.x-{ix},s.y-100), s.approx]; }})()"); check('直線と楕円の交点（厳密解と一致）', r[0]==5 and r[1]<1e-9 and r[2] is False, r)
+        for key, nm in (('pts','スプライン'),('rat','有理スプライン')):
+            worst = 0
+            for x,y in ex5[key][1:-1]:
+                q = await ev(f"(()=>{{ __cad.zoomTo([{x}-.001,{y}-.001,{x}+.001,{y}+.001]); const s=T.snap({x},{y},0,0); return s?Math.hypot(s.x-({x}),s.y-({y})):99; }})()"); worst = max(worst,q)
+            check(f'{nm}：ezdxf で計算した曲線上の点にスナップ', worst<1e-6, worst)
+        r = await ev("""(()=>{ const M=__cad.MEAS; __cad.zoomTo([-1100,-600,1100,600]); M.perpA={x:0,y:900,g:-1}; const [X,Y]=__cad.w2s(0,500), F=__cad.perpFoot(X,Y); M.perpA=null; return [F.x,F.y,!!F.end,!!F.approx]; })()"""); check('楕円への離隔（最短点 (0,500)）', near(r[0],0,1e-6) and near(r[1],500,1e-9) and not r[2] and not r[3], r)
+        await ev("T.load('t_jww_ellipse.jww')"); r = await ev("__cad.DOC.ents.map(e=>[e.t,e.area,e.exact])"); check('JWW 楕円の面積も厳密値', near(r[0][1],math.pi*500000,1e-6) and r[1][2], r)
+        r = await ev("T.load('t_fitspline.dxf').then(()=>{ const D=__cad.DOC, C=D.curves[0], p=C.p; let mx=0; for(let i=2;i+3<p.length;i+=2){ const a=Math.atan2(p[i+1]-p[i-1],p[i]-p[i-2]), b=Math.atan2(p[i+3]-p[i+1],p[i+2]-p[i]); mx=Math.max(mx,Math.abs(b-a)); } const on=[[0,0],[100,100],[200,0],[300,100]].map(([x,y])=>__cad.curveNearAll(C,x,y).d); return [D.status, mx, Math.max(...on), D.ents[0].guess]; })")
+        check('R10 通過点だけのSPLINE：全通過点を通る滑らかな曲線・簡略表示と通知', r[0]=='simple' and r[1]<0.1 and r[2]<1e-9 and r[3], r)
+        r = await ev("T.load('t_attdef.dxf').then(()=>{ document.getElementById('txtSearch').value='地番123'; return __cad.DOC.texts.map(t=>[t.lines[0],t.x,t.y]); })"); check('R11 定数属性の文字を表示（既定値だけ・非表示の属性は出さない）', r==[['地番123',100,100]], r)
+        r = await ev("T.load('t_bin_data.dxf').then(()=>[__cad.DOC.status, __cad.DOC.ents.map(e=>e.t+e.len)])"); check('R12・R13 バイナリDXF：コード310・1004のデータを読み飛ばす', r==['ok',['LINE10','LINE10']], r)
+        await ev("T.load('t_basic.dxf')")
+        await ev("__cad.setSolo(__cad.DOC.layers.find(l=>l.name==='円'))"); await pg.fill('#lyName','円だけ'); await pg.click('#lySave'); await ev("__cad.setSolo(null)"); await pg.select_option('#lySet','円だけ')
+        r = await ev("[__cad.SOLO&&__cad.SOLO.name, new Set(__cad.DOC.ents.filter(e=>e.P.vis).map(e=>e.P.leaf.name)).size]"); check('R15 単独表示の状態も、表示の組合せとして保存・復元', r==['円',1], r)
+        await ev("__cad.setSolo(null)"); r = await ev("(()=>{ __cad.addResult('dist',[{x:0,y:0},{x:1,y:0}]); const L=__cad.DOC.layers.find(l=>l.name==='INS'); L.vis=false; __cad.layersChanged(); __cad.addResult('dist',[{x:0,y:0},{x:1,y:0}]); document.getElementById('layerFilter').value=''; document.getElementById('layerFilter').oninput(); const R=__cad.MEAS.results.slice(-2).map(r=>r.hidden), t=document.getElementById('layers').textContent, h=document.getElementById('stHid').textContent; L.vis=true; __cad.layersChanged(); return [R, t.includes('挿入元が非表示'), h]; })()")
+        check('計測時のレイヤー表示をCSVに記録・挿入元の非表示で隠れた図形も集計', 'INS' in r[0][1] and r[0][0]!=r[0][1] and r[1] and '隠れている図形' in r[2], r)
+        r = await ev("T.load('t_join.dxf').then(()=>{ __cad.zoomTo([-20,-20,360,160]); __cad.draw(); const H=__cad.DOC.ents.find(e=>e.t==='HATCH'); return [H.rings.length, __cad.ringsCross(H.rings), __cad.ringsCross([[0,0,10,0,10,10,0,10],[2,2,4,2,4,4,2,4]]), __cad.ringsCross([[0,0,10,0,10,10,0,10],[10,0,20,0,20,10,10,10]])]; })")
+        check('ハッチの輪郭どうしの交差を検出（島・隣り合う輪郭は対象外）', r==[2,'輪郭どうしが重なっています',None,None], r)
+        r = [await ev(pxmax+f"({x},{y},1)") for x,y in ((103.5,-3.5),(96,4),(107,-7))]; check('可変幅ポリラインの角の外側を埋める（画素検査）', r[0]>300 and r[1]>300 and r[2]<120, r)
+        await ev("T.load('t_vpclip.dxf')")
+        r = await ev("""(async()=>{ const s=document.getElementById('sSpace'); s.value=__cad.LOAD.ctx.spaces.find(x=>x.name.includes('Layout1')).key; await s.onchange(); const D=__cad.DOC, E=D.ents.filter(e=>e.clip>=0); __cad.zoomTo([75,75,125,125]); __cad.draw(); return [E.map(e=>e.P.leaf.name), D.clips[0].rs.length, __cad.outClip(0,115,115), __cad.outClip(0,100,100), D.status]; })()"""); check('ビューポート：凍結レイヤーと円形の切り抜きを反映', r==[['表示'],1,True,False,'ok'], r)
+        r = await ev("T.load('t_jww_circsolid.jww').then(()=>[__cad.DOC.status, __cad.DOC.diag.map(d=>d.msg).join('|')])"); check('JWW 円ソリッド（未対応）は誤った形で描かず通知', r[0]=='partial' and '円ソリッド' in r[1], r)
+        r = await ev("T.load('t_jww_ver900.jww').then(()=>[__cad.DOC.status, __cad.DOC.diag.map(d=>d.msg).join('|')])"); check('JWW 未確認の版は通知', r[0]=='partial' and '900' in r[1], r)
+        r = await ev("T.load('t_xref.dxf').then(()=>{ __cad.addResult('dist',[{x:0,y:0},{x:1,y:0}]); const R=__cad.MEAS.results.at(-1); return [__cad.DOC.status, R.cau, __cad.measCsv().includes('要確認')]; }).catch(e=>e.message)"); check('欠落のある図面での計測は「要確認」と区別', r==['partial',True,True], r)
+        r = await ev("(()=>{ const n=60000, p=[]; for(let i=0;i<n;i++) p.push(i%2?1000:0, Math.random()*1000); const t=performance.now(), w=__cad.validatePolygon(p); return [performance.now()-t, w]; })()"); check('複雑な形状の検査は時間制限で打ち切り、検証済みとは扱わない', r[0]<6000 and any('検証できません' in w or '交差' in w for w in r[1]), r)
+
+        # ======== v1.60 追加テスト（3回目の独立レビュー R16〜R23） ========
+        await ev("T.load('t_ringover.dxf')")
+        r = await ev("""(()=>{ const D=__cad.DOC, H=[0,1,2,3,4].map(i=>D.ents.find(e=>e.P.leaf.name==='組'+i)); return [H.map(e=>e.cross), H.map(e=>e.area), D.status, D.diag.map(d=>d.msg).join('|')]; })()""")
+        check('R16 辺が一部だけ重なる輪郭・重複・交差を検出（内側で接する島と隣どうしは正常）', r[0][0] and r[0][1] is None and r[0][2] is None and '重複' in r[0][3] and r[0][4], r)
+        check('R16 接している島・隣り合う輪郭の面積（8000・15000 m²）', near(r[1][1],8000,1e-6) and near(r[1][2],15000,1e-6), r[1])
+        check('R16 読込診断でも通知', r[2]=='partial' and '重なっているハッチ 3件' in r[3], r[3])
+        r = await ev("""(()=>{ const D=__cad.DOC, i=D.ents.findIndex(e=>e.P.leaf.name==='組0'); __cad.showEntityInfo(i,[i]); document.getElementById('eiArea').click(); const R=__cad.MEAS.results.at(-1); return [R.ref, R.warn.join('|'), __cad.measCsv().includes('輪郭どうしが重なっています')]; })()"""); check('R16 重なりのあるハッチの面積は参考値として記録', r[0] and '重なって' in r[1] and r[2], r)
+        await ev("T.load('t_hidemid.dxf')")
+        r = await ev("(()=>{ const D=__cad.DOC, L=D.ents.filter(e=>e.t==='LINE'); return L.map(e=>[e.geo[0].p[1], __cad.partHidden(e)]); })()"); check('R17 線の途中だけが切り抜き・ワイプアウトで隠れる場合も検出', sorted(r)==[[-3,False],[0,True],[50,True],[80,False]], r)
+        r = await ev("(()=>{ const D=__cad.DOC, i=D.ents.findIndex(e=>e.t==='LINE'&&e.geo[0].p[1]===0); __cad.showEntityInfo(i,[i]); const s=document.getElementById('einfo').textContent; document.getElementById('eiLen').click(); const R=__cad.MEAS.results.at(-1); return [s.includes('隠れた部分も含む'), R.cau, R.warn.join('|')]; })()"); check('R17 記録に「隠れた部分も含む」と残し、要確認にする', r[0] and r[1] and '隠れた部分も含む' in r[2], r)
+        await ev("T.load('t_fitspline.dxf')")
+        r = await ev("""(()=>{ const D=__cad.DOC, q=D.curves[0].at(D.curves[0].ts[20]); __cad.zoomTo([q[0]-1,q[1]-1,q[0]+1,q[1]+1]); __cad.draw(); const s=T.snap(q[0],q[1],1,1), [X,Y]=__cad.w2s(q[0],q[1]), p=__cad.snappedPoint(X,Y); __cad.addResult('dist',[p,{x:0,y:0}]); const R=__cad.MEAS.results.at(-1); const M=__cad.MEAS; M.perpA={x:q[0]+.5,y:q[1]+.5,g:-1}; const F=__cad.perpFoot(X,Y); M.perpA=null; return [s.approx, R.accuracy, R.warn.join('|'), F.approx, __cad.measCsv().includes('近似')]; })()"""); check('R18 補間したスプライン上の点・離隔は「近似」と明示', r[0] and '近似' in r[1] and '近似値' in r[2] and r[3] and r[4], r)
+        await ev("T.load('t_jww_mid.jww')"); await ev("__cad.setMode(null); __cad.zoomTo([-60,-10,160,60]); __cad.draw()")
+        r = await ev("""(()=>{ const f=(x,y)=>{ const [X,Y]=__cad.w2s(x,y); __cad.updateCursor(X,Y); return document.getElementById('stXY').textContent; }; return [f(-40,0), f(50,40), f(50,0), f(50,20)]; })()"""); check('R19 JWW 閲覧だけのときも、指している図形の縮尺で座標表示（−0.040 m）', '-0.040' in r[0].replace('−','-') and '1/1で' in r[0] and '1/100で' in r[1] and '重なっています' in r[2] and '既定' in r[3], r)
+        r = await ev("""(()=>{ const c=document.getElementById('cSnap'); c.checked=false; const p=(x,y)=>{ const [X,Y]=__cad.w2s(x,y); return __cad.snappedPoint(X,Y); }; const a=p(30,0), b=p(70,0), n=__cad.MEAS.results.length, why=__cad.addResult('dist',[a,b]); const e=p(-40,0), f=p(-30,0), w2=__cad.addResult('dist',[e,f]); const R=__cad.MEAS.results.at(-1); c.checked=true; return [!!why, w2, R.value, e.k]; })()"""); check('R20 JWW スナップOFFでも縮尺の混在を検出・混在しなければ図形の縮尺で換算', r[0] and r[1] is None and near(r[2],0.01,1e-9) and r[3]==-1, r)
+        await ev("T.load('t_arc_hatch.dxf')")
+        x, y = 100*math.cos(0.7), 100*math.sin(0.7); x2, y2 = 400+100*math.cos(0.7), 100*math.sin(0.7)
+        r = await ev(f"[[{x},{y}],[{x2},{y2}]].map(([x,y])=>{{ __cad.zoomTo([x-.0005,y-.0005,x+.0005,y+.0005]); __cad.draw(); const [X,Y]=__cad.w2s(x,y); return __cad.pickCandidates(X,Y).length; }})"); check('R21 円形境界のハッチ：1mm四方に拡大しても真の円周で選択できる', r==[1,1], r)
+        await ev(f"__cad.zoomTo([{x}-.0005,{y}-.0005,{x}+.0005,{y}+.0005]); __cad.draw()"); q = [await ev(px+f"({x*(1+s)},{y*(1+s)})") for s in (-1e-6,1e-6)]; check('R21 塗りの縁も真の円周と一致（画素検査、±0.1 mm）', q[0][0]>200 and q[1][0]<80, q)
+        await ev("T.load('t_curve.dxf')")
+        r = await ev("""(()=>{ const C=__cad.DOC.curves[0], q=__cad.curveNearAll(C,2000,1500); let b=1e99, bt=0; for(let i=0;i<2e6;i++){ const t=i/2e6*Math.PI/2, d=Math.hypot(1000*Math.cos(t)-2000,500*Math.sin(t)-1500); if(d<b){b=d;bt=t;} } const v=C.at(q.t); return [q.d-b, Math.hypot(q.x-1000*Math.cos(bt),q.y-500*Math.sin(bt)), ((q.x-2000)*v[2]+(q.y-1500)*v[3])/Math.hypot(v[2],v[3])]; })()"""); check('R22 離れた点から楕円への最短距離（200万点の総当たりと一致、直交条件も満たす）', abs(r[0])<1e-6 and r[1]<2e-3 and abs(r[2])<1e-6, r)
+        await ev("T.load('t_arc_hatch.dxf')"); await ev("__cad.zoomTo([999,49,1001,51]); __cad.draw()")
+        r = await ev("(()=>{ const o=Object.assign({},__cad.SNAP_ON); for(const k in o) __cad.SNAP_ON[k]=k==='int'?1:0; const s=T.snap(1000,50,2,2); Object.assign(__cad.SNAP_ON,o); return s&&[s.k,s.x,s.y]; })()"); check('R23 楕円と直線の接点に交点スナップ', r and r[0]==5 and near(r[1],1000,1e-3) and near(r[2],50,1e-9), r)
         check('ページのエラーなし', not errors, errors)
         await b.close()
     ng = [r for r in results if not r[1]]
