@@ -58,6 +58,8 @@ const _w3past=c2Past;c2Past=function(id){return /^c2_/.test(id)?true:_w3past(id)
 const _w3pic=c2Pic;
 c2Pic=function(k){if(!/^w3:/.test(k))return _w3pic(k);return `<img src="${W3IMG+k.slice(3)}.webp${W3V}" alt="" style="width:min(100%,560px,calc(46vh * 1.5));height:auto;aspect-ratio:3/2;object-fit:cover;border-radius:12px;display:block;margin:0 auto 8px;box-shadow:0 2px 8px rgba(0,0,0,.3);background:#2a2030">`;};
 const W3OLD=['apple','bag','bed','built','call2','callPop','castleOpen','childF','clear','deliv','deliv0','dinner','dish','doorOk','dream','dream2','earn1','earnT','elf','famA','famB','fest','gb1','gb2','gb3','gob','gradom','gradomT','gsold','hat','home2','home4','hut','hutVisit','hutw','inv','invT','jail','kitchen','leave','letter','lost','mtown','night','ojiiOk','okami','op1','peace','pot','puppet','quake','quake2','roster','royal','rumor','sign','slept','soup','summon','sword','talk','tease','town','townIntro','vow','wake','well','yard1','yard2','capt','ban','ry_queen','ry_princess','pr_s_ice','pr_s_fire','pr_s_wind','pr_s_dark','tr_s_ice','tr_s_fire','tr_s_wind','tr_s_dark','trd_s_ice','trd_s_fire','trd_s_wind','trd_s_dark'];
+/* 地図を 北へ 広げた ぶん、まえの セーブの 畑などの ばしょ番号を ずらす */
+function w3Shift(o){const d=(OY-(o.w3oy||192))*MW;if(d)for(const k of ['plants','soil','weeds','digs','cut','forDay','pileDay','shellDay','xDay']){const q=o[k];if(!q||typeof q!=='object'||Array.isArray(q))continue;const n={};for(const i in q)n[/^\d+$/.test(i)?+i+d:i]=q[i];o[k]=n;}o.w3oy=OY;return o;}
 function w3Begin(o){ // 第三章の はじまりの じょうたい
   o.ch2=1;o.ch3=1;o.petRs299=1;o.sus=0;o.c2intro=1;o.nohat=0;
   const f=Object.assign({},(o.mq&&o.mq.f)||{});W3OLD.forEach(k=>{f[k]=1;});C2OBS.forEach((q,i)=>f['ob'+i]=1);C2ORE.forEach((q,i)=>f['or'+i]=1);['q0','q1','q2'].forEach(k=>f['qq_'+k]=1);C2GBP.forEach(q=>f['gb_'+q.k]=1);
@@ -65,6 +67,7 @@ function w3Begin(o){ // 第三章の はじまりの じょうたい
   o.mq={c:0,s:0,f};for(let i=2;i<=10;i++)o.mq['v'+i]=1;
   o.c2help=Object.assign({s_ice:1,s_fire:1,s_wind:1,s_dark:1},o.c2help||{});
   o.bossDay=Object.assign({daimaou:0,shi_fire:0,shi_ice:0,shi_wind:0,shi_dark:0},o.bossDay||{});
+  w3Shift(o);
   if(o.ch==='kuro')o.ch='fute';
   if((o.lv|0)<20){o.lv=20;o.exp=0;}
   o.inv=o.inv||{};o.eq=o.eq||{};
@@ -81,7 +84,7 @@ function w3Begin(o){ // 第三章の はじまりの じょうたい
 function C2OJX(){try{return plotDoor(C2OJ_PLOT)[0]+0.5;}catch(e){return -3.5;}}
 const _w3newState=newState;
 newState=function(name,ch){const imp=G.w3imp;if(imp){G.w3imp=null;const o=JSON.parse(JSON.stringify(imp));o.name=name;o.pid=Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);delete o.pw;delete o.pwk;return w3Begin(o);}
-  const o=_w3newState(name,ch);o.gold=Math.max(o.gold,500);return w3Begin(o);};
+  const o=_w3newState(name,ch);o.w3oy=OY;o.gold=Math.max(o.gold,500);return w3Begin(o);};
 /* 第二章の つづきから：第二章の セーブは 読むだけ */
 function w3Saves(){const L=[];for(let n=0;n<6;n++){let q=null;for(const e of ['','_bk']){try{const t=localStorage.getItem('futeworld2_slot'+n+e);if(t){q=JSON.parse(t);break;}}catch(x){}}if(q&&q.name&&q.ch)L.push({n,q});}return L;}
 function w3PickOpen(){const L=w3Saves(),free=[0,1,2].find(n=>!loadSlot(n)),T0='🎒 だい2しょうの つづきから あそぶ';
@@ -94,6 +97,8 @@ document.addEventListener('click',ev=>{const b=ev.target&&ev.target.closest&&ev.
 $('backBtn').addEventListener('click',()=>{G.w3imp=null;});
 const _w3open=openCharSel;
 openCharSel=function(n){G.w3imp=null;_w3open(n);[...$('cards').children].forEach(d=>{if(d.dataset.ch==='kuro')d.style.display='none';});};
+
+{const _sg=startGame;startGame=function(n,s,isNew){if(s&&s.ch3)w3Shift(s);return _sg(n,s,isNew);};}
 
 /* ---------- ひと ---------- */
 const W3SH={lulu:W3IMG+'lulu_sheet.webp'+W3V,sora:W3IMG+'sora_sheet.webp'+W3V};
@@ -151,6 +156,7 @@ MOB.w3neb={n:'まよいの こぼく ねぶか',base:'golem',sc:3,pal:{b1:'#3a2a
 Object.assign(BOSSSHEET,{w3kiba:['x3kib',W3IMG+'boss_kiba.webp'+W3V,300,280,.52/2.3],w3neb:['x3neb',W3IMG+'boss_neb.webp'+W3V,320,320,.8/3]});
 {const only={w3kiba:1,w3neb:1};for(const t in only){const [k,src,W,H,r,R,I1]=BOSSSHEET[t];const im=new Image();im.onload=()=>{const sp={};for(let f=0;f<8;f++)sp[k+f]=[(f%4)*W,Math.floor(f/4)*H,W,H,W*r,H*r];BOSSIMG[t]={img:im,s:sp,k,R,I1};};im.src=src;}}
 function w3Mob(t){return G.monsters.find(m=>m.type===t&&m.hp>0);}
+const w3JustWon=()=>!!G.w3killT&&performance.now()-G.w3killT<4000; // たおした すぐ あとに、もういちど でて こないように
 function w3BossUp(t,x,y,hits){const d=MOB[t],L=S.lv|0;d.hp=Math.round(Math.max(200,(atk()-d.def*.5)*hits));d.atk=Math.round(maxHp()*.085+Math.min(defv(),400)*.6);d.exp=Math.round(needExp(L)*(t==='w3neb'?.9:.45));
   const q=w3p(x,y),m=spawnMob(t,q.x,q.y,null,{});if(!m)return null;m.hp=m.maxHp=d.hp;m.mul=1;m.dmul=1;m.home={x:q.x,y:q.y};m.state='chase';G.shake=.5;SFX.boss&&SFX.boss();banner('⚔️ '+d.n);return m;}
 /* ねぶか：①たたく →②なきごえの かごを やく →③たかい めを ドラゴンで →④たおす */
@@ -183,7 +189,7 @@ function w3Bud(i){const N=G.w3n,q=w3p(...W3BUD[i]);if(!N||N.bud[i])return;N.bud[
     if(N.bud.every(b=>b===2)){N.st=4;w3NebShield(false);const m=w3Mob('w3neb');if(m){m.act={k:'tired',t:6};floatText(m.x,m.y-170,'いまだ！ はんげき！','#9fff9f',18);}banner('🔥 めが やけた！ ねぶかが よわったぞ！');}
     else toast('🌱 のこりの めは あと 1つ！');},1100);}
 const _w3onKill=onKill;
-onKill=function(type,x,y,elite,mine,xm){_w3onKill(type,x,y,elite,mine,xm);const f=S&&S.mq&&S.mq.f;if(!f)return;
+onKill=function(type,x,y,elite,mine,xm){if(/^w3/.test(type))G.w3killT=performance.now();_w3onKill(type,x,y,elite,mine,xm);const f=S&&S.mq&&S.mq.f;if(!f)return;
   if(type==='w3kiba'&&!f.w3kiba)setTimeout(()=>c2Pages([{t:'🐗 オオキバを たおした！',ic:W3KU,h:'クロネコ「どうだ！ さいごの いちげきは おれだぞ！」<br>フテ猫「……ちがう。ぼくだ」<br>クロネコ「おれだ！」<br><br>「<b>え〜ん……</b>」<br><br>もりの おくから、なきごえが はっきり きこえた。ふたりは かおを みあわせた。',b:'▶ おくへ いそぐ'}],()=>{f.w3kiba=1;S.hp=maxHp();S.mp=maxMp();toast('❤️ ひとやすみして げんきに なった！');w3Go();}),1200);
   if(type==='w3neb'&&!f.w3neb){G.w3n=null;setTimeout(()=>c2Pages([
     {t:'🌳 ねぶかが しずまった',ic:'🌳',h:'ねぶかは、ふかい いきを ひとつ ついて、ただの ふるい 木に もどった。<br><br>あしもとに、ちいさな わかばが でて いる。'},
@@ -198,7 +204,7 @@ function w3Plaza(){const f=W3F();c2Pages([
   {t:'👑 ひろばの しらせ',ic:w3Face('king'),h:'おうさま「みなのもの、よく あつまった！<br>この たいりくには、わしらの ほかに <b>みっつの くに</b>が ある。<br>きたの <b>こおりの くに</b>。ひがしの <b>うみの れんごう</b>。きたひがしの <b>きかいの ていこく</b>じゃ」',pic:'w3:map'},
   {t:'🛡️ ゆうしゃの たて',ic:w3Face('king'),pic:'w3:island',h:'おうさま「むかし、たいりくを まもった『<b>ゆうしゃの たて</b>』は、くにどうしの けんかで <b>よっつに われた</b>。<br>かけらは、よっつの くにに ひとつずつ ある。くにの ひとが『この ひとこそ』と おもった ものに だけ わたされる。<br><br>よっつを しまで ひとつに した ものを、<b>だいりくの ゆうしゃ</b>と みとめる！」'},
   {t:'🙋 ふたつの て',ic:W3KU,pic:'w3:plaza',h:'クロネコ「はいはいはい！ おれ！ おれが なる！ ゆうしゃに なる！」<br><br>とびはねる クロネコの となりで、フテ猫も、すこし おくれて てを あげた。'},
-  {t:'🌑 だれかの こえ',ic:'🌑',h:'その とき、ひとごみの なかから こえが した。<br><br><b style="font-size:17px">「まおうの こに、ゆうしゃは むりだ！」</b><br><br>ひろばが しずかに なった。だれの こえかは、わからない。<br>……クロネコだけが、そっぽを むいて いる。'},
+  {t:'🌑 だれかの こえ',ic:'🌑',h:'その とき、ひとごみの なかから こえが した。<br><br><b style="font-size:17px">「まおうの こに、ゆうしゃは むりだ！」</b><br><br>ひろばが しずかに なった。だれの こえかは、わからない。<br>……クロネコだけが、そっぽを むいて いる。その ては、マントの すそを、ぎゅっと にぎって いた。'},
   {t:'🌑 ひそひそ',ic:w3Face('mina'),h:'ミーナ「フテ猫は、まちを まもって くれたよ！」<br>パンやの おばさん「そうだよ！ いい こだよ！」<br><br>でも、うしろの ほうで だれかが つづける。<br>「<b>いつか、まおうに なるらしいよ</b>」「みんな いってるよ」<br><br>ひそひそ、ひそひそ。<b>まめつぶほどの くろい かげ</b>が、あしもとで すこし ふくらんだ。'},
   {t:'🐾 しょうぶだ',ic:W3KU,h:'クロネコ「きいたか、フテ猫。どっちが さきに かけらを あつめるか、しょうぶだ！」<br>フテ猫「……しょうぶは しない。ぼくは、ぼくで いく」<br>クロネコ「フン！ まけるのが こわいんだろ！」<br><br>クロネコは、いちばんに かけだして いった。',b:'▶ いえに かえる'}],()=>{f.w3plaza=1;w3Go();});}
 function w3Night(){const f=W3F();if(f.w3night)return;c2Pages([
@@ -238,7 +244,7 @@ function w3Dinner(){const f=W3F();if(f.w3din)return;c2Pages([
   {t:'🍱 ふたつの べんとう',ic:C2OJI_IC,pic:'w3:bento',h:'おじいさん「たびに でるなら、べんとうだ」<br>フテ猫「……ふたつ ある」<br>おじいさん「<b>ひとつは、あの くろいのに</b>」<br><br>とを あけると、クロネコが いた。<br>クロネコ「い、いらねー！ とおりかかっただけだ！」<br><br>……そう いって、クロネコは べんとうを <b>しっかり もって</b> いった。'},
   {t:'🐑 きたからの てがみ',ic:'🐑',pic:'w3:sheep',h:'つぎの あさ。<br>げんかんの まえに、いっぴきの <b>ひつじ</b>が いた。くびに、くしゃくしゃの かみが むすんで ある。<br><br>「<b style="font-size:19px">おねがい、たす</b>」<br><br>じは、そこで おわって いた。<br><b>つづきを、かくのを やめたのだ。</b>'},
   {t:'🐑 きたの くにへ',ic:W3FU,h:'フテ猫「……『たす』の つぎは？」<br>おじいさん「さあな。きいて くるしか ないだろうな」<br><br>ひつじは、きたの ほうを むいて、めえ、と ないた。<br><br>フテ猫「……いって くる」<br>おじいさん「ゆうめしは、ふたりぶん つくっとく」',b:'▶ つづく'}],()=>{f.w3din=1;w3Go();w3EndCard();});}
-function w3EndCard(){SFX.lvl&&SFX.lvl();shiPop(c2Pic('w3:sheep')+'<div style="font-size:20px;color:#ffd23f">だい1わ「ふたつの べんとう」 おしまい</div><div style="font-size:14px;margin-top:6px;font-weight:normal;line-height:1.7">つぎの おはなし：だい2わ<br><b>「たすけて」が いえない くに</b><br>ゆきの くにで、だれかが まって いる。<br><br><small>いまは ここまで。まぜこぜの むらや せかいで、じゆうに あそべるよ</small></div>','#ffb050',14000);}
+function w3EndCard(){SFX.lvl&&SFX.lvl();shiPop(c2Pic('w3:sheep')+'<div style="font-size:20px;color:#ffd23f">だい1わ「ふたつの べんとう」 おしまい</div><div style="font-size:14px;margin-top:6px;font-weight:normal;line-height:1.7">つぎの おはなし：だい2わ<br><b>「たすけて」が いえない くに</b><br>ゆきの くにで、だれかが まって いる。<br><br><small>きたへ むかおう。まぜこぜの むらの きたの みちが、ゆきの くにへ つづいて いる</small></div>','#ffb050',14000);}
 
 /* ---------- クエスト ---------- */
 const W3N=(k,n)=>({x:0,y:0,n});
@@ -256,7 +262,7 @@ MQ.push({n:'ふたつの べんとう',steps:[
  {id:'w3_site',t:()=>'さいしょの いえを たてる ばしょを きめよう',h:'たてふだが 3つ。すきな ところを えらんでね',nav:()=>null,ok:()=>!!W3F().w3site},
  {id:'w3_table',t:()=>'ながい テーブルを まんなかに おこう',h:'むらの まんなかの しるしの ところ',nav:()=>Object.assign({},w3TablePos(),{n:'🍲 テーブルを おく ばしょ'}),ok:()=>!!W3F().w3vil},
  {id:'w3_dinner',t:()=>'おじいさんの いえに かえろう',h:'もりの みちを みなみへ。🐴 ばしゃや ワープも つかえるよ',nav:()=>c2OjNav(),ok:()=>!!W3F().w3din},
- {id:'w3_end',t:()=>'🎉 だい1わ「ふたつの べんとう」 おしまい！',h:'だい2わ「たすけて」が いえない くに は、いま つくって いるよ。まぜこぜの むらや せかいで、じゆうに あそんでね',nav:()=>null,ok:()=>false}]});
+ {id:'w3_end',t:()=>'🎉 だい1わ「ふたつの べんとう」 おしまい！',h:'つぎは だい2わ「たすけて」が いえない くに',nav:()=>null,ok:()=>typeof W3_2!=='undefined'}]});
 function w3ForkN(){const f=W3F();return (f.w3f1?1:0)+(f.w3f2?1:0)+(f.w3f3?1:0);}
 
 /* ---------- 毎フレーム ---------- */
@@ -274,8 +280,8 @@ function w3Tick(dt){if(!S||!S.mq||!G.playing)return;const f=W3F(),st=mqStep(),p=
     if(f.w3f3&&ty<5.2){f.w3cry=1;w3Go();return;}
     const wrong=[[!f.w3f1&&tx<-29&&ty>17,0],[!f.w3f1&&Math.abs(tx+22)<4&&ty<18.5&&ty>14,1],[f.w3f1&&!f.w3f2&&tx>-16&&ty<7,2],[f.w3f2&&!f.w3f3&&tx<-31&&ty<13&&ty>5,3]].find(w=>w[0]);
     if(wrong){if(G.w3wr!==wrong[1]){G.w3wr=wrong[1];toast('🍃 なきごえが とおく なった……。もどって、もういちど みみを すまそう');for(let k=0;k<2;k++){const m=spawnMob('morislime',p.x+rnd(-60,60),p.y-40,'w3wood',{});if(m){m.state='chase';}}}}else G.w3wr=null;}
-  if(st==='w3_kiba'&&!w3Mob('w3kiba')&&!f.w3kiba&&w3d(w3p(...W3P.mid),230)&&!G.c2pg&&!G.w3kT){G.w3kT=1;c2Pages([{t:'🐗 なにか くる！',ic:W3KU,h:'ドドドドド……！<br><br>クロネコ「うわっ、でかい！ <b>オオキバ</b>だ！」<br>フテ猫「……とおして くれそうに ない」<br>クロネコ「なら、たおすまでだ！ おれが さきだ！」',b:'▶ たたかう'}],()=>{w3BossUp('w3kiba',-24,-2,32);setTimeout(()=>{G.w3kT=0;},1500);});}
-  if(st==='w3_neb'&&!w3Mob('w3neb')&&!f.w3neb&&!G.w3n&&ty<-7&&w3d(w3p(-22,-10),260)&&!G.c2pg&&!G.w3nT){G.w3nT=1;c2Pages([{t:'🌳 ふるい 木',ic:'🌳',pic:'w3:neb',h:'もりの おくの ひろばに、みたことの ない ほど おおきな 木が あった。<br>ねっこが、いきものの ように うごいて いる。<br><br>「……<b>うるさい</b>……。みんな、うるさい……」<br><br>木の めが、ひらいた。',b:'▶ たたかう'}],()=>{w3NebInit();if(f.w3res){G.w3n.st=2;}const m=w3BossUp('w3neb',-22,-13,50);if(m&&f.w3res)m.hp=Math.round(m.maxHp*.68);setTimeout(()=>{G.w3nT=0;},1500);});}
+  if(st==='w3_kiba'&&!w3Mob('w3kiba')&&!f.w3kiba&&w3d(w3p(...W3P.mid),230)&&!G.c2pg&&!G.w3kT&&!w3JustWon()){G.w3kT=1;c2Pages([{t:'🐗 なにか くる！',ic:W3KU,h:'ドドドドド……！<br><br>クロネコ「うわっ、でかい！ <b>オオキバ</b>だ！」<br>フテ猫「……とおして くれそうに ない」<br>クロネコ「なら、たおすまでだ！ おれが さきだ！」',b:'▶ たたかう'}],()=>{w3BossUp('w3kiba',-24,-2,32);setTimeout(()=>{G.w3kT=0;},1500);});}
+  if(st==='w3_neb'&&!w3Mob('w3neb')&&!f.w3neb&&!G.w3n&&ty<-7&&w3d(w3p(-22,-10),260)&&!G.c2pg&&!G.w3nT&&!w3JustWon()){G.w3nT=1;c2Pages([{t:'🌳 ふるい 木',ic:'🌳',pic:'w3:neb',h:'もりの おくの ひろばに、みたことの ない ほど おおきな 木が あった。<br>ねっこが、いきものの ように うごいて いる。<br><br>「……<b>うるさい</b>……。みんな、うるさい……」<br><br>木の めが、ひらいた。',b:'▶ たたかう'}],()=>{w3NebInit();if(f.w3res){G.w3n.st=2;}const m=w3BossUp('w3neb',-22,-13,50);if(m&&f.w3res)m.hp=Math.round(m.maxHp*.68);setTimeout(()=>{G.w3nT=0;},1500);});}
   if(G.w3n&&!w3Mob('w3neb')&&!f.w3neb&&!G.w3nT)G.w3n=null;
   if(G.w3n&&G.w3n.st===1){G.w3n.t+=dt;if(G.w3n.t>3.2){G.w3n.t=0;w3Cry();}}
 }
@@ -345,12 +351,13 @@ isSolid=function(tx,ty){if(S&&S.ch3&&S.mq&&tx<=-6&&tx>=-39&&ty<=-2&&ty>=-62){con
   return _w3solid(tx,ty);};
 
 /* ---------- まけたとき：ちかくで やりなおす（おかねは へらない） ---------- */
+function w3Resp(st){return st==='w3_neb'?[[-24,2],'クロネコに ひっぱられて、すこし まえの ひろばで めが さめた…']:st==='w3_cry'||st==='w3_kiba'?[[-24,9],'クロネコに ひっぱられて、わかれみちで めが さめた…']:[[-4,30],'おじいさんの いえの まえで めが さめた…'];}
 die=function(){G.dead=true;G.player.boat=false;SFX.hurt();G.shots=[];G.warns=[];const st=mqStep(),f=$('fade');f.textContent='たおれてしまった…';f.style.opacity=1;
   setTimeout(()=>{const p=G.player;S.hp=maxHp();S.mp=maxMp();p.kbx=p.kby=0;G.visit=null;G.landOf=null;G.scene='out';S.inside=false;showInHud(false);G.monsters=G.monsters.filter(m=>m.type!=='w3kiba'&&m.type!=='w3neb'&&m.minion!=='w3neb');G.w3n=null;G.w3kT=G.w3nT=0;
-    const [t,msg]=st==='w3_neb'?[[-24,2],'クロネコに ひっぱられて、すこし まえの ひろばで めが さめた…']:st==='w3_cry'||st==='w3_kiba'?[[-24,9],'クロネコに ひっぱられて、わかれみちで めが さめた…']:[[-4,30],'おじいさんの いえの まえで めが さめた…'];
+    const [t,msg]=w3Resp(st);
     const [fx,fy]=freeNear(t[0],t[1]);p.x=fx*TS+16;p.y=fy*TS+20;p.dir='up';p.inv=2;G.cam.x=p.x-G.vw/2;G.cam.y=p.y-G.vh/2;G.monsters.forEach(m=>{m.state='idle';m.ang=0;});f.textContent=msg;setTimeout(()=>{f.style.opacity=0;G.dead=false;saveGame(true);if(st==='w3_neb'||st==='w3_kiba')toast('💡 あかい しるしが でたら はなれよう。どうぐの くすりも つかえるよ');},1500);},1300);};
 
 /* ---------- 音楽：ボスの ときは たたかいの きょく ---------- */
 const _w3mus=musSpecial;
 musSpecial=function(){if(w3Mob('w3neb'))return 'res';return _w3mus();};
-window.__w3={KU,c2OjNav,leaveHome:exitHouse,W3P,W3FORK,W3CAGE,W3BUD,W3CLR,W3SOIL,W3SITE,w3p,w3Action,w3Mob,get N(){return G.w3n;},G,get S(){return S;},mqStep,c2PgNext,doAction,findAction,dealDamage,closePanel,tiles,objs,idx,isSolid,render,update,startGame,newState,saveGame};
+window.__w3={KU,w3Shift,c2OjNav,leaveHome:exitHouse,W3P,W3FORK,W3CAGE,W3BUD,W3CLR,W3SOIL,W3SITE,w3p,w3Action,w3Mob,get N(){return G.w3n;},G,get S(){return S;},mqStep,c2PgNext,doAction,findAction,dealDamage,closePanel,tiles,objs,idx,isSolid,render,update,startGame,newState,saveGame};
