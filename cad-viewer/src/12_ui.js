@@ -212,7 +212,7 @@ function measRows(meta){
     else pts = r.pts.map(p=>String(p.x*r.f)+';'+String(p.y*r.f)).join(' ');
     const nv = r.rings ? r.rings.reduce((a,rg)=>a+rg.length/2,0) : r.pts.length;
     const arcs = (r.arcs||[]).map(A=>[A[0]*r.f, A[1]*r.f, A[2]*r.f, A[3]*180/Math.PI, A[4]*180/Math.PI].map(v=>String(v)).join(';')).join(' ');
-    rows.push([i+1, r.ref?'参考値':r.cau?'要確認':'計測値', d.k, {n: String(r.value)}, isArea?'m2':'m', r.basis, r.unitState||'', r.accuracy||'', r.warn.join(' / '),
+    rows.push([i+1, r.ref?'参考値':isCau(r)?'要確認':'計測値', d.k, {n: String(r.value)}, isArea?'m2':'m', r.basis, r.unitState||'', r.accuracy||'', r.warn.join(' / '),
       STATUS_JA[r.status]||'', r.space==='model'?'モデル空間':r.space, r.time.toLocaleString('ja-JP'), r.file||'', r.layer||'', (r.snaps||[]).join(' '), {n:nv}, pts, arcs, r.hidden||'']);
     if(r.type==='area') rows.push(['', '', '　周長', {n:String(r.per)}, 'm', '', '', '', '', '', '', '', '', '', '', '', '', '', '']);
   });
@@ -270,5 +270,5 @@ window.addEventListener('resize', resize);
 resize(); renderMeasPanel();
 /* テスト用フック */
 renderSets();
-window.__cad = {arcExt, openFile, CIMap, posTol, isDim, store, updateMbar, edgeBow, areaBow, CDN_LOCK, partHidden, groupUnder, snappedPoint, showEntityInfo, ringDepths, overlapEnts, mixScales, curveNear, curveNearAll, ringsCross, outClip, textState, hiddenText, askScale, coordFactorAt, SNAP_ON, covered, normEnd, showError, get SETTINGS(){return SETTINGS;}, fnvHash, nearbySegs, nearbyArcs, CellIndex, measCsv, pickCandidates, setSolo, exportPng, perpFoot, nearbyPrims, validatePolygon, get SOLO(){return SOLO;}, loadBuffer, get DOC(){return DOC;}, VIEW, MEAS, fitView, draw, findSnap, pickEntity, setMode, addResult, factorFor, coordFactor,
+window.__cad = {isCau, measRows, arcExt, openFile, CIMap, posTol, isDim, store, updateMbar, edgeBow, areaBow, CDN_LOCK, partHidden, groupUnder, snappedPoint, showEntityInfo, ringDepths, overlapEnts, mixScales, curveNear, curveNearAll, ringsCross, outClip, textState, hiddenText, askScale, coordFactorAt, SNAP_ON, covered, normEnd, showError, get SETTINGS(){return SETTINGS;}, fnvHash, nearbySegs, nearbyArcs, CellIndex, measCsv, pickCandidates, setSolo, exportPng, perpFoot, nearbyPrims, validatePolygon, get SOLO(){return SOLO;}, loadBuffer, get DOC(){return DOC;}, VIEW, MEAS, fitView, draw, findSnap, pickEntity, setMode, addResult, factorFor, coordFactor,
   setUnit(f, name){ DOC.unit = {state:'manual', f, name:name||'test'}; afterUnitChange(); }, w2s, s2w, buildDoc, finishMeasure, updateCursor, LOAD, measRows, layersChanged, zoomTo};

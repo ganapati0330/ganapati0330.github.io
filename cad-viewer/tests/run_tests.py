@@ -613,8 +613,14 @@ async def main():
         r = await ev("""T.load('t_jww_mixed.jww').then(()=>{ const D=__cad.DOC; D.jw.mode=0; const i=D.ents.findIndex(e=>e.P.leaf.gi===1), j=D.ents.findIndex(e=>e.P.leaf.gi===0), b=document.getElementById('einfo'); __cad.showEntityInfo(i,[i]); const a=b.textContent; __cad.showEntityInfo(j,[j]); return [a, b.textContent]; })"""); check('JWW：手動の縮尺と違うグループの図形は、図形情報の中でも警告', '参考値' in r[0] and '異なる縮尺' in r[0] and '異なる縮尺' not in r[1], r)
         await ev("T.load('t_basic.dxf')"); out = []
         for k in (-1, 0):
-            await ev(f"(()=>{{ __cad.MEAS.calib=[{{x:0,y:0,g:-1,k:0}},{{x:9,y:0,g:-1,k:{k}}}]; document.getElementById('mcLen').value='10'; document.getElementById('mcOk').click(); __cad.addResult('dist',[{{x:0,y:0,g:-1,k:0}},{{x:18,y:0,g:-1,k:0}}]); }})()"); out.append(await ev("(R=>[R.value,R.cau,R.warn.join('|')])(__cad.MEAS.results.at(-1))"))
+            await ev(f"(()=>{{ __cad.MEAS.calib=[{{x:0,y:0,g:-1,k:0}},{{x:9,y:0,g:-1,k:{k}}}]; document.getElementById('mcLen').value='10'; document.getElementById('mcOk').click(); __cad.addResult('dist',[{{x:0,y:0,g:-1,k:0}},{{x:18,y:0,g:-1,k:0}}]); }})()"); out.append(await ev("(R=>[R.value,__cad.isCau(R),R.warn.join('|')])(__cad.MEAS.results.at(-1))"))
         check('吸着していない点で校正したら、その後の計測は要確認', near(out[0][0],20,1e-9) and out[0][1] and '校正' in out[0][2] and not out[1][1] and '校正' not in out[1][2], out)
+        # v1.75：校正し直したら、記録済みの計測の区分も付け直す
+        out = []
+        for k in (0,-1,0):
+            await ev(f"(()=>{{ __cad.MEAS.calib=[{{x:0,y:0,g:-1,k:0}},{{x:9,y:0,g:-1,k:{k}}}]; document.getElementById('mcLen').value='10'; document.getElementById('mcOk').click(); }})()"); out.append(await ev("[__cad.isCau(__cad.MEAS.results.at(-1)), __cad.measRows(true).at(-1)[1]]"))
+        check('あいまいな点で校正し直すと、記録済みの計測も要確認になり、正しく校正し直すと戻る', out==[[False,'計測値'],[True,'要確認'],[False,'計測値']], out)
+        r = await ev("T.load('t_jww.jww').then(()=>{ const D=__cad.DOC, E=D.ents.find(e=>e.fillR), a=E.fillR[0]; let x=0,y=0; for(let i=0;i<a.length;i+=2){x+=a[i]*2/a.length;y+=a[i+1]*2/a.length;} const w=Math.sqrt(E.area)*.05; __cad.zoomTo([x-w,y-w,x+w,y+w]); __cad.draw(); const [X,Y]=__cad.w2s(x,y); return __cad.pickCandidates(X,Y).includes(E.id); })"); check('JWWの塗りつぶしを内側のクリックで選択', r is True, r)
         r = await ev("""(async()=>{ const g=async f=>new Uint8Array(await (await fetch('tests/data/'+f)).arrayBuffer()); const a=await g('t_basic.dxf'), b=await g('t_wide.dxf'); const slow={name:'A.dxf', arrayBuffer:()=>new Promise(r=>setTimeout(()=>r(a.buffer),600))}, fast={name:'B.dxf', arrayBuffer:async()=>b.buffer}; await Promise.all([__cad.openFile(slow), __cad.openFile(fast)]); return __cad.DOC.name; })()"""); check('続けて開いたとき、読取りの遅い前のファイルではなく、あとから選んだ方を表示', r=='B.dxf', r)
         r = await ev("(()=>{ const s=__cad.store; s.set('cadv:test1',1); s.setNoSave(true); s.setNoSave(false); const v=s.get('cadv:test1'); return v; })()"); check('「履歴を残さない」を解除しても、消した内容は復活しない', r is None, r)
         check('ページのエラーなし', not errors, errors)

@@ -67,7 +67,7 @@ python tests/run_tests.py
 # テスト図面を作り直す場合: cd tests && python gen_testdata.py
 ```
 
-`tests/data/` の図面（`tests/gen_testdata.py` で生成。DWGは LibreDWG のサンプル）を読み込み、288項目を正解値と照合します（傾いた座標系は ezdxf の計算値と比較。画素単位の描画検査、実際のマウス操作、異常値・途中で切れたファイル、DXF R12〜R2018 と DWG の版別読込を含む）。`python tests/compare_ezdxf.py 1` は、ランダムに作った図面（入れ子・反転・縦横の倍率が違うブロックを含む）の各図形の長さと範囲を、ezdxf の行列計算と照合します。
+`tests/data/` の図面（`tests/gen_testdata.py` で生成。DWGは LibreDWG のサンプル）を読み込み、290項目を正解値と照合します（傾いた座標系は ezdxf の計算値と比較。画素単位の描画検査、実際のマウス操作、異常値・途中で切れたファイル、DXF R12〜R2018 と DWG の版別読込を含む）。`python tests/compare_ezdxf.py 1` は、ランダムに作った図面（入れ子・反転・縦横の倍率が違うブロックを含む）の各図形の長さと範囲を、ezdxf の行列計算と照合します。
 
 GitHub への反映のたびに、Linux＋Chromium と Windows＋Edge の両方で自動実行します（Windowsでは起動用BATの起動と、待ち受けがこのPC内だけであることも確認）。
 

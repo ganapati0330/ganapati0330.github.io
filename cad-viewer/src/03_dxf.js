@@ -710,7 +710,7 @@ async function parseDXF(tok, info, ctl){
         case 'SOLID': case 'TRACE': {
           const q=[[10,20],[11,21],[13,23],[12,22]].map(([cx,cy])=>[gv(r,cx,0),gv(r,cy,0)]);
           const a=[]; for(const [x,y] of q) pushPt(a,Mo,x,y);
-          const E = B.ent(t, R.L); B.fill(E,R.c,1,[a],false); B.pickRing(E, a, false); E.closed=true; E.area=Math.abs(ringSignedArea(a)); E.len=flatLen(a,true);
+          const E = B.ent(t, R.L); B.fill(E,R.c,1,[a],false); B.pickRing(E, a, false); E.fillR=[a]; E.closed=true; E.area=Math.abs(ringSignedArea(a)); E.len=flatLen(a,true);
           break;
         }
         case '3DFACE': {

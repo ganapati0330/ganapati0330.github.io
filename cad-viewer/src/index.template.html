@@ -4,10 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="cad-viewer-cdn" content="ask"><!-- deny にすると、外部サイトからの読込を利用者が許可できなくなります -->
-<title>CADビューア v1.74</title>
+<title>CADビューア v1.75</title>
 <!--
   CADビューア（DXF / DWG / JWW 閲覧・計測ツール）単一HTML
   ─ 変更履歴 ─
+  v1.75 (2026-12-28) 校正し直したとき、記録済みの計測の「要確認」も付け直す。塗りつぶし（SOLID・JWW）を内側のクリックで選択
   v1.74 (2026-12-28) 外部レビューの指摘への対応
     ・JWW：手動で選んだ縮尺と違う縮尺の図形を選んだら、図形情報の中でも警告
     ・校正に、図形に吸着していない点を使ったときは警告し、その後の計測を「要確認」に
@@ -142,7 +143,7 @@
 <body>
 <div id="tb">
   <button id="bSide" title="サイドバーの表示／非表示">☰</button>
-  <span class="ttl">CADビューア <span style="color:var(--tx2);font-weight:400">v1.74</span></span>
+  <span class="ttl">CADビューア <span style="color:var(--tx2);font-weight:400">v1.75</span></span>
   <button id="bOpen" title="DXF / DWG / JWW を開く（ドラッグ＆ドロップでも可）">📂 開く</button>
   <input id="file" type="file" accept=".dxf,.dwg,.jww,.jwc" style="display:none">
   <div class="sep"></div>

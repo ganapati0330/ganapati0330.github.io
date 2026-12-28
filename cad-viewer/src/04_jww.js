@@ -191,7 +191,7 @@ async function parseJWW(buf, info, ctl){
           const cx=(P[0][0]+P[1][0]+P[2][0]+P[3][0])/4, cy=(P[0][1]+P[1][1]+P[2][1]+P[3][1])/4;
           P.sort((u,v)=>Math.atan2(u[1]-cy,u[0]-cx)-Math.atan2(v[1]-cy,v[0]-cx));
           const a=[]; for(const [x,y] of P) pushPt(a,M,x,y);
-          B.fill(E, c, 1, [a], false); B.pickRing(E,a,false); E.closed=true; E.area=Math.abs(ringSignedArea(a)); E.len=flatLen(a,true); break;
+          B.fill(E, c, 1, [a], false); B.pickRing(E,a,false); E.fillR=[a]; E.closed=true; E.area=Math.abs(ringSignedArea(a)); E.len=flatLen(a,true); break;
         }
         case 'sunpou': {
           const Ed = B.ent('寸法', L);

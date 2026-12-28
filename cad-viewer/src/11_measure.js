@@ -81,9 +81,11 @@ const finiteResult = r => Number.isFinite(r.value) && (r.per == null || Number.i
 const NOT_FINITE = '計算結果が数値の範囲を超えたため、記録していません。図面の単位・縮尺を確認してください';
 /* 計測途中の数値に付ける印 */
 function liveTag(pts, fb){ const t=[]; if(fb.ref) t.push('参考値'); if(!DOC.jw && DOC.unit.state==='guess') t.push('単位未確認'); if(pts.some(p=>p.k!=null && p.k<0)) t.push('吸着していない点を含む'); if(pts.some(p=>p.approx)) t.push('近似'); if(DOC.status==='partial') t.push('要確認'); return t.length ? ' ⚠'+t.join('・') : ''; }
+/* 「要確認」か（rough：校正の点が吸着していない。校正し直すと変わる） */
+const isCau = r => !!(r.cau || r.rough);
 function baseRecord(type, fb){
   const r = {type, f:fb.f, basis:fb.basis, warn:fb.warn.slice(), time:new Date(), space:DOC.space, status:DOC.status,
-    unitState: unitStateText(), file:DOC.name, hash:DOC.info.hash, ref: !!fb.ref, refB:false, cau:!DOC.jw && !!DOC.unit.rough, nf:fb.warn.length, hidden: hiddenText()};
+    unitState: unitStateText(), file:DOC.name, hash:DOC.info.hash, ref: !!fb.ref, refB:false, cau:false, rough:!DOC.jw && !!DOC.unit.rough, nf:fb.warn.length, hidden: hiddenText()};
   if(DOC.status==='err'){ r.warn.push('読込異常のある図面での参考値です'); r.ref = r.refB = true; }
   else if(DOC.status==='partial'){ r.warn.push('注意あり：表示できない、または確認が必要な要素がある図面での計測です（読込診断を参照）'); r.cau = true; }
   return r;
@@ -135,7 +137,7 @@ function renderMeasPanel(){
   const box = $('measPanel');
   if(!MEAS.results.length){ box.innerHTML = '<div class="small">まだありません。「📏 距離」「⬠ 面積」「⊥ 離隔」「ℹ 図形情報」で計測できます。</div>'; return; }
   box.innerHTML = MEAS.results.map((r,i)=>{ const t=measDesc(r);
-    return `<div class="mr"><span class="k">${i+1}. ${r.ref?'<span style="background:#5a1d1d;color:#ffb3b3;border-radius:3px;padding:0 4px;margin-right:3px">参考値</span>':r.cau?'<span style="background:#5a4416;color:#ffe0a3;border-radius:3px;padding:0 4px;margin-right:3px">要確認</span>':''}${escapeHtml(t.k)}</span><span class="v"${r.ref?' style="color:#ffb3b3"':''}>${t.v}</span><span class="x" data-i="${i}" title="削除">✕</span>`+
+    return `<div class="mr"><span class="k">${i+1}. ${r.ref?'<span style="background:#5a1d1d;color:#ffb3b3;border-radius:3px;padding:0 4px;margin-right:3px">参考値</span>':isCau(r)?'<span style="background:#5a4416;color:#ffe0a3;border-radius:3px;padding:0 4px;margin-right:3px">要確認</span>':''}${escapeHtml(t.k)}</span><span class="v"${r.ref?' style="color:#ffb3b3"':''}>${t.v}</span><span class="x" data-i="${i}" title="削除">✕</span>`+
       (t.sub?`<span class="b">${escapeHtml(t.sub)}</span>`:'')+`<span class="b">換算：${escapeHtml(r.basis)}${r.recalc?'（単位変更で再計算）':''}　精度：${escapeHtml(r.accuracy||'')}</span>`+
       r.warn.map(w=>`<span class="w">⚠ ${escapeHtml(w)}</span>`).join('')+'</div>'; }).join('');
   box.querySelectorAll('.x').forEach(x=>x.onclick=()=>{ MEAS.results.splice(+x.dataset.i,1); renderMeasPanel(); redraw(); });
@@ -166,7 +168,7 @@ function drawMeasure(){
     if(all){ let cx=0,cy=0,n=all.length/2; for(let k=0;k<all.length;k+=2){cx+=all[k];cy+=all[k+1];} [X,Y]=w2s(cx/n,cy/n); }
     else if(r.type==='area'){ let cx=0,cy=0; r.pts.forEach(p=>{cx+=p.x;cy+=p.y;}); [X,Y]=w2s(cx/r.pts.length, cy/r.pts.length); }
     else if(r.pts.length){ const p=r.pts[r.pts.length-1]; [X,Y] = w2s(p.x,p.y); }
-    if(X!=null) label(X,Y,(i+1)+'. '+(r.ref?'[参考値] ':r.cau?'[要確認] ':'')+measDesc(r).v+(r.warn.length?' ⚠':''));
+    if(X!=null) label(X,Y,(i+1)+'. '+(r.ref?'[参考値] ':isCau(r)?'[要確認] ':'')+measDesc(r).v+(r.warn.length?' ⚠':''));
   });
   const m = MEAS.mode;
   if((m==='dist'||m==='area'||m==='calib') && MEAS.pts.length){

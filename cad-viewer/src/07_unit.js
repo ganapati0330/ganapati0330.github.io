@@ -95,6 +95,7 @@ $('muCalib').onclick = () => { closeUnitDialog(); unitPendingMode = null; setMod
 function recalcResults(){
   let n = 0;
   for(const r of MEAS.results){ if(r.file !== DOC.name || r.hash !== DOC.info.hash || !r.src) continue;
+    r.rough = !DOC.jw && !!DOC.unit.rough;
     const fb = factorFor(r.src), k = fb.f/r.f; if(!(k>0) || !Number.isFinite(k)){ r.warn.push('新しい単位では計算できないため、前の換算のままです'); r.ref = r.refB = true; continue; }
     if(Math.abs(k-1) < 1e-12 && fb.basis === r.basis) { r.unitState = unitStateText(); r.warn = fb.warn.concat(r.warn.slice(r.nf)); r.nf = fb.warn.length; r.ref = !!r.refB || !!fb.ref || !!fb.block; continue; }
     const area = r.type==='area' || r.type==='earea'; r.value *= area ? k*k : k; if(r.per != null) r.per *= k;

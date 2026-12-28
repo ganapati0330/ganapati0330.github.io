@@ -136,7 +136,7 @@ function pickCandidates(X, Y){
   if(!ptHidden()) for(const p of DOC.points){ if(!p.P.vis || covered(DOC.ents[p.e],p.x,p.y)) continue; const d = Math.hypot(p.x-wx,p.y-wy); if(d < r && (!best.has(p.e) || d < best.get(p.e))) best.set(p.e, d); }
   if(!best.size){      // 線の近くに無ければ、塗りつぶし・ハッチの内側（小さいものを優先）
     const inR = p => { let c=false; const n=p.length/2; for(let i=0,j=n-1;i<n;j=i++){ const yi=p[2*i+1], yj=p[2*j+1]; if((yi>wy)!==(yj>wy) && wx < (p[2*j]-p[2*i])*(wy-yi)/(yj-yi)+p[2*i]) c=!c; } return c; };
-    return DOC.ents.filter(E=>E.rings && E.P.vis && E.rings.filter(inR).length%2===1 && !covered(E,wx,wy)).sort((a,b)=>(a.area||0)-(b.area||0)).map(E=>E.id);
+    return DOC.ents.filter(E=>(E.rings||E.fillR) && E.P.vis && (E.rings||E.fillR).filter(inR).length%2===1 && !covered(E,wx,wy)).sort((a,b)=>(a.area||0)-(b.area||0)).map(E=>E.id);
   }
   return [...best.entries()].sort((a,b)=>a[1]-b[1]).map(x=>x[0]);
 }

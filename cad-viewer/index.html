@@ -4,10 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="cad-viewer-cdn" content="ask"><!-- deny にすると、外部サイトからの読込を利用者が許可できなくなります -->
-<title>CADビューア v1.74</title>
+<title>CADビューア v1.75</title>
 <!--
   CADビューア（DXF / DWG / JWW 閲覧・計測ツール）単一HTML
   ─ 変更履歴 ─
+  v1.75 (2026-12-28) 校正し直したとき、記録済みの計測の「要確認」も付け直す。塗りつぶし（SOLID・JWW）を内側のクリックで選択
   v1.74 (2026-12-28) 外部レビューの指摘への対応
     ・JWW：手動で選んだ縮尺と違う縮尺の図形を選んだら、図形情報の中でも警告
     ・校正に、図形に吸着していない点を使ったときは警告し、その後の計測を「要確認」に
@@ -256,7 +257,7 @@ button.pri{background:var(--ac);border-color:var(--ac);color:#08111d;font-weight
 <body>
 <div id="tb">
   <button id="bSide" title="サイドバーの表示／非表示">☰</button>
-  <span class="ttl">CADビューア <span style="color:var(--tx2);font-weight:400">v1.74</span></span>
+  <span class="ttl">CADビューア <span style="color:var(--tx2);font-weight:400">v1.75</span></span>
   <button id="bOpen" title="DXF / DWG / JWW を開く（ドラッグ＆ドロップでも可）">📂 開く</button>
   <input id="file" type="file" accept=".dxf,.dwg,.jww,.jwc" style="display:none">
   <div class="sep"></div>
@@ -394,7 +395,7 @@ button.pri{background:var(--ac);border-color:var(--ac);color:#08111d;font-weight
 /* =====================================================================
    基本ユーティリティ
    ===================================================================== */
-const APP_VER = '1.74';
+const APP_VER = '1.75';
 const $ = id => document.getElementById(id);
 const FONT_FAMILY = '"MS Gothic","Meiryo","Yu Gothic",monospace';
 const FONT_SERIF = '"MS Mincho","Yu Mincho","Hiragino Mincho ProN",serif';
@@ -1940,7 +1941,7 @@ async function parseDXF(tok, info, ctl){
         case 'SOLID': case 'TRACE': {
           const q=[[10,20],[11,21],[13,23],[12,22]].map(([cx,cy])=>[gv(r,cx,0),gv(r,cy,0)]);
           const a=[]; for(const [x,y] of q) pushPt(a,Mo,x,y);
-          const E = B.ent(t, R.L); B.fill(E,R.c,1,[a],false); B.pickRing(E, a, false); E.closed=true; E.area=Math.abs(ringSignedArea(a)); E.len=flatLen(a,true);
+          const E = B.ent(t, R.L); B.fill(E,R.c,1,[a],false); B.pickRing(E, a, false); E.fillR=[a]; E.closed=true; E.area=Math.abs(ringSignedArea(a)); E.len=flatLen(a,true);
           break;
         }
         case '3DFACE': {
@@ -2320,7 +2321,7 @@ async function parseJWW(buf, info, ctl){
           const cx=(P[0][0]+P[1][0]+P[2][0]+P[3][0])/4, cy=(P[0][1]+P[1][1]+P[2][1]+P[3][1])/4;
           P.sort((u,v)=>Math.atan2(u[1]-cy,u[0]-cx)-Math.atan2(v[1]-cy,v[0]-cx));
           const a=[]; for(const [x,y] of P) pushPt(a,M,x,y);
-          B.fill(E, c, 1, [a], false); B.pickRing(E,a,false); E.closed=true; E.area=Math.abs(ringSignedArea(a)); E.len=flatLen(a,true); break;
+          B.fill(E, c, 1, [a], false); B.pickRing(E,a,false); E.fillR=[a]; E.closed=true; E.area=Math.abs(ringSignedArea(a)); E.len=flatLen(a,true); break;
         }
         case 'sunpou': {
           const Ed = B.ent('寸法', L);
@@ -2655,6 +2656,7 @@ $('muCalib').onclick = () => { closeUnitDialog(); unitPendingMode = null; setMod
 function recalcResults(){
   let n = 0;
   for(const r of MEAS.results){ if(r.file !== DOC.name || r.hash !== DOC.info.hash || !r.src) continue;
+    r.rough = !DOC.jw && !!DOC.unit.rough;
     const fb = factorFor(r.src), k = fb.f/r.f; if(!(k>0) || !Number.isFinite(k)){ r.warn.push('新しい単位では計算できないため、前の換算のままです'); r.ref = r.refB = true; continue; }
     if(Math.abs(k-1) < 1e-12 && fb.basis === r.basis) { r.unitState = unitStateText(); r.warn = fb.warn.concat(r.warn.slice(r.nf)); r.nf = fb.warn.length; r.ref = !!r.refB || !!fb.ref || !!fb.block; continue; }
     const area = r.type==='area' || r.type==='earea'; r.value *= area ? k*k : k; if(r.per != null) r.per *= k;
@@ -3118,7 +3120,7 @@ function pickCandidates(X, Y){
   if(!ptHidden()) for(const p of DOC.points){ if(!p.P.vis || covered(DOC.ents[p.e],p.x,p.y)) continue; const d = Math.hypot(p.x-wx,p.y-wy); if(d < r && (!best.has(p.e) || d < best.get(p.e))) best.set(p.e, d); }
   if(!best.size){      // 線の近くに無ければ、塗りつぶし・ハッチの内側（小さいものを優先）
     const inR = p => { let c=false; const n=p.length/2; for(let i=0,j=n-1;i<n;j=i++){ const yi=p[2*i+1], yj=p[2*j+1]; if((yi>wy)!==(yj>wy) && wx < (p[2*j]-p[2*i])*(wy-yi)/(yj-yi)+p[2*i]) c=!c; } return c; };
-    return DOC.ents.filter(E=>E.rings && E.P.vis && E.rings.filter(inR).length%2===1 && !covered(E,wx,wy)).sort((a,b)=>(a.area||0)-(b.area||0)).map(E=>E.id);
+    return DOC.ents.filter(E=>(E.rings||E.fillR) && E.P.vis && (E.rings||E.fillR).filter(inR).length%2===1 && !covered(E,wx,wy)).sort((a,b)=>(a.area||0)-(b.area||0)).map(E=>E.id);
   }
   return [...best.entries()].sort((a,b)=>a[1]-b[1]).map(x=>x[0]);
 }
@@ -3208,9 +3210,11 @@ const finiteResult = r => Number.isFinite(r.value) && (r.per == null || Number.i
 const NOT_FINITE = '計算結果が数値の範囲を超えたため、記録していません。図面の単位・縮尺を確認してください';
 /* 計測途中の数値に付ける印 */
 function liveTag(pts, fb){ const t=[]; if(fb.ref) t.push('参考値'); if(!DOC.jw && DOC.unit.state==='guess') t.push('単位未確認'); if(pts.some(p=>p.k!=null && p.k<0)) t.push('吸着していない点を含む'); if(pts.some(p=>p.approx)) t.push('近似'); if(DOC.status==='partial') t.push('要確認'); return t.length ? ' ⚠'+t.join('・') : ''; }
+/* 「要確認」か（rough：校正の点が吸着していない。校正し直すと変わる） */
+const isCau = r => !!(r.cau || r.rough);
 function baseRecord(type, fb){
   const r = {type, f:fb.f, basis:fb.basis, warn:fb.warn.slice(), time:new Date(), space:DOC.space, status:DOC.status,
-    unitState: unitStateText(), file:DOC.name, hash:DOC.info.hash, ref: !!fb.ref, refB:false, cau:!DOC.jw && !!DOC.unit.rough, nf:fb.warn.length, hidden: hiddenText()};
+    unitState: unitStateText(), file:DOC.name, hash:DOC.info.hash, ref: !!fb.ref, refB:false, cau:false, rough:!DOC.jw && !!DOC.unit.rough, nf:fb.warn.length, hidden: hiddenText()};
   if(DOC.status==='err'){ r.warn.push('読込異常のある図面での参考値です'); r.ref = r.refB = true; }
   else if(DOC.status==='partial'){ r.warn.push('注意あり：表示できない、または確認が必要な要素がある図面での計測です（読込診断を参照）'); r.cau = true; }
   return r;
@@ -3262,7 +3266,7 @@ function renderMeasPanel(){
   const box = $('measPanel');
   if(!MEAS.results.length){ box.innerHTML = '<div class="small">まだありません。「📏 距離」「⬠ 面積」「⊥ 離隔」「ℹ 図形情報」で計測できます。</div>'; return; }
   box.innerHTML = MEAS.results.map((r,i)=>{ const t=measDesc(r);
-    return `<div class="mr"><span class="k">${i+1}. ${r.ref?'<span style="background:#5a1d1d;color:#ffb3b3;border-radius:3px;padding:0 4px;margin-right:3px">参考値</span>':r.cau?'<span style="background:#5a4416;color:#ffe0a3;border-radius:3px;padding:0 4px;margin-right:3px">要確認</span>':''}${escapeHtml(t.k)}</span><span class="v"${r.ref?' style="color:#ffb3b3"':''}>${t.v}</span><span class="x" data-i="${i}" title="削除">✕</span>`+
+    return `<div class="mr"><span class="k">${i+1}. ${r.ref?'<span style="background:#5a1d1d;color:#ffb3b3;border-radius:3px;padding:0 4px;margin-right:3px">参考値</span>':isCau(r)?'<span style="background:#5a4416;color:#ffe0a3;border-radius:3px;padding:0 4px;margin-right:3px">要確認</span>':''}${escapeHtml(t.k)}</span><span class="v"${r.ref?' style="color:#ffb3b3"':''}>${t.v}</span><span class="x" data-i="${i}" title="削除">✕</span>`+
       (t.sub?`<span class="b">${escapeHtml(t.sub)}</span>`:'')+`<span class="b">換算：${escapeHtml(r.basis)}${r.recalc?'（単位変更で再計算）':''}　精度：${escapeHtml(r.accuracy||'')}</span>`+
       r.warn.map(w=>`<span class="w">⚠ ${escapeHtml(w)}</span>`).join('')+'</div>'; }).join('');
   box.querySelectorAll('.x').forEach(x=>x.onclick=()=>{ MEAS.results.splice(+x.dataset.i,1); renderMeasPanel(); redraw(); });
@@ -3293,7 +3297,7 @@ function drawMeasure(){
     if(all){ let cx=0,cy=0,n=all.length/2; for(let k=0;k<all.length;k+=2){cx+=all[k];cy+=all[k+1];} [X,Y]=w2s(cx/n,cy/n); }
     else if(r.type==='area'){ let cx=0,cy=0; r.pts.forEach(p=>{cx+=p.x;cy+=p.y;}); [X,Y]=w2s(cx/r.pts.length, cy/r.pts.length); }
     else if(r.pts.length){ const p=r.pts[r.pts.length-1]; [X,Y] = w2s(p.x,p.y); }
-    if(X!=null) label(X,Y,(i+1)+'. '+(r.ref?'[参考値] ':r.cau?'[要確認] ':'')+measDesc(r).v+(r.warn.length?' ⚠':''));
+    if(X!=null) label(X,Y,(i+1)+'. '+(r.ref?'[参考値] ':isCau(r)?'[要確認] ':'')+measDesc(r).v+(r.warn.length?' ⚠':''));
   });
   const m = MEAS.mode;
   if((m==='dist'||m==='area'||m==='calib') && MEAS.pts.length){
@@ -3621,7 +3625,7 @@ function measRows(meta){
     else pts = r.pts.map(p=>String(p.x*r.f)+';'+String(p.y*r.f)).join(' ');
     const nv = r.rings ? r.rings.reduce((a,rg)=>a+rg.length/2,0) : r.pts.length;
     const arcs = (r.arcs||[]).map(A=>[A[0]*r.f, A[1]*r.f, A[2]*r.f, A[3]*180/Math.PI, A[4]*180/Math.PI].map(v=>String(v)).join(';')).join(' ');
-    rows.push([i+1, r.ref?'参考値':r.cau?'要確認':'計測値', d.k, {n: String(r.value)}, isArea?'m2':'m', r.basis, r.unitState||'', r.accuracy||'', r.warn.join(' / '),
+    rows.push([i+1, r.ref?'参考値':isCau(r)?'要確認':'計測値', d.k, {n: String(r.value)}, isArea?'m2':'m', r.basis, r.unitState||'', r.accuracy||'', r.warn.join(' / '),
       STATUS_JA[r.status]||'', r.space==='model'?'モデル空間':r.space, r.time.toLocaleString('ja-JP'), r.file||'', r.layer||'', (r.snaps||[]).join(' '), {n:nv}, pts, arcs, r.hidden||'']);
     if(r.type==='area') rows.push(['', '', '　周長', {n:String(r.per)}, 'm', '', '', '', '', '', '', '', '', '', '', '', '', '', '']);
   });
@@ -3679,7 +3683,7 @@ window.addEventListener('resize', resize);
 resize(); renderMeasPanel();
 /* テスト用フック */
 renderSets();
-window.__cad = {arcExt, openFile, CIMap, posTol, isDim, store, updateMbar, edgeBow, areaBow, CDN_LOCK, partHidden, groupUnder, snappedPoint, showEntityInfo, ringDepths, overlapEnts, mixScales, curveNear, curveNearAll, ringsCross, outClip, textState, hiddenText, askScale, coordFactorAt, SNAP_ON, covered, normEnd, showError, get SETTINGS(){return SETTINGS;}, fnvHash, nearbySegs, nearbyArcs, CellIndex, measCsv, pickCandidates, setSolo, exportPng, perpFoot, nearbyPrims, validatePolygon, get SOLO(){return SOLO;}, loadBuffer, get DOC(){return DOC;}, VIEW, MEAS, fitView, draw, findSnap, pickEntity, setMode, addResult, factorFor, coordFactor,
+window.__cad = {isCau, measRows, arcExt, openFile, CIMap, posTol, isDim, store, updateMbar, edgeBow, areaBow, CDN_LOCK, partHidden, groupUnder, snappedPoint, showEntityInfo, ringDepths, overlapEnts, mixScales, curveNear, curveNearAll, ringsCross, outClip, textState, hiddenText, askScale, coordFactorAt, SNAP_ON, covered, normEnd, showError, get SETTINGS(){return SETTINGS;}, fnvHash, nearbySegs, nearbyArcs, CellIndex, measCsv, pickCandidates, setSolo, exportPng, perpFoot, nearbyPrims, validatePolygon, get SOLO(){return SOLO;}, loadBuffer, get DOC(){return DOC;}, VIEW, MEAS, fitView, draw, findSnap, pickEntity, setMode, addResult, factorFor, coordFactor,
   setUnit(f, name){ DOC.unit = {state:'manual', f, name:name||'test'}; afterUnitChange(); }, w2s, s2w, buildDoc, finishMeasure, updateCursor, LOAD, measRows, layersChanged, zoomTo};
 </script>
 </body>
