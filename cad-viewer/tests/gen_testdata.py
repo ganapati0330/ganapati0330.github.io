@@ -300,3 +300,15 @@ raw('t_uplus.dxf', '0\nTEXT\n8\n0\n10\n0\n20\n0\n40\n2\n1\n\\U+5730A-12\n0\nLINE
 b = open('data/t_uplus.dxf','rb').read().replace(b'\\U+5730A-12', '地番'.encode()+b'\xe5\x9c'+b'12').replace(b'0\nSECTION\n2\nHEADER\n', b'0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1027\n',1); open('data/t_badutf8.dxf','wb').write(b)
 for a in ('dim','near'): subprocess.check_call([sys.executable, 'gen_jww.py', a])
 print('ok v1.71')
+
+# ===== v1.72 で追加したテスト図面 =====
+subprocess.check_call([sys.executable, 'gen_jww.py', 'pen'])
+from ezdxf import colors as _c
+d = ezdxf.new('R2010'); d.header['$INSUNITS'] = 6; d.header['$PDMODE'] = 1; m = d.modelspace()
+m.add_line((-10,0),(10,0)); m.add_line((0,-10),(0,10)); m.add_line((0.5,0.5),(5,9))         # 交点(0,0)の近くに端点(0.5,0.5)
+m.add_point((30,30))                                                                          # 図面の設定で見えない点
+b = d.blocks.new('幅'); b.add_lwpolyline([(0,0,4,4),(10,0,4,4)], format='xyse'); v = d.blocks.new('可変'); v.add_lwpolyline([(0,0,1,3),(10,0,1,3)], format='xyse')
+m.add_blockref('幅',(100,0),dxfattribs={'xscale':4,'yscale':1}); m.add_blockref('可変',(200,0),dxfattribs={'xscale':2,'yscale':2,'zscale':2})
+h = m.add_hatch(color=1, dxfattribs={'layer':'透明'}); h.paths.add_polyline_path([(300,0),(320,0),(320,20),(300,20)]); h.transparency = 0.5
+d.saveas('data/t_v172.dxf')
+print('ok v1.72')

@@ -16,7 +16,8 @@ async function parseJWW(buf, info, ctl){
   const u32 = () => { need(4); const v=dv.getUint32(p,true); p+=4; return v; };
   const f64 = () => { need(8); const v=dv.getFloat64(p,true); p+=8; return v; };
   const skip = n => { need(n); p+=n; };
-  const str = () => { let n=u8r(); if(n===0xFF){ n=u16(); if(n===0xFFFF) n=u32(); } need(n); const s=SJIS.decode(u8.subarray(p,p+n)); p+=n; return s; };
+  let badStr = 0;
+  const str = () => { let n=u8r(); if(n===0xFF){ n=u16(); if(n===0xFFFF) n=u32(); } need(n); const s=SJIS.decode(u8.subarray(p,p+n)); p+=n; if(s.includes('\uFFFD')) badStr++; return s; };
 
   if(new TextDecoder('latin1').decode(u8.subarray(0,8)) !== 'JwwData.') throw new Error('JWWファイルではありません');
   p = 8;
@@ -97,6 +98,8 @@ async function parseJWW(buf, info, ctl){
     diag.push(['err', `図形データの途中で解析を終了しました（${ents.length} / ${declared}件、${e.message}）。図面の一部が表示されていません`]);
   }
 
+  if(badStr) diag.push(['warn', `読み取れない文字を含む文字列が ${badStr}件あります（「�」と表示）。地番などの文字が欠けている可能性があります。元の図面と見比べて確認してください`]);
+  if(ver < 700 && u8.length - p > 0 && !diag.some(d=>d[0]==='err')) diag.push(['info', `図形データの後ろに、このソフトでは解釈しないデータが ${u8.length-p}バイトあります`]);
   if(nulls) diag.push(['err', `中身の無い図形データが ${nulls}件あります。図面の一部が欠けているおそれがあります`]);
   async function build(space, B, ctl){
     for(const [lv,m] of diag) B.warn(lv,m);
@@ -125,7 +128,7 @@ async function parseJWW(buf, info, ctl){
     };
     const dashOf = ps => { const pat = JW_DASH[ps]; return pat ? B.dash('JW'+ps, pat) : ''; };
     const NAMES = {sen:'線',enko:'円弧',ten:'点',moji:'文字',solid:'ソリッド',sunpou:'寸法',block:'ブロック'};
-    let circSolid = 0, missingBlk = 0, depthHit = 0, errCnt = 0, budget = 2e6;
+    let circSolid = 0, ptSym = 0, missingBlk = 0, depthHit = 0, errCnt = 0, budget = 2e6;
     const bad = new Map(), fin = (...a) => a.every(v=>Number.isFinite(v) && Math.abs(v) < 1e12);
     /* 値の範囲の検証（DXFと同じ考え方）。満たさない図形は表示せず、読込異常として件数を示す */
     function valid(e){
@@ -153,10 +156,10 @@ async function parseJWW(buf, info, ctl){
       if(!valid(e)){ const n=NAMES[e.k]||e.k; bad.set(n,(bad.get(n)||0)+1); return; }
       if(e.k==='solid' && e.b.ps >= 101){ circSolid++; return; }     // 円・円環のソリッド（未対応）
       const L = Lp || getL(e.b.gl, e.b.ly);
-      const c = colorOf(e.b.pc, e.rgb), d = dashOf(e.b.ps);
+      const c = colorOf(e.b.pc, e.rgb), d = dashOf(e.b.ps), lw = e.b.pw > 16 ? Math.min(2, e.b.pw/100) : e.b.pw > 1 ? e.b.pw*0.1 : 0;      // 線幅：16以下はドット数、それより大きい値は 1/100mm
       const E = E0 || (e.k!=='block' && e.k!=='sunpou' ? B.ent(NAMES[e.k]||e.k, L) : null);
       switch(e.k){
-        case 'sen': { const a=[]; pushPt(a,M,e.x1,e.y1); pushPt(a,M,e.x2,e.y2); B.poly(E,c,d,0,a,false); break; }
+        case 'sen': { const a=[]; pushPt(a,M,e.x1,e.y1); pushPt(a,M,e.x2,e.y2); B.poly(E,c,d,lw,a,false); break; }
         case 'enko': {
           let a0 = e.sa, a1 = e.sa + e.aa;
           const full = !!e.full || Math.abs(Math.abs(e.aa)-2*Math.PI)<1e-9;
@@ -167,11 +170,11 @@ async function parseJWW(buf, info, ctl){
           if(full) a.length -= 2;
           if(k && circ){ E.exact=true; E.len = e.r*Math.abs(a1-a0)*k; if(full) E.area = Math.PI*e.r*e.r*k*k; }
           if(!circ || !k) E.t = '楕円弧'; else E.r = e.r*k;
-          if(!circ || !k) drawCurve(B,E,c,d,0,ellCurve(M[0]*e.cx+M[2]*e.cy+M[4],M[1]*e.cx+M[3]*e.cy+M[5],U[0],U[1],V[0],V[1],Math.min(a0,a1),Math.max(a0,a1)),full,{nosnapPts:full});
-          else B.poly(E,c,d,0,a,full,{curve:true, nosnapPts: full, arc: circ ? regArc(B,M,e.cx,e.cy,e.r,e.tilt+a0,a1-a0) : -1});
+          if(!circ || !k) drawCurve(B,E,c,d,lw,ellCurve(M[0]*e.cx+M[2]*e.cy+M[4],M[1]*e.cx+M[3]*e.cy+M[5],U[0],U[1],V[0],V[1],Math.min(a0,a1),Math.max(a0,a1)),full,{nosnapPts:full});
+          else B.poly(E,c,d,lw,a,full,{curve:true, nosnapPts: full, arc: circ ? regArc(B,M,e.cx,e.cy,e.r,e.tilt+a0,a1-a0) : -1});
           B.snap(M[0]*e.cx+M[2]*e.cy+M[4], M[1]*e.cx+M[3]*e.cy+M[5], E.P, 1, E.id); break;
         }
-        case 'ten': B.point(E,c, M[0]*e.x+M[2]*e.y+M[4], M[1]*e.x+M[3]*e.y+M[5]); break;
+        case 'ten': if(e.b.ps===100) ptSym++; B.point(E,c, M[0]*e.x+M[2]*e.y+M[4], M[1]*e.x+M[3]*e.y+M[5]); break;
         case 'moji': {
           const s = e.s.replace(/\r/g,''); if(!s.trim()) break;
           const h = (e.sy || 2.5) * 0.87;
@@ -214,6 +217,7 @@ async function parseJWW(buf, info, ctl){
     }
     if(bad.size) B.warn('err', `値の範囲が不正な図形 ${[...bad.values()].reduce((a,b)=>a+b,0)}件（${[...bad].map(([t,n])=>t+':'+n).join('、')}）を表示から除外しました`);
     if(budget < 0) B.warn('err', '図形数が上限（200万）を超えたため、途中までしか表示していません');
+    if(ptSym) B.warn('simp', `特殊な記号の点 ${ptSym}個は、通常の点で表示しています（位置は正しい値です）`);
     if(circSolid) B.warn('warn', `円・扇形の塗り（円ソリッド）${circSolid}件は未対応のため、表示していません`);
     if(missingBlk) B.warn('warn', `定義の見つからないブロック ${missingBlk}件は表示していません`);
     if(depthHit) B.warn('warn', `ブロックの入れ子が深すぎる（16段超）ため ${depthHit}件を省略しました`);

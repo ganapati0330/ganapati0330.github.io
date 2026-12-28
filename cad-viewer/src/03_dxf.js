@@ -170,7 +170,7 @@ async function parseDXF(tok, info, ctl){
   const xdictOf = r => { for(let k=r.s;k<r.e-1;k++) if(C[k]===102 && str(k)==='{ACAD_XDICTIONARY' && C[k+1]===360) return str(k+1).toUpperCase(); return ''; };
   function common(r){
     if(r.p) return r.p;
-    const p = {L:'0', col:null, tc:null, lt:null, lts:1, ps:0, ex:null, inv:0, lw:null};
+    const p = {al:1, L:'0', col:null, tc:null, lt:null, lts:1, ps:0, ex:null, inv:0, lw:null};
     let ex=null;
     for(let k=r.s;k<r.e;k++){
       switch(C[k]){
@@ -178,6 +178,7 @@ async function parseDXF(tok, info, ctl){
         case 62: p.col = num(k)|0; break;
         case 420: p.tc = num(k)|0; break;
         case 6: p.lt = str(k); break;
+        case 440: { const v = num(k)|0; if(((v>>>24)&255)===2) p.al = Math.max(0.1, (v&255)/255); break; }     // 透明度（薄くなりすぎて見落とさないよう、10%までに制限）
         case 48: p.lts = num(k)||1; break;
         case 67: p.ps = num(k)|0; break;
         case 60: p.inv = num(k)|0; break;
@@ -362,6 +363,7 @@ async function parseDXF(tok, info, ctl){
       else if(p.col == null || p.col === 256) c = L.color;
       else if(p.col === 0) c = ctx.c || '#ffffff';
       else c = ACI[Math.abs(p.col)] || '#ffffff';
+      if(p.al < 1) c = c.split('@')[0]+'@'+p.al.toFixed(2);
       let lt = p.lt ? p.lt.toUpperCase() : 'BYLAYER';
       if(lt === 'BYLAYER') lt = L.lt; else if(lt === 'BYBLOCK') lt = ctx.lt || 'CONTINUOUS';
       let lw = p.lw == null ? -1 : p.lw;
@@ -426,7 +428,7 @@ async function parseDXF(tok, info, ctl){
     function polyWidth(E, R, Mo, v, w, cl){
       const n = v.length/3, ns = cl ? n : n-1; if(ns < 1) return 0;
       let same = true, any = false; for(let i=0;i<ns;i++){ if(w[2*i]>0||w[2*i+1]>0) any = true; if(w[2*i]!==w[0]||w[2*i+1]!==w[0]) same = false; }
-      if(!any) return 0; if(same) return w[0];
+      if(!any) return 0; const ks = simScale(Mo); if(same && ks) return w[0];      // 縦横の倍率が違うときは、輪郭そのものを変形する
       const rings=[], ends=[];   // ends：区間ごとの始点・終点の向きと半幅（角の継ぎ目用）
       for(let i=0;i<ns;i++){ const j=(i+1)%n, a=w[2*i]||0, b=w[2*i+1]||0; if(!(a>0||b>0)) continue;
         const seg=[]; bulgePoly(seg, I_M, [v[3*i],v[3*i+1],v[3*i+2], v[3*j],v[3*j+1],0], false); const m=seg.length/2; if(m<2) continue;
@@ -438,7 +440,7 @@ async function parseDXF(tok, info, ctl){
         const sg = cr>0 ? -1 : 1, p=[x-A.e[1]*A.b*sg, y+A.e[0]*A.b*sg], q=[x-D.s[1]*D.a*sg, y+D.s[0]*D.a*sg], t=((q[0]-p[0])*D.s[1]-(q[1]-p[1])*D.s[0])/cr, o=[x,y,...p]; // 外側の角を延長線の交点で埋める
         if(t>0 && t<8*Math.max(A.b,D.a)) o.push(p[0]+A.e[0]*t, p[1]+A.e[1]*t); o.push(...q); const z=[]; for(let u=0;u<o.length;u+=2) pushPt(z,Mo,o[u],o[u+1]); rings.push(z); }
       for(const g of rings) B.fill(E, R.c, 1, [g], false, true);
-      { let lo=Infinity, hi=0; for(let i=0;i<2*ns;i++){ const q=w[i]||0; if(q<lo) lo=q; if(q>hi) hi=q; } E.widthVar = [lo, hi]; } return 0;
+      { let lo=Infinity, hi=0; for(let i=0;i<2*ns;i++){ const q=w[i]||0; if(q<lo) lo=q; if(q>hi) hi=q; } if(ks) E.widthVar = [lo*ks, hi*ks]; else E.note = '縦横の倍率が違うブロックの中の線のため、幅は向きによって変わります（もとの幅 '+lo+'〜'+hi+' 図面単位）'; } return 0;
     }
     /* 2Dポリライン。円弧を含み、変形で楕円になる場合は、元の式から計算する曲線として登録 */
     function drawBulge(E, R, Mo, v, cl, a, sf, sa, st, k, ww){

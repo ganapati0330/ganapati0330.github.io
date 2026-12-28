@@ -102,7 +102,7 @@ function recalcResults(){
   return n;
 }
 const unitStateText = () => DOC.jw ? 'JWW縮尺' : UNITSTATE_JA[DOC.unit.state];
-function afterUnitChange(){ const n = recalcResults(); if(n) setTimeout(()=>flashTip('記録済みの計測 '+n+'件を、新しい単位・縮尺で計算し直しました', 5000), 30); updateUnitUI(); renderInfo(); renderMeasPanel(); redraw(); }
+function afterUnitChange(){ const n = recalcResults(); if(n) setTimeout(()=>flashTip('記録済みの計測 '+n+'件を、新しい単位・縮尺で計算し直しました', 5000), 30); updateUnitUI(); renderInfo(); renderMeasPanel(); if(MEAS.pick!=null && $('einfo').style.display!=='none') showEntityInfo(MEAS.pick, MEAS.cand); redraw(); }     // 図形情報の表示も新しい単位に
 $('mcOk').onclick = () => {
   const why = measureBlocked(); if(why){ $('mCalib').classList.remove('show'); flashTip(why, 7000); return; }
   const L = parseFloat($('mcLen').value); const c = MEAS.calib;

@@ -20,7 +20,7 @@ window.addEventListener('mousemove', ev => {
 cv.addEventListener('mouseleave', ()=>{ if(!drag){ MEAS.snap=null; MEAS.hover=null; redraw(); } });
 function snappedPoint(X, Y){
   const sn = findSnap(X,Y);
-  if(sn) return {x:sn.x, y:sn.y, g:gOfEnt(sn.e), g2:gOfEnt(sn.e2), gs:(sn.es||[]).map(gOfEnt), k:sn.k, approx:sn.approx, dim:isDim(sn.e)};
+  if(sn) return {x:sn.x, y:sn.y, g:gOfEnt(sn.e), g2:gOfEnt(sn.e2), gs:(sn.es||[]).map(gOfEnt), k:sn.k, approx:sn.approx, dim:isDim(sn.e), e:sn.e};
   return rawPoint(X,Y);
 }
 /* スナップしないときの点。JWWは、そこにある図形のグループの縮尺を使う */
@@ -30,7 +30,7 @@ function updateCursor(X,Y){
   const m = MEAS.mode, active = m && m!=='pick' && !(drag&&drag.moved);
   const sn = active ? findSnap(X,Y) : null;
   MEAS.snap = sn;
-  const w = sn ? {x:sn.x, y:sn.y, g:gOfEnt(sn.e), g2:gOfEnt(sn.e2), gs:(sn.es||[]).map(gOfEnt), k:sn.k, approx:sn.approx, dim:isDim(sn.e)} : rawPoint(X,Y);
+  const w = sn ? {x:sn.x, y:sn.y, g:gOfEnt(sn.e), g2:gOfEnt(sn.e2), gs:(sn.es||[]).map(gOfEnt), k:sn.k, approx:sn.approx, dim:isDim(sn.e), e:sn.e} : rawPoint(X,Y);
   MEAS.hover = active ? w : null;
   if(m==='perp' && MEAS.perpA){ MEAS.perpHover = perpFoot(X,Y); MEAS.snap = null; }
   const cf = coordFactorAt(w.g>=0 ? w.g : -1), mix = mixScales(w.gs);

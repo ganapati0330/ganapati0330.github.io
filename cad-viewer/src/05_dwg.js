@@ -36,10 +36,10 @@ function dwgWorker(absUrl, buf, ctl){
           self.postMessage({ok:true, err, dxf:d}, [d.buffer]);
         } catch(e){ self.postMessage({ok:false, load:true, msg:String(e && e.message || e)}); }
       };`;
-    let w;
-    try { w = new Worker(URL.createObjectURL(new Blob([src], {type:'text/javascript'})), {type:'module'}); } catch(e){ reject(e); return; }
-    const timer = setInterval(()=>{ if(ctl && ctl.cancel){ clearInterval(timer); w.terminate(); reject(new Cancelled()); } }, 150);
-    const done = () => { clearInterval(timer); w.terminate(); };
+    let w; const bu = URL.createObjectURL(new Blob([src], {type:'text/javascript'}));
+    try { w = new Worker(bu, {type:'module'}); } catch(e){ URL.revokeObjectURL(bu); reject(e); return; }
+    const timer = setInterval(()=>{ if(ctl && ctl.cancel){ done(); reject(new Cancelled()); } }, 150);
+    const done = () => { clearInterval(timer); w.terminate(); URL.revokeObjectURL(bu); };
     w.onmessage = ev => { done(); const d = ev.data;
       if(d.ok) resolve({dxf:d.dxf, err:d.err});
       else if(d.load) reject(new Error(d.msg));

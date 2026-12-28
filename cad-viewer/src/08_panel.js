@@ -12,7 +12,7 @@ function updatePathVis(){ if(!DOC) return;
 const layerListed = L => !DOC.jw || L.count > 0 || L.bb[2] >= L.bb[0];
 function setSolo(L){ SOLO = L; updatePathVis(); buildLayerPanel(); redraw(); renderSearch();
   if(L) flashTip('「'+L.label+'」だけを表示しています（ブロック内の図形を含む）。「単独表示を解除」で元の表示に戻ります'); }
-function layersChanged(){ updatePathVis(); if(DOC) store.set(DOC.stateKey, {hidden: DOC.layers.filter(L=>!L.vis).map(L=>L.name)}); redraw(); renderSearch(); }
+function layersChanged(){ updatePathVis(); if(MEAS.pts.some(p=>p.e>=0 && !DOC.ents[p.e].P.vis)) flashTip('計測中の点を取った図形が非表示になりました。確定すると「要確認」になります', 6000); if(DOC) store.set(DOC.stateKey, {hidden: DOC.layers.filter(L=>!L.vis).map(L=>L.name)}); redraw(); renderSearch(); }
 function buildLayerPanel(){
   const box = $('layers'), flt = $('layerFilter').value.trim().toLowerCase();
   $('fltNote').style.display = flt ? 'block' : 'none';
@@ -21,7 +21,7 @@ function buildLayerPanel(){
   let list = DOC.layers.filter(layerListed);
   list.sort((a,b)=> DOC.jw ? (a.name<b.name?-1:1) : natCmp(a.name,b.name));
   const nVis = list.filter(L=>L.vis).length;
-  $('lyCount').textContent = nVis+' / '+list.length+' 表示';
+  updateLyCount();
   const sb = $('soloBar'); sb.style.display = SOLO ? 'flex' : 'none'; if(SOLO) $('soloName').textContent = SOLO.label;
   if(flt) list = list.filter(L => L.label.toLowerCase().includes(flt));
   const frag = document.createDocumentFragment();
@@ -56,7 +56,7 @@ $('lySet').onchange = () => { const n = $('lySet').value; $('lyDel').disabled = 
   SOLO = (!Array.isArray(v) && v.solo!=null && DOC.layers.find(L=>L.name===v.solo)) || null;   // 単独表示の状態も戻す
   layersChanged(); buildLayerPanel(); };
 $('lyDel').onclick = () => { const n = $('lySet').value; if(!n) return; const o = store.get(setKey())||{}; delete o[n]; store.set(setKey(), o); renderSets(); };
-function updateLyCount(){ if(!DOC) return; const list = DOC.layers.filter(layerListed); $('lyCount').textContent = list.filter(L=>L.vis).length+' / '+list.length+' 表示'; }
+function updateLyCount(){ if(!DOC) return; const list = DOC.layers.filter(layerListed); $('lyCount').textContent = SOLO ? '単独表示中 1 / '+list.length : list.filter(L=>L.vis).length+' / '+list.length+' 表示'; }
 function setAllLayers(fn){
   if(!DOC) return; SOLO = null;
   const flt = $('layerFilter').value.trim().toLowerCase();

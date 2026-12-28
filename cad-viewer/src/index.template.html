@@ -4,10 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="cad-viewer-cdn" content="ask"><!-- deny にすると、外部サイトからの読込を利用者が許可できなくなります -->
-<title>CADビューア v1.71</title>
+<title>CADビューア v1.72</title>
 <!--
   CADビューア（DXF / DWG / JWW 閲覧・計測ツール）単一HTML
   ─ 変更履歴 ─
+  v1.72 (2026-12-28) 外部レビューの指摘への対応
+    ・単位・縮尺を変えたとき、図形情報に表示中の長さ・面積も計算し直す
+    ・スナップ：距離と種類の両方で選ぶ（交点を正確に指したとき、離れた点に吸着しない）。図面の設定で見えない点は対象外。
+      縮小しすぎて吸着できないときは、拡大を案内
+    ・計測の途中で図形を非表示にしたら「要確認」に。吸着していない点を含む計測を、計測中にも表示
+    ・縦横の倍率が違うブロックの中の線幅、拡大されたブロックの可変幅の表示、DXFの透明度、JWWの線幅を反映
+    ・JWW：読み取れない文字、特殊な記号の点を通知。レイヤーの単独表示中は表示数の欄に明示
   v1.71 (2026-12-28) 新しい外部レビューで再現した不具合12件の修正
     ・DXF：レイヤー名・ブロック名の大文字小文字を区別しない（非表示のはずの線が出る、ブロックが欠ける不具合）
     ・DXF：配列挿入の属性文字を各位置に表示。MTEXT の背景マスクを反映（隠れた線は選択・スナップ不可）。
@@ -120,7 +127,7 @@
 <body>
 <div id="tb">
   <button id="bSide" title="サイドバーの表示／非表示">☰</button>
-  <span class="ttl">CADビューア <span style="color:var(--tx2);font-weight:400">v1.71</span></span>
+  <span class="ttl">CADビューア <span style="color:var(--tx2);font-weight:400">v1.72</span></span>
   <button id="bOpen" title="DXF / DWG / JWW を開く（ドラッグ＆ドロップでも可）">📂 開く</button>
   <input id="file" type="file" accept=".dxf,.dwg,.jww,.jwc" style="display:none">
   <div class="sep"></div>

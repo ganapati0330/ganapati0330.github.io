@@ -36,11 +36,12 @@ def tag(cls):
     else:
         u16(0xFFFF); u16(VER); u16(len(cls)); out.extend(cls.encode()); classes[cls]=idx[0]; idx[0]+=1
     idx[0]+=1
-def base(ps=1,pc=2,ly=0,gl=0): u32(0); u8(ps); u16(pc); u16(1); u16(ly); u16(gl); u16(0)
+def base(ps=1,pc=2,ly=0,gl=0,pw=1): u32(0); u8(ps); u16(pc); u16(pw); u16(ly); u16(gl); u16(0)
 def sen_body(x1,y1,x2,y2,**k): base(**k); f64(x1);f64(y1);f64(x2);f64(y2)
 def sen(*a,**k): tag('CDataSen'); sen_body(*a,**k)
 def enko(cx,cy,r,sa,aa,tilt,ratio,full,**k): tag('CDataEnko'); base(**k); [f64(v) for v in (cx,cy,r,sa,aa,tilt,ratio)]; u32(full)
 def ten_body(x,y,**k): base(**k); f64(x); f64(y); u32(0)
+def tensp(x,y): tag('CDataTen'); base(ps=100); f64(x); f64(y); u32(0); u32(3); f64(0); f64(1)
 def ten(x,y,**k): tag('CDataTen'); ten_body(x,y,**k)
 def moji_body(x1,y1,x2,y2,sx,sy,ang,txt,**k): base(**k); [f64(v) for v in (x1,y1,x2,y2)]; u32(0); f64(sx);f64(sy);f64(0.5);f64(ang); s('ＭＳ ゴシック'); s(txt)
 def moji(*a,**k): tag('CDataMoji'); moji_body(*a,**k)
@@ -74,6 +75,7 @@ if MODE=='block':       # グループ1（1/500）に配置したブロック。
     items=[lambda: sen(0,0,10,0,ly=0,gl=1), lambda: blk1(200,0)]
 if MODE=='dim': items=[lambda: dim1()]
 if MODE=='near': items=[lambda: sen(0,0,100000,0,ly=0,gl=0), lambda: sen(0,0.05,100000,0.05,ly=0,gl=1)]      # 0.05mm 離れた、縮尺の違う線
+if MODE=='pen': items=[lambda: sen(0,0,100,0,pw=1), lambda: sen(0,20,100,20,pw=5), lambda: sen(0,40,100,40,pw=50), lambda: tensp(50,60), lambda: moji(0,80,40,80,6,6,0,'地番１－２')]
 def dim1():
     tag('CDataSunpou'); base(ly=0); sen_body(0,20,100,20,ly=0); moji_body(45,22,55,22,3,3,0,'10000',ly=0); u16(0); sen_body(0,0,0,20,ly=0); sen_body(100,0,100,20,ly=0)
     for (x,y) in ((0,20),(100,20),(0,0),(100,0)): ten_body(x,y,ly=0)
@@ -110,4 +112,4 @@ if MODE=='nest':
     tag('CDataList'); base(); u32(8); u32(1); u32(0); s('外側'); u16(2)
     tag('CDataBlock'); base(ly=0,gl=2); f64(50);f64(0);f64(1);f64(1);f64(0); u32(7)
     sen(0,30,100,30,ly=0,gl=0)
-open(('data/t_jww_%s.jww' % MODE) if GROUPS else 'data/t_jww.jww','wb').write(out); print(len(out))
+open(('data/t_jww_%s.jww' % MODE) if GROUPS else 'data/t_jww.jww','wb').write(out.replace('地番１'.encode('cp932'), b'\x92\x6e\x94\x20\x82\x50') if MODE=='pen' else out); print(len(out))

@@ -73,18 +73,24 @@ function groupUnder(X, Y){
 function mixScales(gs){ if(!DOC.jw || DOC.jw.mode!=='auto') return []; const m = new Map(); for(const g of gs||[]) if(g>=0 && !m.has(jwGroupScale(g))) m.set(jwGroupScale(g), g); return m.size>1 ? [...m.keys()] : []; }
 /* 画面座標 → スナップ結果 {x,y,k(種類),e(図形ID),approx} */
 const SNAP_ON = Object.assign({end:1, mid:1, int:1, cen:1, qua:1, pt:1, on:1}, store.get('cadv:snap')||{});
+let SNAP_FAR = false;      // 縮小しすぎて、近くの線を調べきれない
 const SNAP_KEY = ['end','cen','pt','qua','mid','int','mid','on'];
+/* 図面の設定（$PDMODE 1）で見えない点は、選択・スナップしない */
+const ptHidden = () => !!(DOC.pd && (DOC.pd.mode&31)===1 && !(DOC.pd.mode&96));
+/* 吸着の優先順位：カーソルからの距離に、種類ごとの重みを足して比べる（端点0・交点・中点・線上の順）。交点を正確に指したときは、離れた点より交点を選ぶ */
+const SNAP_W = [0, 0.12, 0.3, 2];
 function findSnap(X, Y){
+  SNAP_FAR = false;
   if(!DOC || !$('cSnap').checked) return null;
   const S = DOC.snap, r = 12*VIEW.dpr/VIEW.s, [wx,wy] = s2w(X,Y);
   let best = null;
   const consider = (x,y,k,e,pri,approx,e2) => { if(!SNAP_ON[SNAP_KEY[k]]) return; const d = Math.hypot(x-wx,y-wy); if(d>r) return; if(e>=0 && covered(DOC.ents[e],x,y)) return; if(e2>=0 && covered(DOC.ents[e2],x,y)) return;   // 交点は両方の図形が見えていること
-    const sc = pri*1e6 + d/r; if(!best || sc < best.sc) best = {x,y,k,e,e2:e2==null?-1:e2,sc,approx:!!approx}; };
-  S.idx.query(wx, wy, r, i => { if(DOC.paths[S.p[i]].vis) consider(S.x[i],S.y[i],S.k[i],S.e[i],0); });
-  const pr = nearbyPrims(wx, wy, r);
+    const sc = SNAP_W[pri] + d/r; if(!best || sc < best.sc) best = {x,y,k,e,e2:e2==null?-1:e2,sc,approx:!!approx}; };
+  S.idx.query(wx, wy, r, i => { if(DOC.paths[S.p[i]].vis && !(S.k[i]===2 && ptHidden())) consider(S.x[i],S.y[i],S.k[i],S.e[i],0); });
+  const pr = nearbyPrims(wx, wy, r); if(!pr) SNAP_FAR = true;
   if(pr){
     const {lines, arcs} = pr;
-    if(!best){
+    {
       // 交点：直線×直線、直線×円弧、円弧×円弧（いずれも厳密計算）
       for(let a=0;a<lines.length;a++) for(let b=a+1;b<lines.length;b++){
         const L1=lines[a], L2=lines[b]; if(L1.e===L2.e && Math.abs(L1.s-L2.s)<=1) continue;
@@ -94,7 +100,7 @@ function findSnap(X, Y){
       for(const L of lines) for(const A of arcs) for(const p of L.cv ? curveArc(L.cv, A.A) : lineArcInter(L.ax,L.ay,L.bx,L.by,A.A)) consider(p[0],p[1],5,A.e,1,L.curve,L.e);
       for(let a=0;a<arcs.length;a++) for(let b=a+1;b<arcs.length;b++) for(const p of arcArcInter(arcs[a].A, arcs[b].A)) consider(p[0],p[1],5,arcs[a].e,1,false,arcs[b].e);
     }
-    if(!best || best.k===5){
+    {
       for(const L of lines){
         if(!L.curve && !L.cv) consider((L.ax+L.bx)/2,(L.ay+L.by)/2,6,L.e,2);
         const q = segNear(L.s, wx, wy); consider(q.x,q.y,7,L.e,3,L.curve);
@@ -121,7 +127,7 @@ function pickCandidates(X, Y){
   const g = DOC.seg.g, best = new Map(), put = (e, d) => { if(!best.has(e) || d < best.get(e)) best.set(e, d); };
   for(const s of segs) put(DOC.seg.e[s], segNear(s,wx,wy).d + ((DOC.seg.f[s]&2)?r*0.3:0));
   for(const [d,a] of arcs) put(DOC.arcx.e[a], d + ((DOC.arcx.f[a]&2)?r*0.3:0));
-  for(const p of DOC.points){ if(!p.P.vis || covered(DOC.ents[p.e],p.x,p.y)) continue; const d = Math.hypot(p.x-wx,p.y-wy); if(d < r && (!best.has(p.e) || d < best.get(p.e))) best.set(p.e, d); }
+  if(!ptHidden()) for(const p of DOC.points){ if(!p.P.vis || covered(DOC.ents[p.e],p.x,p.y)) continue; const d = Math.hypot(p.x-wx,p.y-wy); if(d < r && (!best.has(p.e) || d < best.get(p.e))) best.set(p.e, d); }
   return [...best.entries()].sort((a,b)=>a[1]-b[1]).map(x=>x[0]);
 }
 function pickEntity(X, Y){ const c = pickCandidates(X,Y); return c.length ? c[0] : null; }
