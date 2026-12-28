@@ -273,3 +273,30 @@ h = m.add_hatch(color=1, dxfattribs={'layer':'塗り'}); h.paths.add_polyline_pa
 h = m.add_hatch(color=1, dxfattribs={'layer':'隠れない'}); h.paths.add_polyline_path(q(400,50)); m.add_lwpolyline(q(0,40), close=True, dxfattribs={'layer':'枠線'})
 m.add_wipeout(q(0,30)); m.add_wipeout(q(200,20)); d.saveas('data/t_hidefill.dxf')
 print('ok v1.61')
+
+# ===== v1.70 で追加したテスト図面 =====
+subprocess.check_call([sys.executable, 'gen_jww.py', 'nest'])
+d = ezdxf.new('R2010'); d.header['$INSUNITS'] = 6; m = d.modelspace()
+m.add_lwpolyline([(0,0,0),(100,0,1),(100,100,0),(0,100,0)], format='xyb', close=True)                    # 右辺が半円
+m.add_circle((300,50),50); m.add_ellipse((500,50), major_axis=(100,0), ratio=0.5)
+m.add_lwpolyline([(700,0),(800,0),(800,100),(700,100)], close=True)
+d.saveas('data/t_areacurve.dxf')
+print('ok v1.70')
+
+# ===== v1.71 で追加したテスト図面 =====
+lay = lambda n,c: f'0\nLAYER\n2\n{n}\n70\n0\n62\n{c}\n6\nCONTINUOUS\n'
+open('data/t_case.dxf','w').write('0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n6\n0\nENDSEC\n0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n70\n1\n'+lay('ROAD',-3)+lay('Base',2)+'0\nENDTAB\n0\nENDSEC\n0\nSECTION\n2\nBLOCKS\n0\nBLOCK\n8\n0\n2\nBOUNDARY\n70\n0\n10\n0\n20\n0\n0\nLINE\n8\n0\n10\n0\n20\n0\n11\n50\n21\n0\n0\nENDBLK\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nLINE\n8\nroad\n10\n0\n20\n0\n11\n100\n21\n0\n0\nINSERT\n8\nBASE\n2\nboundary\n10\n0\n20\n10\n0\nENDSEC\n0\nEOF\n')
+d = ezdxf.new('R2010'); d.header['$INSUNITS'] = 6; m = d.modelspace()
+m.add_circle((0,0),10); r0 = 10.05                                    # 円周から5cm離れた四角形、図面の幅 100km
+m.add_lwpolyline([(r0,0),(0,r0),(-r0,0),(0,-r0)], close=True); m.add_line((0,5000),(100000,5000))
+m.add_line((1000,0),(1000,100)); m.add_lwpolyline([(1000,0,1),(1000,100,0)], format='xyb'); m.add_lwpolyline([(1000,0),(900,0),(900,100),(1000,100)])   # 直線と半円が両端を共有
+d.saveas('data/t_wide.dxf')
+raw('t_lack_weight.dxf', '0\nSPLINE\n8\n0\n70\n12\n71\n3\n72\n8\n73\n4\n74\n0\n'+''.join(f'40\n{k}\n' for k in (0,0,0,0,1,1,1,1))+'41\n1\n41\n0.333\n41\n0.333\n'+''.join(f'10\n{x}\n20\n{y}\n' for x,y in ((0,0),(0,10),(10,10),(10,0))))
+d = ezdxf.new('R2010'); d.header['$INSUNITS'] = 6; d.header['$PDMODE'] = 35; d.header['$PDSIZE'] = 4; m = d.modelspace()
+m.add_line((0,0),(200,0)); t = m.add_mtext('背景マスク', dxfattribs={'insert':(100,0),'char_height':5,'attachment_point':5}); t.set_bg_color('canvas', scale=1.5)
+b = d.blocks.new('杭'); b.add_circle((0,0),2); b.add_attdef('N',(0,3),height=1); i = m.add_blockref('杭',(0,100),dxfattribs={'rotation':90,'column_count':3,'row_count':2,'column_spacing':10,'row_spacing':20}); i.add_attrib('N','P1',(0,103),dxfattribs={'height':1})
+m.add_point((150,100)); d.saveas('data/t_mtextmask.dxf')
+raw('t_uplus.dxf', '0\nTEXT\n8\n0\n10\n0\n20\n0\n40\n2\n1\n\\U+5730A-12\n0\nLINE\n8\n0\n10\n0\n20\n0\n11\n1\n21\n1\n')
+b = open('data/t_uplus.dxf','rb').read().replace(b'\\U+5730A-12', '地番'.encode()+b'\xe5\x9c'+b'12').replace(b'0\nSECTION\n2\nHEADER\n', b'0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1027\n',1); open('data/t_badutf8.dxf','wb').write(b)
+for a in ('dim','near'): subprocess.check_call([sys.executable, 'gen_jww.py', a])
+print('ok v1.71')

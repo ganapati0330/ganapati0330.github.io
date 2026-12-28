@@ -27,12 +27,44 @@ function updateMbar(){
   let t = '<b>'+MODE_NAMES[m]+'</b>　';
   const showBtns = (ok, back) => { $('mbOk').style.display = ok?'':'none'; $('mbBack').style.display = back?'':'none'; };
   if(m==='dist'){ t += MEAS.pts.length ? `${MEAS.pts.length}点　計 ${fmtLen(polyLen(MEAS.pts)*f)}${liveTag(MEAS.pts,fb)}` : 'クリックで始点を指定'; showBtns(MEAS.pts.length>=2 && !fb.block, MEAS.pts.length>0); }
-  else if(m==='area'){ t += MEAS.pts.length>=3 ? `${MEAS.pts.length}点　${fmtArea(polyArea(MEAS.pts)*f*f)}${liveTag(MEAS.pts,fb)}` : MEAS.pts.length ? `${MEAS.pts.length}点（3点以上で確定できます）` : 'クリックで頂点を指定'; showBtns(MEAS.pts.length>=3 && !fb.block, MEAS.pts.length>0); }
+  else if(m==='area'){ t += MEAS.pts.length>=3 ? `${MEAS.pts.length}点　${fmtArea(polyArea(MEAS.pts)*f*f)}${liveTag(MEAS.pts,fb)}`+(bow=>bow?`<br><span style="color:var(--warn)">⚠ 曲線の上の2点を直線で結んだ辺が ${bow.k}本あります。曲線に沿うと約 ${fmtArea(bow.area*f*f)}</span>`:'')(areaBow(MEAS.pts)) : MEAS.pts.length ? `${MEAS.pts.length}点（3点以上で確定できます）` : 'クリックで頂点を指定<br><span class="small">点を直線で結んだ範囲の面積です。曲線のふくらみと中抜き（穴）は計算に入りません。閉じた図形なら「ℹ 図形情報」で曲線・穴も含めて計算できます</span>'; showBtns(MEAS.pts.length>=3 && !fb.block, MEAS.pts.length>0); }
   else if(m==='perp'){ t += MEAS.perpA ? '次に、距離を測りたい線・円弧をクリック' : 'クリックで起点を指定'; showBtns(false, !!MEAS.perpA); }
   else if(m==='pick'){ t += '線・図形をクリックすると情報を表示（重なっている場合は同じ場所を再クリックで切替）'; showBtns(false,false); }
   else if(m==='calib'){ t += MEAS.pts.length ? '2点目をクリック' : '長さのわかっている2点の1点目をクリック'; showBtns(false, MEAS.pts.length>0); }
   if(fb.block && MEAS.pts.length) t += '<br><span style="color:var(--err)">⛔ '+escapeHtml(fb.block)+'</span>';
   $('mbarText').innerHTML = t; $('mbExtW').style.display = m==='perp' ? '' : 'none';
+}
+/* 点 p が載っている円弧・曲線（見えているもの）。点ごとに1回だけ調べる */
+function curvesAt(p){
+  if(p._on) return p._on; const eps = DOC.snap.idx.cs*1e-3, t0 = posTol(p.x, p.y), on = [];      // 許容差は、曲線の大きさの100万分の1まで
+  for(const [d,a] of nearbyArcs(p.x, p.y, eps, true, 50)||[]){ const A = DOC.arcs[a]; if(d <= Math.max(t0, A[2]*Math.min(1,Math.abs(A[4]))*1e-6)) on.push({a}); }
+  for(const s of nearbySegs(p.x, p.y, eps, true, 200)||[]){ const k = segCurve(s); if(!k || on.some(o=>o.C===k.C)) continue; const n = curveNear(k.C, k.q, p.x, p.y);
+    if(k.C.size == null){ let a=Infinity,b=Infinity,c=-Infinity,d=-Infinity; const P=k.C.p; for(let i=0;i<P.length;i+=2){ a=Math.min(a,P[i]);c=Math.max(c,P[i]);b=Math.min(b,P[i+1]);d=Math.max(d,P[i+1]); } k.C.size = Math.max(c-a,d-b); }
+    if(n.d <= Math.max(t0, k.C.size*1e-6)) on.push({C:k.C, t:n.t}); }
+  Object.defineProperty(p, '_on', {value:on, enumerable:false, configurable:true}); return on;
+}
+/* 辺 p→q の両端が同じ円弧・曲線の上にあるとき、直線と曲線の間の面積（符号つき）。無ければ 0 */
+function edgeBow(p, q){
+  const L = Math.hypot(q.x-p.x, q.y-p.y); if(!(L>0) || !curvesAt(p).length || !curvesAt(q).length) return 0;
+  // 2点を結ぶ直線が図面にもあれば、その直線をなぞったものとみなす（曲線の案内は出さない）
+  { const G = DOC.seg, mx=(p.x+q.x)/2, my=(p.y+q.y)/2, ux=(q.x-p.x)/L, uy=(q.y-p.y)/L;
+    for(const s of nearbySegs(mx, my, Math.max(posTol(mx,my), L*1e-6), true, 50)||[]){ if(G.f[s]&5) continue; const dx=G.g[4*s+2]-G.g[4*s], dy=G.g[4*s+3]-G.g[4*s+1], l=Math.hypot(dx,dy); if(l>0 && Math.abs(dx*uy-dy*ux)/l < 1e-5) return 0; } }
+  let best = 0; const T = 2*Math.PI;
+  for(const o of curvesAt(p)) for(const z of curvesAt(q)){ let v = 0;
+    if(o.a != null && o.a === z.a){ const A = DOC.arcs[o.a], sg = Math.sign(A[4])||1, u = r => { const d=(Math.atan2(r.y-A[1],r.x-A[0])-A[3])*sg, m=((d%T)+T)%T; return m > Math.abs(A[4])+1e-9 ? (T-m < 1e-6 ? 0 : m) : m; };
+      let d = (u(q)-u(p))*sg; if(Math.abs(A[4]) >= T-1e-9){ if(d > Math.PI) d -= T; else if(d < -Math.PI) d += T; }     // 円は短いほうの弧
+      v = A[2]*A[2]*(d-Math.sin(d))/2; }
+    else if(o.C && o.C === z.C){ const C=o.C, f=(a,b)=>{ const ts=[a,...Array.from(C.ts).filter(t=>t>Math.min(a,b)&&t<Math.max(a,b)),b]; if(a>b) ts.splice(1,ts.length-2,...ts.slice(1,-1).reverse());
+        let s=0, x=0; const P=C.at(a); for(let i=0;i+1<ts.length;i++) s+=gauss(t=>{ const w=C.at(t); return ((w[0]-P[0])*w[3]-(w[1]-P[1])*w[2])/2; }, ts[i], ts[i+1]); return s; };
+      v = f(o.t, z.t); if(C.cl){ const a=C.ts[0], b=C.ts[C.ts.length-1], w = o.t<z.t ? f(o.t,a)+f(b,z.t) : f(o.t,b)+f(a,z.t); if(Math.abs(w)<Math.abs(v)) v=w; } }
+    if(Math.abs(v) > Math.abs(best)) best = v; }
+  return best;
+}
+/* 面積計測で、曲線の上の2点を直線で結んでいる辺の数と、曲線に沿ったときの面積（図面単位の2乗） */
+function areaBow(pts){
+  const n = pts.length; if(!DOC || n < 3) return null; const flat=[]; for(const p of pts) flat.push(p.x,p.y);
+  const A = ringSignedArea(flat); let k = 0, s = 0; for(let i=0;i<n;i++){ const v = edgeBow(pts[i], pts[(i+1)%n]); if(Math.abs(v) > 1e-6*Math.abs(A)){ k++; s += v; } }
+  return k ? {k, area:Math.abs(A+s)} : null;
 }
 function polyLen(pts){ let L=0; for(let i=1;i<pts.length;i++) L+=Math.hypot(pts[i].x-pts[i-1].x, pts[i].y-pts[i-1].y); return L; }
 function polyArea(pts){ const a=[]; for(const p of pts) a.push(p.x,p.y); return Math.abs(ringSignedArea(a)); }
@@ -62,15 +94,19 @@ function addResult(type, pts, extra){
   const r = Object.assign(baseRecord(type, fb), {src:pts, pts:pts.map(p=>({x:p.x,y:p.y,g:p.g,k:p.k})), rings:null}, extra||{});
   r.snaps = pts.map(p=>p.k!=null && p.k>=0 ? SNAP_NAMES[p.k] : 'クリック位置');
   r.accuracy = pts.some(p=>p.approx) ? '近似（曲線スナップ）' : pts.every(p=>p.k!=null && p.k>=0) ? 'スナップ点' : 'クリック位置を含む';
+  if(pts.some(p=>p.dim)) r.warn.push('寸法線・補助線の上の点を使っています（実際の境界や道路の線とは限りません）');
   if(pts.some(p=>p.approx)) r.warn.push('近似した曲線（折れ線化、または通過点を結んで補った曲線）の上の点を使っているため、近似値です');
   if(type==='area'){
     const flat=[]; for(const p of pts) flat.push(p.x,p.y);
     r.value = polyArea(pts)*fb.f*fb.f; r.per = polyLen(pts.concat([pts[0]]))*fb.f;
     for(const w of validatePolygon(flat)){ r.warn.push(w + (isHardIssue(w) ? '。面積は正しくない可能性があります' : '')); if(isHardIssue(w)) r.ref = r.refB = true; }
+    r.accuracy += '（点を直線で結んだ範囲）';
+    const bow = areaBow(pts); if(bow){ r.cau = true; r.bow = bow.area; r.warn.push('曲線の上の2点を直線で結んだ辺が '+bow.k+'本あります。曲線に沿った面積は、この値の約 '+fmtNum(bow.area/polyArea(pts)*100,2)+'% です'); }
   }
   else if(type==='dist' || type==='perp') r.value = polyLen(pts)*fb.f;
   if(!finiteResult(r)){ flashTip(NOT_FINITE, 7000); return NOT_FINITE; }
   MEAS.results.push(r); renderMeasPanel(); openSec('secMeas'); redraw();
+  if(!DOC.hinted){ DOC.hinted = true; if(!DOC.unit || DOC.unit.state!=='calib') setTimeout(()=>flashTip('この図面での最初の計測です。図面に書かれた寸法を1か所測り、数値が合うか確かめてください', 8000), 60); }
   return null;
 }
 function finishMeasure(){
@@ -85,7 +121,7 @@ function finishMeasure(){
 function measDesc(r){
   if(r.type==='dist') return {k:'距離（'+(r.pts.length-1)+'区間）', v: fmtLen(r.value)};
   if(r.type==='perp') return {k:'離隔（'+(r.end?'端までの最短距離':r.ext?'延長線への垂直距離':r.toArc?'円弧への最短距離':'垂直距離')+'）', v: fmtLen(r.value)};
-  if(r.type==='area') return {k:'面積（'+r.pts.length+'点）', v: fmtArea(r.value), sub:'周長 '+fmtLen(r.per)};
+  if(r.type==='area') return {k:'面積（'+r.pts.length+'点）', v: fmtArea(r.value), sub:'周長 '+fmtLen(r.per)+'　点を直線で結んだ範囲（穴は引いていません）'+(r.bow!=null?'　曲線に沿うと約 '+fmtArea(r.bow*r.f*r.f):'')};
   if(r.type==='elen') return {k:r.ent+' の'+(r.closed?'周長':'長さ'), v: fmtLen(r.value), sub: r.layer};
   if(r.type==='earea') return {k:r.ent+' の面積', v: fmtArea(r.value), sub: r.layer};
   return {k:r.type, v:''};
@@ -156,7 +192,7 @@ function drawMeasure(){
     else if(sn.k===7){ ctx.beginPath(); ctx.moveTo(X-r,Y-r); ctx.lineTo(X+r,Y-r); ctx.lineTo(X-r,Y+r); ctx.lineTo(X+r,Y+r); ctx.stroke(); }
     else ctx.strokeRect(X-r,Y-r,2*r,2*r);
     ctx.font = (11*dpr)+'px "Segoe UI","Meiryo",sans-serif'; ctx.textBaseline='top';
-    const mix = mixScales((sn.es||[]).map(gOfEnt)); const s = SNAP_NAMES[sn.k] + (sn.approx ? '（近似）' : '') + (mix.length ? '　⚠ '+mix.map(x=>'1/'+fmtScale(x)).join('と')+'の図形が重なっています' : ''); const w = ctx.measureText(s).width+8*dpr;
+    const mix = mixScales((sn.es||[]).map(gOfEnt)); const s = SNAP_NAMES[sn.k] + (sn.approx ? '（近似）' : '') + (isDim(sn.e) ? '（寸法の線）' : '') + (mix.length ? '　⚠ '+mix.map(x=>'1/'+fmtScale(x)).join('と')+'の図形が重なっています' : ''); const w = ctx.measureText(s).width+8*dpr;
     ctx.fillStyle='rgba(0,0,0,.75)'; ctx.fillRect(X+9*dpr, Y+8*dpr, w, 16*dpr); ctx.fillStyle=mix.length?'#ffb3b3':'#36e07a'; ctx.fillText(s, X+13*dpr, Y+10*dpr);
   }
 }
@@ -184,6 +220,7 @@ function showEntityInfo(id, cand){
   if(DOC.jw){ const g=gOfEnt(id); if(g>=0) rows.push(['縮尺', '1/'+fmtScale(jwGroupScale(g))+'（グループ'+g.toString(16).toUpperCase()+'）']); }
   if(E.r) rows.push(['半径', fmtLen(E.r*f)]);
   if(E.widthVar) rows.push(['線の幅', fmtLen(E.widthVar[0]*f)+' 〜 '+fmtLen(E.widthVar[1]*f)]);
+  if(isDim(id)) rows.push(['備考', E.dim ? '寸法図形。長さは寸法線だけの値です' : '寸法の線です（実際の境界や道路の線ではありません）']);
   if(E.note) rows.push(['備考', E.note]);
   if(E.width) rows.push(['線の幅', fmtLen(E.width*f)]);
   if(E.len > 0) rows.push([E.closed?'周長':'長さ', fmtLen(E.len*f) + (E.curve && !E.exact ? '（近似）' : '')]);

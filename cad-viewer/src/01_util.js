@@ -2,7 +2,7 @@
 /* =====================================================================
    基本ユーティリティ
    ===================================================================== */
-const APP_VER = '1.61';
+const APP_VER = '1.71';
 const $ = id => document.getElementById(id);
 const FONT_FAMILY = '"MS Gothic","Meiryo","Yu Gothic",monospace';
 const FONT_SERIF = '"MS Mincho","Yu Mincho","Hiragino Mincho ProN",serif';
@@ -12,9 +12,27 @@ const LIBREDWG_URLS = [            // DWG変換ライブラリの探索順（同
   'https://cdn.jsdelivr.net/npm/@mlightcad/libredwg-web@0.9.10/wasm/libredwg-web.js'
 ];
 const store = {
-  get(k){ try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ return null; } },
-  set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+  mem: new Map(), nosave: false,      // nosave：この端末に残さない（画面を閉じるまでの間だけ、mem に覚えておく）
+  init(){ try{ this.nosave = localStorage.getItem('cadv:nosave') === '1'; }catch(e){ this.nosave = true; } if(this.nosave) this.wipe(); },
+  get(k){ if(this.nosave) return this.mem.has(k) ? JSON.parse(this.mem.get(k)) : null; try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ return null; } },
+  set(k,v){ if(this.nosave){ this.mem.set(k, JSON.stringify(v)); return; } try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} },
+  keys(){ const a=[]; try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k.startsWith('cadv:') && k!=='cadv:nosave') a.push(k); } }catch(e){} return a; },
+  wipe(){ for(const k of this.keys()) try{ localStorage.removeItem(k); }catch(e){} },
+  /* 残さない設定にすると、これまでに保存した内容も消す。開いている間の状態は mem に引き継ぐ */
+  setNoSave(on){ if(on === this.nosave) return; if(on){ for(const k of this.keys()) this.mem.set(k, localStorage.getItem(k)); this.wipe(); this.nosave = true; try{ localStorage.setItem('cadv:nosave','1'); }catch(e){} }
+    else { this.nosave = false; try{ localStorage.removeItem('cadv:nosave'); for(const [k,v] of this.mem) localStorage.setItem(k, v); }catch(e){} this.mem.clear(); } }
 };
+store.init();
+/* ほかのタブで「履歴を残さない」を切り替えたら、このタブもそろえる */
+window.addEventListener('storage', ev => { if(ev.key==='cadv:nosave'){ store.nosave = ev.newValue === '1'; if(typeof renderKeep==='function') renderKeep(); } });
+/* 大文字・小文字を区別しない名前の表（DXFのレイヤー名・ブロック名） */
+class CIMap {
+  constructor(){ this.m = new Map(); }
+  get(k){ const e = this.m.get(String(k).toUpperCase()); return e && e[1]; } has(k){ return this.m.has(String(k).toUpperCase()); }
+  name(k){ const e = this.m.get(String(k).toUpperCase()); return e ? e[0] : k; }      // 登録されている表記
+  set(k,v){ this.m.set(String(k).toUpperCase(), [k,v]); return this; }
+  *keys(){ for(const e of this.m.values()) yield e[0]; } [Symbol.iterator](){ return this.m.values(); } get size(){ return this.m.size; }
+}
 const tick = () => new Promise(r => setTimeout(r, 0));
 const nextFrame = () => new Promise(r => requestAnimationFrame(()=>setTimeout(r,0)));
 function fmtNum(v, d){ return Number(v).toLocaleString('ja-JP',{minimumFractionDigits:d,maximumFractionDigits:d}); }

@@ -3,10 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CADビューア v1.61</title>
+<meta name="cad-viewer-cdn" content="ask"><!-- deny にすると、外部サイトからの読込を利用者が許可できなくなります -->
+<title>CADビューア v1.71</title>
 <!--
   CADビューア（DXF / DWG / JWW 閲覧・計測ツール）単一HTML
   ─ 変更履歴 ─
+  v1.71 (2026-12-28) 新しい外部レビューで再現した不具合12件の修正
+    ・DXF：レイヤー名・ブロック名の大文字小文字を区別しない（非表示のはずの線が出る、ブロックが欠ける不具合）
+    ・DXF：配列挿入の属性文字を各位置に表示。MTEXT の背景マスクを反映（隠れた線は選択・スナップ不可）。
+      点の形と大きさ（PDMODE・PDSIZE）を反映。\U+XXXX の直後に英数字が続くときの文字化けを修正
+    ・スプラインの重みの数が合わないときは読込異常に。読み取れない文字があれば「注意あり」に
+    ・面積計測の曲線の案内：図面の広さによらず正確に判定。同じ2点を結ぶ直線が図面にあれば案内しない
+    ・JWW：寸法の長さは寸法線だけに（補助線を含めない）。縮尺の重なり判定を、図面の広さによらない許容差に
+    ・離隔：円の中心から円周までを測れるように。寸法の線へのスナップには「寸法の線」と表示
+    ・読込中に別のファイルを開いたら、前の読込を中止。初回の計測時に、図中の寸法との照合を案内
+  v1.70 (2026-12-28) 2つのAIによる外部レビューの指摘への対応
+    ・「この端末に履歴を残さない」設定と、保存した内容を消すボタンを追加（共用PC向け）
+    ・面積計測：点を直線で結んだ範囲であること、曲線・穴は入らないことを計測中・一覧・CSVに表示。
+      曲線の上の2点を結んだ辺を見つけて、曲線に沿った場合の面積も示す
+    ・外部サイトからの読込許可を、HTMLの設定で禁止に固定できるようにした
+    ・JWW の多重に入れ子になったブロックの縮尺をテストに追加
   v1.61 (2026-12-28) ハッチの境界が途中で切れているとき、診断で知らせて面積を参考値に。
     塗りの内側だけがワイプアウトで隠れる場合も「隠れた部分も含む値」と表示
   v1.60 (2026-12-28) 3回目の外部レビューで再現した不具合の修正
@@ -104,7 +120,7 @@
 <body>
 <div id="tb">
   <button id="bSide" title="サイドバーの表示／非表示">☰</button>
-  <span class="ttl">CADビューア <span style="color:var(--tx2);font-weight:400">v1.61</span></span>
+  <span class="ttl">CADビューア <span style="color:var(--tx2);font-weight:400">v1.71</span></span>
   <button id="bOpen" title="DXF / DWG / JWW を開く（ドラッグ＆ドロップでも可）">📂 開く</button>
   <input id="file" type="file" accept=".dxf,.dwg,.jww,.jwc" style="display:none">
   <div class="sep"></div>
@@ -145,7 +161,7 @@
       <div id="layers"></div>
       <details id="lyMore" style="padding:4px 10px 0;font-size:12px"><summary style="cursor:pointer;color:var(--tx2)">表示の組合せを保存・呼び出し</summary>
         <div style="display:flex;gap:4px;padding-top:4px"><select id="lySet" style="flex:1;min-width:0"><option value="">表示の組合せ…</option></select><button id="lyDel" disabled title="選んだ組合せを削除">削除</button></div>
-        <div style="display:flex;gap:4px;padding-top:4px"><input id="lyName" placeholder="いまの表示に名前を付けて保存" style="flex:1;min-width:0"><button id="lySave">保存</button></div></details>
+        <div style="display:flex;gap:4px;padding-top:4px"><input id="lyName" placeholder="いまの表示に名前を付けて保存" style="flex:1;min-width:0"><button id="lySave">保存</button></div><div class="small" id="lyKeep" style="padding-top:3px"></div></details>
       <div class="small" style="padding:4px 10px">◎＝そのレイヤーだけ表示（もう一度で解除）　⤢＝その範囲へ拡大</div>
     </div>
     <div class="sec" id="secSearch">
@@ -222,7 +238,7 @@
     <tr><td>レイヤー</td><td>チェックで表示切替。名前をダブルクリックでそのレイヤーだけ表示、⤢ でその範囲へ拡大、「初期状態」で開いた時の状態に戻ります。ブロックを挿入したレイヤーを消すと、ブロック全体が消えます。</td></tr>
     <tr><td>単位</td><td>ツールバーの「単位」ボタンで確認・変更。ファイルに単位が無い図面は、計測前に単位の確認を求めます。図面上の既知の長さ（寸法など）を使った校正もできます。JWW は図形のグループの縮尺で実寸に換算します。</td></tr>
     <tr><td>📏 距離</td><td>クリックで点を追加し、「確定」（またはダブルクリック・右クリック・<kbd>Enter</kbd>）で記録。<kbd>Backspace</kbd>で1点戻す、<kbd>Esc</kbd>で中止。</td></tr>
-    <tr><td>⬠ 面積</td><td>頂点を順にクリックして確定。線が交差する図形は警告を出します。</td></tr>
+    <tr><td>⬠ 面積</td><td>頂点を順にクリックして確定。<b>点を直線で結んだ範囲</b>の面積で、曲線のふくらみと中抜き（穴）は計算に入りません。曲線の上の2点を結んだときは、曲線に沿った場合の面積も示します。閉じた図形やハッチは「ℹ 図形情報」を使うと、曲線・穴も含めて計算できます。線が交差する図形は警告を出します。</td></tr>
     <tr><td>⊥ 離隔</td><td>1点目をクリックし、次に線や円弧をクリックすると、その線までの垂直距離（円弧は最短距離）を測ります（道路幅員・離隔距離など）。</td></tr>
     <tr><td>ℹ 図形情報</td><td>線をクリックすると、種類・レイヤー・長さ・面積（閉じた図形）を表示。「記録」で計測結果に追加できます。円・円弧・ポリラインの曲線部は厳密値です。図形が重なっているときは、同じ場所をもう一度クリックすると次の図形に切り替わります。</td></tr>
     <tr><td>スナップ</td><td>カーソル近くの <b>端点・中心・交点・中点・線上</b> に自動で吸着し、種類を緑の印の横に表示します。円・円弧へのスナップは厳密な円として計算します。</td></tr>
@@ -231,7 +247,9 @@
     <tr><td>保存</td><td>計測結果は「CSV保存」でExcelに読み込めます（ファイル名・日時・換算基準・頂点座標つき）。「🖼 画像保存」で表示中の画面をPNGに保存。</td></tr>
     <tr><td>読込診断</td><td>右上の印：<span class="badge ok">正常</span> <span class="badge simp">簡略表示あり</span> <span class="badge warn">注意あり</span> <span class="badge err">読込異常</span>。注意あり・読込異常のときは「読込診断」で内容を確認してください。</td></tr>
   </table>
-  <div class="note" style="margin-top:12px"><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="cOffline"> DWG変換ライブラリが同じ場所の lib フォルダに無いとき、外部サイト（jsDelivr）から読み込むことを許可する（既定はオフ。図面そのものは、どちらの設定でも送信しません）</label></div>
+  <div class="note" style="margin-top:12px"><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="cOffline"> DWG変換ライブラリが同じ場所の lib フォルダに無いとき、外部サイト（jsDelivr）から読み込むことを許可する（既定はオフ。図面そのものは、どちらの設定でも送信しません）<b id="cdnLock"></b></label></div>
+  <div class="note" style="margin-top:8px"><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="cNoSave"> <span><b>この端末に履歴を残さない</b>（共用PC向け。オンにすると、これまでに保存した内容も消します）</span></label>
+    <div style="margin-top:4px">保存するのは、レイヤーの表示状態・表示の組合せ（レイヤー名と、図面を見分けるための番号）と画面の設定だけです。図面の中身と計測結果は保存しません。　<span id="keepInfo"></span>　<button id="bWipe">保存した内容を消す</button></div></div>
   <div class="row"><button id="mhClose" class="pri">閉じる</button></div>
 </div></div>
 

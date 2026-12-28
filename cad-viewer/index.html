@@ -3,10 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CADビューア v1.61</title>
+<meta name="cad-viewer-cdn" content="ask"><!-- deny にすると、外部サイトからの読込を利用者が許可できなくなります -->
+<title>CADビューア v1.71</title>
 <!--
   CADビューア（DXF / DWG / JWW 閲覧・計測ツール）単一HTML
   ─ 変更履歴 ─
+  v1.71 (2026-12-28) 新しい外部レビューで再現した不具合12件の修正
+    ・DXF：レイヤー名・ブロック名の大文字小文字を区別しない（非表示のはずの線が出る、ブロックが欠ける不具合）
+    ・DXF：配列挿入の属性文字を各位置に表示。MTEXT の背景マスクを反映（隠れた線は選択・スナップ不可）。
+      点の形と大きさ（PDMODE・PDSIZE）を反映。\U+XXXX の直後に英数字が続くときの文字化けを修正
+    ・スプラインの重みの数が合わないときは読込異常に。読み取れない文字があれば「注意あり」に
+    ・面積計測の曲線の案内：図面の広さによらず正確に判定。同じ2点を結ぶ直線が図面にあれば案内しない
+    ・JWW：寸法の長さは寸法線だけに（補助線を含めない）。縮尺の重なり判定を、図面の広さによらない許容差に
+    ・離隔：円の中心から円周までを測れるように。寸法の線へのスナップには「寸法の線」と表示
+    ・読込中に別のファイルを開いたら、前の読込を中止。初回の計測時に、図中の寸法との照合を案内
+  v1.70 (2026-12-28) 2つのAIによる外部レビューの指摘への対応
+    ・「この端末に履歴を残さない」設定と、保存した内容を消すボタンを追加（共用PC向け）
+    ・面積計測：点を直線で結んだ範囲であること、曲線・穴は入らないことを計測中・一覧・CSVに表示。
+      曲線の上の2点を結んだ辺を見つけて、曲線に沿った場合の面積も示す
+    ・外部サイトからの読込許可を、HTMLの設定で禁止に固定できるようにした
+    ・JWW の多重に入れ子になったブロックの縮尺をテストに追加
   v1.61 (2026-12-28) ハッチの境界が途中で切れているとき、診断で知らせて面積を参考値に。
     塗りの内側だけがワイプアウトで隠れる場合も「隠れた部分も含む値」と表示
   v1.60 (2026-12-28) 3回目の外部レビューで再現した不具合の修正
@@ -218,7 +234,7 @@ button.pri{background:var(--ac);border-color:var(--ac);color:#08111d;font-weight
 <body>
 <div id="tb">
   <button id="bSide" title="サイドバーの表示／非表示">☰</button>
-  <span class="ttl">CADビューア <span style="color:var(--tx2);font-weight:400">v1.61</span></span>
+  <span class="ttl">CADビューア <span style="color:var(--tx2);font-weight:400">v1.71</span></span>
   <button id="bOpen" title="DXF / DWG / JWW を開く（ドラッグ＆ドロップでも可）">📂 開く</button>
   <input id="file" type="file" accept=".dxf,.dwg,.jww,.jwc" style="display:none">
   <div class="sep"></div>
@@ -259,7 +275,7 @@ button.pri{background:var(--ac);border-color:var(--ac);color:#08111d;font-weight
       <div id="layers"></div>
       <details id="lyMore" style="padding:4px 10px 0;font-size:12px"><summary style="cursor:pointer;color:var(--tx2)">表示の組合せを保存・呼び出し</summary>
         <div style="display:flex;gap:4px;padding-top:4px"><select id="lySet" style="flex:1;min-width:0"><option value="">表示の組合せ…</option></select><button id="lyDel" disabled title="選んだ組合せを削除">削除</button></div>
-        <div style="display:flex;gap:4px;padding-top:4px"><input id="lyName" placeholder="いまの表示に名前を付けて保存" style="flex:1;min-width:0"><button id="lySave">保存</button></div></details>
+        <div style="display:flex;gap:4px;padding-top:4px"><input id="lyName" placeholder="いまの表示に名前を付けて保存" style="flex:1;min-width:0"><button id="lySave">保存</button></div><div class="small" id="lyKeep" style="padding-top:3px"></div></details>
       <div class="small" style="padding:4px 10px">◎＝そのレイヤーだけ表示（もう一度で解除）　⤢＝その範囲へ拡大</div>
     </div>
     <div class="sec" id="secSearch">
@@ -336,7 +352,7 @@ button.pri{background:var(--ac);border-color:var(--ac);color:#08111d;font-weight
     <tr><td>レイヤー</td><td>チェックで表示切替。名前をダブルクリックでそのレイヤーだけ表示、⤢ でその範囲へ拡大、「初期状態」で開いた時の状態に戻ります。ブロックを挿入したレイヤーを消すと、ブロック全体が消えます。</td></tr>
     <tr><td>単位</td><td>ツールバーの「単位」ボタンで確認・変更。ファイルに単位が無い図面は、計測前に単位の確認を求めます。図面上の既知の長さ（寸法など）を使った校正もできます。JWW は図形のグループの縮尺で実寸に換算します。</td></tr>
     <tr><td>📏 距離</td><td>クリックで点を追加し、「確定」（またはダブルクリック・右クリック・<kbd>Enter</kbd>）で記録。<kbd>Backspace</kbd>で1点戻す、<kbd>Esc</kbd>で中止。</td></tr>
-    <tr><td>⬠ 面積</td><td>頂点を順にクリックして確定。線が交差する図形は警告を出します。</td></tr>
+    <tr><td>⬠ 面積</td><td>頂点を順にクリックして確定。<b>点を直線で結んだ範囲</b>の面積で、曲線のふくらみと中抜き（穴）は計算に入りません。曲線の上の2点を結んだときは、曲線に沿った場合の面積も示します。閉じた図形やハッチは「ℹ 図形情報」を使うと、曲線・穴も含めて計算できます。線が交差する図形は警告を出します。</td></tr>
     <tr><td>⊥ 離隔</td><td>1点目をクリックし、次に線や円弧をクリックすると、その線までの垂直距離（円弧は最短距離）を測ります（道路幅員・離隔距離など）。</td></tr>
     <tr><td>ℹ 図形情報</td><td>線をクリックすると、種類・レイヤー・長さ・面積（閉じた図形）を表示。「記録」で計測結果に追加できます。円・円弧・ポリラインの曲線部は厳密値です。図形が重なっているときは、同じ場所をもう一度クリックすると次の図形に切り替わります。</td></tr>
     <tr><td>スナップ</td><td>カーソル近くの <b>端点・中心・交点・中点・線上</b> に自動で吸着し、種類を緑の印の横に表示します。円・円弧へのスナップは厳密な円として計算します。</td></tr>
@@ -345,7 +361,9 @@ button.pri{background:var(--ac);border-color:var(--ac);color:#08111d;font-weight
     <tr><td>保存</td><td>計測結果は「CSV保存」でExcelに読み込めます（ファイル名・日時・換算基準・頂点座標つき）。「🖼 画像保存」で表示中の画面をPNGに保存。</td></tr>
     <tr><td>読込診断</td><td>右上の印：<span class="badge ok">正常</span> <span class="badge simp">簡略表示あり</span> <span class="badge warn">注意あり</span> <span class="badge err">読込異常</span>。注意あり・読込異常のときは「読込診断」で内容を確認してください。</td></tr>
   </table>
-  <div class="note" style="margin-top:12px"><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="cOffline"> DWG変換ライブラリが同じ場所の lib フォルダに無いとき、外部サイト（jsDelivr）から読み込むことを許可する（既定はオフ。図面そのものは、どちらの設定でも送信しません）</label></div>
+  <div class="note" style="margin-top:12px"><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="cOffline"> DWG変換ライブラリが同じ場所の lib フォルダに無いとき、外部サイト（jsDelivr）から読み込むことを許可する（既定はオフ。図面そのものは、どちらの設定でも送信しません）<b id="cdnLock"></b></label></div>
+  <div class="note" style="margin-top:8px"><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="cNoSave"> <span><b>この端末に履歴を残さない</b>（共用PC向け。オンにすると、これまでに保存した内容も消します）</span></label>
+    <div style="margin-top:4px">保存するのは、レイヤーの表示状態・表示の組合せ（レイヤー名と、図面を見分けるための番号）と画面の設定だけです。図面の中身と計測結果は保存しません。　<span id="keepInfo"></span>　<button id="bWipe">保存した内容を消す</button></div></div>
   <div class="row"><button id="mhClose" class="pri">閉じる</button></div>
 </div></div>
 
@@ -354,7 +372,7 @@ button.pri{background:var(--ac);border-color:var(--ac);color:#08111d;font-weight
 /* =====================================================================
    基本ユーティリティ
    ===================================================================== */
-const APP_VER = '1.61';
+const APP_VER = '1.71';
 const $ = id => document.getElementById(id);
 const FONT_FAMILY = '"MS Gothic","Meiryo","Yu Gothic",monospace';
 const FONT_SERIF = '"MS Mincho","Yu Mincho","Hiragino Mincho ProN",serif';
@@ -364,9 +382,27 @@ const LIBREDWG_URLS = [            // DWG変換ライブラリの探索順（同
   'https://cdn.jsdelivr.net/npm/@mlightcad/libredwg-web@0.9.10/wasm/libredwg-web.js'
 ];
 const store = {
-  get(k){ try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ return null; } },
-  set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+  mem: new Map(), nosave: false,      // nosave：この端末に残さない（画面を閉じるまでの間だけ、mem に覚えておく）
+  init(){ try{ this.nosave = localStorage.getItem('cadv:nosave') === '1'; }catch(e){ this.nosave = true; } if(this.nosave) this.wipe(); },
+  get(k){ if(this.nosave) return this.mem.has(k) ? JSON.parse(this.mem.get(k)) : null; try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ return null; } },
+  set(k,v){ if(this.nosave){ this.mem.set(k, JSON.stringify(v)); return; } try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} },
+  keys(){ const a=[]; try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k.startsWith('cadv:') && k!=='cadv:nosave') a.push(k); } }catch(e){} return a; },
+  wipe(){ for(const k of this.keys()) try{ localStorage.removeItem(k); }catch(e){} },
+  /* 残さない設定にすると、これまでに保存した内容も消す。開いている間の状態は mem に引き継ぐ */
+  setNoSave(on){ if(on === this.nosave) return; if(on){ for(const k of this.keys()) this.mem.set(k, localStorage.getItem(k)); this.wipe(); this.nosave = true; try{ localStorage.setItem('cadv:nosave','1'); }catch(e){} }
+    else { this.nosave = false; try{ localStorage.removeItem('cadv:nosave'); for(const [k,v] of this.mem) localStorage.setItem(k, v); }catch(e){} this.mem.clear(); } }
 };
+store.init();
+/* ほかのタブで「履歴を残さない」を切り替えたら、このタブもそろえる */
+window.addEventListener('storage', ev => { if(ev.key==='cadv:nosave'){ store.nosave = ev.newValue === '1'; if(typeof renderKeep==='function') renderKeep(); } });
+/* 大文字・小文字を区別しない名前の表（DXFのレイヤー名・ブロック名） */
+class CIMap {
+  constructor(){ this.m = new Map(); }
+  get(k){ const e = this.m.get(String(k).toUpperCase()); return e && e[1]; } has(k){ return this.m.has(String(k).toUpperCase()); }
+  name(k){ const e = this.m.get(String(k).toUpperCase()); return e ? e[0] : k; }      // 登録されている表記
+  set(k,v){ this.m.set(String(k).toUpperCase(), [k,v]); return this; }
+  *keys(){ for(const e of this.m.values()) yield e[0]; } [Symbol.iterator](){ return this.m.values(); } get size(){ return this.m.size; }
+}
 const tick = () => new Promise(r => setTimeout(r, 0));
 const nextFrame = () => new Promise(r => requestAnimationFrame(()=>setTimeout(r,0)));
 function fmtNum(v, d){ return Number(v).toLocaleString('ja-JP',{minimumFractionDigits:d,maximumFractionDigits:d}); }
@@ -736,7 +772,7 @@ class Builder {
     if(this.segFull) this.warn('warn', 'スナップ・選択の対象が多すぎるため、一部の線分は交点・線上スナップと図形情報の対象外です');
     if(this.bad) this.warn('err', `座標などの値が不正な図形 ${this.bad}件を表示から除外しました`);
     if(!chunks.length && !this.texts.length && !this.points.length) this.warn('err', '表示できる図形がありません');
-    return { layers:[...this.layers.values()], paths:this.pathList, chunks, fitBB, outlier, outCnt:this.outCnt||0, texts:this.texts, points:this.points, ents:this.ents,
+    return { layers:[...this.layers.values()], paths:this.pathList, chunks, fitBB, outlier, outCnt:this.outCnt||0, pd:this.pd||null, texts:this.texts, points:this.points, ents:this.ents,
       bb:this.bb, dashes:this.dashes, types:this.types, uns:this.uns, prims:this.prims, arcs:this.arcs, curves:this.curves, curveSag:this.curves.reduce((a,C)=>Math.max(a,C.sag),0), masks:this.masks, clips:this.clips,
       snap:{x:px,y:py,p:pp,k:pk,e:pe,idx:pg}, seg:{g:sg,e:se,f:sf,a:sa,idx:sgi}, arcx:{e:arcE,f:arcF,idx:agi},
       diag:this.diag, status:this.status };
@@ -1252,14 +1288,15 @@ async function tokenizeBinary(u8, force, ctl){
 }
 async function dxfTokens(u8, force, ctl){
   const sig = new TextDecoder('latin1').decode(u8.subarray(0,22));
-  if(sig.startsWith('AutoCAD Binary DXF')){ const r = await tokenizeBinary(u8, force, ctl); r.binary = true; return r; }
+  if(sig.startsWith('AutoCAD Binary DXF')){ const r = await tokenizeBinary(u8, force, ctl); r.binary = true; r.bad = 0; const V = (r.tok||r).V||[]; for(let i=0;i<V.length;i++){ if(typeof V[i]==='string' && V[i].includes('\uFFFD')) r.bad++; if((i&65535)===65535 && ctl.due()) await ctl.step(0.4, '図面を解析中…'); } return r; }
   const d = await decodeDXFBytes(u8, force, ctl);
+  let bad = 0; for(let i=d.text.indexOf('\uFFFD'); i>=0 && bad<100000; i=d.text.indexOf('\uFFFD', i+1)) bad++;     // 読み取れなかった文字
   const tok = await tokenizeText(d.text, ctl);
-  return {tok, enc:d.enc, ver:d.ver};
+  return {tok, enc:d.enc, ver:d.ver, bad};
 }
 function decodeDxfText(s){
   if(s.indexOf('\\')<0 && s.indexOf('%%')<0) return s;
-  s = s.replace(/\\U\+([0-9A-Fa-f]{4,5})/g, (m,h)=>String.fromCodePoint(parseInt(h,16)));
+  s = s.replace(/\\U\+([0-9A-Fa-f]{4})/g, (m,h)=>String.fromCodePoint(parseInt(h,16)));
   s = s.replace(/\\M\+([1-5])([0-9A-Fa-f]{4})/g, (m,c,h)=>{
     const v=parseInt(h,16), b=new Uint8Array([v>>8, v&255]);
     try { return new TextDecoder(['','shift_jis','big5','euc-kr','euc-kr','gbk'][+c]).decode(b); } catch(e){ return '?'; }
@@ -1300,7 +1337,7 @@ async function parseDXF(tok, info, ctl){
   const NUMRE = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
   const num = i => { const s2 = (V[i]||'').trim(); if(NUMRE.test(s2)){ const v = Number(s2); if(Number.isFinite(v)) return v; } if(s2!=='') badNum++; return NaN; };
   const str = i => (V[i]||'').trim();
-  const hdr = {}, layers = new Map(), ltypes = new Map(), blocks = new Map(), styles = new Map(), brec = new Map();
+  const hdr = {}, layers = new CIMap(), ltypes = new Map(), blocks = new CIMap(), styles = new Map(), brec = new Map();
   const model = [], paper = [], pdiag = [], layoutObjs = [], sortTabs = [], dicts = new Map(), filters = new Map(), layH = new Map();
   // 構造の検証
   let nSection = 0; for(let i=0;i<N;i++) if(C[i]===0 && str(i)==='SECTION'){ nSection++; break; }
@@ -1473,13 +1510,13 @@ async function parseDXF(tok, info, ctl){
     const colOf = (col, tc) => tc!=null ? tcHex(tc) : ACI[Math.abs(col)||7] || '#ffffff';
     const LInfo = new Map();
     function getL(name){
-      let L = LInfo.get(name);
+      name = layers.name(name); const key = name.toUpperCase(); let L = LInfo.get(key);
       if(!L){
         const d = layers.get(name), col = d ? d.col : 7;
         L = B.layer(name, colOf(col, d&&d.tc), d ? (col >= 0 && !(d.fl & 1)) : true);
         L.lt = d ? (d.lt||'CONTINUOUS').toUpperCase() : 'CONTINUOUS';
         L.lw = d ? d.lw : -3;
-        LInfo.set(name, L);
+        LInfo.set(key, L);
       }
       return L;
     }
@@ -1549,7 +1586,7 @@ async function parseDXF(tok, info, ctl){
       weights.set(blk, 0); let w = blk.ents.length; for(const e of blk.ents) if(e.t==='INSERT'){ w += weight(blocks.get(gs(e,2,'').trim()), d+1) * Math.max(1,gv(e,70,1)|0) * Math.max(1,gv(e,71,1)|0); if(w > 1e9) break; }
       weights.set(blk, w); return w; }
     const isHeavy = r => r.t==='INSERT' && (() => { const b = blocks.get(gs(r,2,'').trim()); return b && weight(b,0) * Math.max(1,gv(r,70,1)|0) * Math.max(1,gv(r,71,1)|0) > 1500; })();
-    let pendingIns = null;   // 分割展開するとき、INSERT の中身をためる
+    let maskCtx = null, pendingIns = null;   // 分割展開するとき、INSERT の中身をためる
     async function emitA(r, M, ctx, depth, prog){
       if(!isHeavy(r)){ emit(r, M, ctx, depth); return; }
       const jobs = pendingIns = []; try { emit(r, M, ctx, depth); } finally { pendingIns = null; }
@@ -1634,7 +1671,7 @@ async function parseDXF(tok, info, ctl){
       if(seen.has(r)) return; let ok = true; const f = fields(r), cnt = c => { let n=0; for(let k=r.s;k<r.e;k++) if(C[k]===c) n++; return n; }, eq = (decl, c) => f[decl]===undefined || (gv(r,decl,0)|0) === cnt(c);
       switch(t){
         case 'LWPOLYLINE': ok = eq(90,10); break;
-        case 'SPLINE': ok = eq(72,40) && eq(73,10) && eq(74,11); break;
+        case 'SPLINE': ok = eq(72,40) && eq(73,10) && eq(74,11) && (cnt(41)===0 || cnt(41)===cnt(10)); break;
         case 'LEADER': ok = eq(76,10); break;
         case 'MLINE': ok = eq(72,11); break;
         case 'POLYLINE': { const fl = gv(r,70,0)|0, vs = r.verts||[]; ok = !!r.seq && vs.length > 0;
@@ -1780,6 +1817,15 @@ async function parseDXF(tok, info, ctl){
           const f = fields(r); let rot = gv(r,50,0)*Math.PI/180;
           if(f[11]!==undefined) rot = Math.atan2(gv(r,21,0), gv(r,11,1));
           const E = B.ent(t, R.L);
+          const bg = gv(r,90,0)|0;
+          if(bg&3){     // 背景マスク：文字の後ろを塗りつぶし、下の線を隠す
+            const mc = maskCtx || (maskCtx = document.createElement('canvas').getContext('2d')), st = styleOf(r); mc.font = FONT_PX+'px '+(st.serif ? FONT_SERIF : FONT_FAMILY);
+            let ls = s.split('\n'); if(wid>0) ls = wrapLines(mc, ls, wid/h*100);
+            const tw = Math.max(...ls.map(z=>mc.measureText(z).width))*h/100, W = Math.max(wid, tw), H = (100+(ls.length-1)*167)*h/100, m = Math.max(0, (gv(r,45,1.5)-1))*h, ha=(att-1)%3, va=Math.floor((att-1)/3);
+            const x0 = (ha===0?0:ha===1?-W/2:-W)-m, x1 = x0+W+2*m, y1 = (va===0?0:va===1?H/2:H)+m, y0 = y1-H-2*m, c=Math.cos(rot), z=Math.sin(rot), a=[];
+            for(const [u,v] of [[x0,y0],[x1,y0],[x1,y1],[x0,y1]]) pushPt(a, M, x+u*c-v*z, y+u*z+v*c);
+            B.band++; B.lastKind = null; const Em = B.ent('MTEXT', R.L); Em.note = '文字の背景マスク';
+            B.fill(Em, (bg&2) || f[63]===undefined ? 'BG' : colOf(gv(r,63,7)|0, f[421]!==undefined ? gv(r,421,0)|0 : null), 1, [a], false); B.mask(Em, a); }
           emitText(E,R.c,M,x,y,h,rot,s.split('\n'),(att-1)%3,[3,2,1][Math.floor((att-1)/3)]||3,1,false,wid,true,styleOf(r));
           break;
         }
@@ -1796,7 +1842,10 @@ async function parseDXF(tok, info, ctl){
               insertBlock(blk, nm, M, R, depth, Mi, clipOf(r, Mi));
             }
           }
-          if(r.attribs){ const pi0 = pendingIns; pendingIns = null; B.owner.push(R.L); try { for(const a of r.attribs) emit(a, M, ctx, depth+1); } finally { B.owner.pop(); pendingIns = pi0; } }
+          if(r.attribs){ const pi0 = pendingIns; pendingIns = null; B.owner.push(R.L); try { 
+            // 配列挿入（行×列）では、属性の文字も各位置に表示する
+            const nc=Math.max(1,Math.min(500,gv(r,70,1)|0)), nr=Math.max(1,Math.min(500,gv(r,71,1)|0)), dc=gv(r,44,0), dr=gv(r,45,0), q=gv(r,50,0)*Math.PI/180, co=Math.cos(q), si=Math.sin(q);
+            for(let ri=0;ri<nr;ri++) for(let ci=0;ci<nc;ci++){ if(budget < 0) break; const x=ci*dc*co-ri*dr*si, y=ci*dc*si+ri*dr*co, Ma = ri||ci ? mMul(mT(Mo[0]*x+Mo[2]*y, Mo[1]*x+Mo[3]*y), M) : M; for(const a of r.attribs) emit(a, Ma, ctx, depth+1); } } finally { B.owner.pop(); pendingIns = pi0; } }
           break;
         }
         case 'DIMENSION': case 'ARC_DIMENSION': case 'LARGE_RADIAL_DIMENSION': {
@@ -1943,7 +1992,7 @@ async function parseDXF(tok, info, ctl){
               } else if(et===4){
                 const deg=take(94), rat=take(73); take(74); const nk=take(95)|0, nc=take(96)|0;
                 const kn=[]; for(let z=0;z<nk && k<end;z++) kn.push(take(40));
-                const cp=[], w=[]; for(let z=0;z<nc && k<end;z++){ cp.push(take(10),take(20)); if(rat && C[k]===42){ w.push(num(k)); k++; } }
+                const cp=[], w=[]; for(let z=0;z<nc && k<end;z++){ cp.push(take(10),take(20)); if(rat && C[k]===42){ w.push(num(k)); k++; } } if(w.length && w.length!==nc) throw new Error('重みの数が不足');
                 if(C[k]===97 && (C[k+1]===11 || num(k)===0 && C[k+1]===97)){ const nf=num(k)|0; k++; for(let z=0;z<nf && k<end;z++){ take(11); take(21); } if(C[k]===12){ take(12);take(22);take(13);take(23);} }
                 const cv = nurbsCurve(deg|0, kn, cp, w.length===nc && w.some(z=>z!==w[0]) ? w : null); if(!cv) throw new Error('スプラインが不正'); parts.push(cv);
               }
@@ -1983,7 +2032,7 @@ async function parseDXF(tok, info, ctl){
       const Mv = mMul(mT(cx,cy), mMul(mS(sc,sc), mMul(mT(-gv(r,12,0),-gv(r,22,0)), mMul(mR(tw), mT(-gv(r,17,0),-gv(r,27,0))))));
       vpCnt++; const o0=B.owner, b0=B.blk; B.owner=[]; B.blk=['ビューポート 1/'+(sc>0 ? fmtNum(1/sc, 1/sc<10?2:0) : '?')];
       let ring=[cx-w/2,cy-h/2,cx+w/2,cy-h/2,cx+w/2,cy+h/2,cx-w/2,cy+h/2], rect=true; const fz=new Set();
-      for(let k=r.s;k<r.e;k++){ if((C[k]===331||C[k]===341) && layH.has(str(k).toUpperCase())) fz.add(layH.get(str(k).toUpperCase())); else if(C[k]===1003 && layers.has(str(k))) fz.add(str(k)); }
+      for(let k=r.s;k<r.e;k++){ if((C[k]===331||C[k]===341) && layH.has(str(k).toUpperCase())) fz.add(layH.get(str(k).toUpperCase())); else if(C[k]===1003 && layers.has(str(k))) fz.add(layers.name(str(k))); }
       const ch = (gv(r,90,0)&0x10000) && fields(r)[340]!==undefined ? str(fields(r)[340]).toUpperCase() : '';
       if(ch){ const q = list.find(z=>handleOf(z)===ch), v=[]; let o=[];
         if(q && q.t==='CIRCLE') pushArc(o,I_M,gv(q,10,0),gv(q,20,0),gv(q,40,0),gv(q,40,0),0,0,2*Math.PI);
@@ -2022,6 +2071,8 @@ async function parseDXF(tok, info, ctl){
     if(islandSel) B.warn('info', `島の扱いが「外側のみ」「無視」のハッチ ${islandSel}件は、その設定どおりの範囲で塗り・面積を計算しています`);
     if(badNum) B.warn('err', `数値として読めない値が ${badNum}箇所ありました。該当する図形は正しく表示されていない可能性があります`);
     if(bad.size) B.warn('err', `必須の値が欠けている、または値の範囲が不正な図形 ${[...bad.values()].reduce((a,b)=>a+b,0)}件（${[...bad].map(([t,n])=>t+':'+n).join('、')}）を表示から除外しました`);
+    if(info.badChar) B.warn('warn', `読み取れない文字が ${info.badChar}か所あります（「�」と表示）。地番などの文字が欠けている可能性があります。文字コードを切り替えるか、元の図面と見比べて確認してください`);
+    if(B.points.length && H1('$PDMODE')){ B.pd = {mode:parseInt(H1('$PDMODE'))||0, size:parseFloat(H1('$PDSIZE'))||0}; if((B.pd.mode&31)===1 && !(B.pd.mode&96)) B.warn('info', `点 ${B.points.length}個は、図面の設定（点の形：表示なし）により見えません`); }
     if(short.size) B.warn('err', `宣言された頂点・境界などの数と、実際のデータの数が合わない図形 ${[...short.values()].reduce((a,b)=>a+b,0)}件（${[...short].map(([t,n])=>t+':'+n).join('、')}）があります。形や面積が元の図面と違うおそれがあります`);
     if(hatchErr) B.warn('err', `境界を正しく読み取れないハッチが ${hatchErr}件あります（一部の境界を省略）。面積が正しくないおそれがあります`);
     if(gapN) B.warn('warn', `境界が途中で切れているハッチ ${gapN}件があります。切れた部分を直線でつないで表示しています。塗りの範囲と面積が正しくない可能性があります（面積は「参考値」になります）`);
@@ -2232,7 +2283,8 @@ async function parseJWW(buf, info, ctl){
           const Ed = B.ent('寸法', L);
           emit(e.line, M, L, depth, Ed); emit(e.text, M, L, depth, Ed);
           for(const s of e.parts) if(s.k==='sen') emit(s,M,L,depth,Ed);
-          Ed.exact=false; break;
+          Ed.exact = true; Ed.dim = true; { const z=e.line; Ed.len = Math.hypot(M[0]*(z.x2-z.x1)+M[2]*(z.y2-z.y1), M[1]*(z.x2-z.x1)+M[3]*(z.y2-z.y1)); }     // 長さは寸法線だけ（補助線は含めない）
+          break;
         }
         case 'block': {
           const blk = blocks.get(e.num); if(!blk){ missingBlk++; break; }
@@ -2267,7 +2319,9 @@ async function parseJWW(buf, info, ctl){
    DWG → DXF 変換（libredwg-web）
    ===================================================================== */
 let _ldwg = null;
-const SETTINGS = {offline: store.get('cadv:cdn') !== 1};   // 既定では外部サイトに接続しない
+/* 既定では外部サイトに接続しない。HTMLの <meta name="cad-viewer-cdn" content="deny"> で、利用者が許可できないように固定できる */
+const CDN_LOCK = ((document.querySelector('meta[name=cad-viewer-cdn]')||{}).content||'').trim().toLowerCase() === 'deny';
+const SETTINGS = {offline: CDN_LOCK || store.get('cadv:cdn') !== 1};
 const libUrls = () => SETTINGS.offline ? [LIBREDWG_URLS[0]] : LIBREDWG_URLS;
 async function getLibreDwg(){
   if(_ldwg) return _ldwg;
@@ -2371,6 +2425,7 @@ async function loadBuffer(buf, name, ext, opts){
   opts = opts || {};
   const u8 = new Uint8Array(buf);
   const sig = new TextDecoder('latin1').decode(u8.subarray(0,8));
+  if(LOAD.ctl) LOAD.ctl.cancel = true;      // 前の読込が続いていれば中止し、あとから開いた方だけを表示する
   const info = {name, size: buf.byteLength}, ctl = makeCtl(); LOAD.ctl = ctl;
   busy(true, '読み込み中… '+name); await nextFrame();
   const t0 = performance.now();
@@ -2382,19 +2437,20 @@ async function loadBuffer(buf, name, ext, opts){
       info.fmt = 'DWG'; info.dwgVer = sig.slice(0,6);
       busy(true, 'DWGを変換中…（初回はライブラリの読込に時間がかかります）'); await nextFrame();
       const r = await dwgToDxf(buf, ctl); info.dwgErr = r.err;
-      const d = await dxfTokens(r.dxf, opts.enc, ctl); info.enc = d.enc; ctx = await parseDXF(d.tok, info, ctl);
+      const d = await dxfTokens(r.dxf, opts.enc, ctl); info.enc = d.enc; info.badChar = d.bad; ctx = await parseDXF(d.tok, info, ctl);
     } else if(ext==='jwc' || sig.startsWith('JwcData')){
       throw new Error('JWC（DOS版Jw_cad形式）には未対応です。Jw_cadで開いてJWWまたはDXFで保存し直してください。');
     } else {
       info.fmt = 'DXF';
-      const d = await dxfTokens(u8, opts.enc, ctl); info.enc = d.enc; info.encForced = !!opts.enc; if(d.binary) info.binary = true; ctx = await parseDXF(d.tok, info, ctl);
+      const d = await dxfTokens(u8, opts.enc, ctl); info.enc = d.enc; info.badChar = d.bad; info.encForced = !!opts.enc; if(d.binary) info.binary = true; ctx = await parseDXF(d.tok, info, ctl);
     }
     try { const h = await crypto.subtle.digest('SHA-1', buf); info.hash = [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join(''); } catch(e){ info.hash = fnvHash(new Uint8Array(buf)); }
     const space = (!ctx.hasModel && ctx.spaces.length>1) ? ctx.spaces[1].key : 'model';
+    if(ctl.cancel) throw new Cancelled();
     // 図面データの作成が最後まで成功したときだけ、表示中の図面（DOC・LOAD）を切り替える
     await buildDoc(space, ctl, performance.now()-t0, opts.keepUnit, {ctx, info, last:{buf, name, ext}});
   } catch(e){ if(!(e instanceof Cancelled) && DOC) LOAD.failed = name; throw e;
-  } finally { busy(false); }
+  } finally { if(LOAD.ctl === ctl) busy(false); }
 }
 async function buildDoc(space, ctl, parseMs, keepUnit, pend){
   const ctx = pend ? pend.ctx : LOAD.ctx, info = pend ? pend.info : LOAD.info;
@@ -2436,6 +2492,7 @@ async function buildDoc(space, ctl, parseMs, keepUnit, pend){
   }
   if(ctl && ctl.cancel) throw new Cancelled();
   // ここから先は失敗しない処理だけ：表示中の図面をまとめて切り替える
+  if(ctl && ctl.cancel) throw new Cancelled();
   LOAD.failed = null;
   if(pend){ LOAD.last = pend.last; LOAD.info = pend.info; LOAD.ctx = ctx; }
   if(!ctx.hasPaper) LOAD.ctx = {hasModel:ctx.hasModel, hasPaper:false, spaces:ctx.spaces, gcount:ctx.gcount, build:null}; // 解析データを解放
@@ -2620,7 +2677,7 @@ $('layers').addEventListener('click', ev => {
 });
 /* 表示の組合せ（名前を付けて保存） */
 const setKey = () => 'cadv:sets:'+(DOC.info.hash||DOC.name);
-function renderSets(){ const o = DOC ? store.get(setKey())||{} : {}; $('lySet').innerHTML = '<option value="">表示の組合せ…</option>'+Object.keys(o).map(n=>`<option>${escapeHtml(n)}</option>`).join(''); $('lyDel').disabled = true; if(Object.keys(o).length) $('lyMore').open = true; }
+function renderSets(){ $('lyKeep').textContent = store.nosave ? 'この端末には残さない設定です。画面を閉じると消えます。' : 'このブラウザに保存されます。共用PCでは「？ 使い方」の下の「履歴を残さない」を使ってください。'; const o = DOC ? store.get(setKey())||{} : {}; $('lySet').innerHTML = '<option value="">表示の組合せ…</option>'+Object.keys(o).map(n=>`<option>${escapeHtml(n)}</option>`).join(''); $('lyDel').disabled = true; if(Object.keys(o).length) $('lyMore').open = true; }
 $('lySave').onclick = () => { if(!DOC) return; const n = $('lyName').value.trim(); if(!n){ $('lyName').focus(); flashTip('組合せの名前を入力してください（例：道路と境界だけ）'); return; }
   const o = store.get(setKey())||{}; o[n] = {hidden: DOC.layers.filter(L=>!L.vis).map(L=>L.name), solo: SOLO ? SOLO.name : null}; store.set(setKey(), o); renderSets(); $('lySet').value = n; $('lyDel').disabled = false; $('lyName').value=''; flashTip('いまの表示を「'+n+'」として保存しました'); };
 $('lySet').onchange = () => { const n = $('lySet').value; $('lyDel').disabled = !n; if(!n) return; const v = (store.get(setKey())||{})[n]||[], h = new Set(Array.isArray(v) ? v : v.hidden||[]); for(const L of DOC.layers) L.vis = !h.has(L.name);
@@ -2633,13 +2690,14 @@ function setAllLayers(fn){
   const flt = $('layerFilter').value.trim().toLowerCase();
   for(const L of DOC.layers){ if(!flt || L.label.toLowerCase().includes(flt)) L.vis = fn(L); }
   layersChanged(); buildLayerPanel();
+  if(flt) flashTip('名前で絞り込んでいるレイヤーだけに適用しました（ほかのレイヤーはそのままです）', 4000);
 }
 function renderDiag(){
   if(!DOC) return;
   const items = DOC.diag, st = DOC.status;
   const icon = {err:'⛔', warn:'⚠', simp:'◐', info:'ℹ'};
   let h = '';
-  if(!items.length) h = '<div class="dg info"><span class="ic">✔</span><span>表示できなかった要素は見つかりませんでした</span></div>';
+  if(!items.length) h = '<div class="dg info"><span class="ic">✔</span><span>読み込んだデータに異常や未対応の要素は見つかりませんでした。元のCADとの完全な一致を保証するものではありません</span></div>';
   const ord = {err:0,warn:1,simp:2,info:3};
   for(const it of items.slice().sort((a,b)=>ord[a.lv]-ord[b.lv])) h += `<div class="dg ${it.lv}"><span class="ic">${icon[it.lv]}</span><span>${escapeHtml(it.msg)}</span></div>`;
   if(st==='err') h += `<label style="display:flex;gap:6px;align-items:center;margin-top:6px;color:var(--warn)"><input type="checkbox" id="cRef" ${MEAS.refOK?'checked':''}> 読込異常を承知のうえで、参考値として計測する</label>`;
@@ -2659,7 +2717,7 @@ async function reloadWithEnc(enc){
   if(!LOAD.last) return;
   try { await loadBuffer(LOAD.last.buf, LOAD.last.name, LOAD.last.ext, {enc: enc||null}); } catch(e){ if(!(e instanceof Cancelled)) showError(e.message); }
 }
-function setBadge(cls, text){ const b=$('stBadge'); b.className='badge '+cls; b.textContent=text; }
+function setBadge(cls, text){ const b=$('stBadge'); b.className='badge '+cls; b.textContent=text; b.title = cls==='ok' ? '読み込んだデータに異常や未対応の要素が見つからなかった、という意味です。元のCADと完全に同じ表示・数値であることは保証しません' : '左の「読込診断」で内容を確認してください'; }
 function renderInfo(){
   if(!DOC) return;
   const D = DOC, i = D.info, rows = [];
@@ -2760,13 +2818,18 @@ function draw(){
   let cc = -1;
   const setClip = c => { if(c === cc) return; if(cc >= 0) ctx.restore(); if(c >= 0){ ctx.save(); ctx.setTransform(1,0,0,1,0,0); const q=DOC.clips[c], [X0,Y1]=w2s(q[0],q[1]), [X1,Y0]=w2s(q[2],q[3]); ctx.beginPath(); ctx.rect(X0,Y0,X1-X0,Y1-Y0); ctx.clip();
     for(const r of q.rs){ ctx.beginPath(); for(let i=0;i<r.length;i+=2){ const [X,Y]=w2s(r[i],r[i+1]); if(i) ctx.lineTo(X,Y); else ctx.moveTo(X,Y); } ctx.closePath(); ctx.clip('evenodd'); } } cc = c; curC = curD = curKind = null; };
+  /* 点の形（$PDMODE：＋・×・縦線、円・四角の囲み。$PDSIZE が正なら図面上の大きさ） */
+  const drawPoint = (X, Y, c) => { const m = DOC.pd.mode, k = m&31, r = Math.max(2*dpr, Math.min(200*dpr, DOC.pd.size>0 ? DOC.pd.size*s/2 : 5*dpr));
+    if(k===0 && !(m&96)){ ctx.fillRect(X-ps/2, Y-ps/2, ps, ps); return; } ctx.strokeStyle = dispColor(c); ctx.lineWidth = dpr; ctx.beginPath();
+    if(k===0) ctx.rect(X-dpr/2,Y-dpr/2,dpr,dpr); else if(k===2){ ctx.moveTo(X-r*2,Y); ctx.lineTo(X+r*2,Y); ctx.moveTo(X,Y-r*2); ctx.lineTo(X,Y+r*2); } else if(k===3){ ctx.moveTo(X-r*2,Y-r*2); ctx.lineTo(X+r*2,Y+r*2); ctx.moveTo(X-r*2,Y+r*2); ctx.lineTo(X+r*2,Y-r*2); } else if(k===4){ ctx.moveTo(X,Y); ctx.lineTo(X,Y-r); }
+    if(m&32){ ctx.moveTo(X+r,Y); ctx.arc(X,Y,r,0,2*Math.PI); } if(m&64) ctx.rect(X-r,Y-r,2*r,2*r); ctx.stroke(); };
   // 文字（描画順序の帯ごとに、その帯の図形の後で描く）
   const drawTexts = (band) => {
     if((ti >= texts.length || texts[ti].band > band) && (pi >= pts.length || pts[pi].band > band)) return;
     ctx.setTransform(1,0,0,1,0,0); ctx.setLineDash([]); ctx.textBaseline = 'alphabetic';
     for(; pi<pts.length && pts[pi].band <= band; pi++){ const p = pts[pi];
       if(!p.P.vis || p.x<vx0 || p.x>vx1 || p.y<vy0 || p.y>vy1) continue; setClip(p.clip); ctx.setTransform(1,0,0,1,0,0);
-      const [X,Y] = w2s(p.x,p.y); ctx.fillStyle = dispColor(p.c); ctx.fillRect(X-ps/2, Y-ps/2, ps, ps); }
+      const [X,Y] = w2s(p.x,p.y); ctx.fillStyle = dispColor(p.c); if(DOC.pd && DOC.pd.mode) drawPoint(X, Y, p.c); else ctx.fillRect(X-ps/2, Y-ps/2, ps, ps); }
     let lastFill = null, lastFont = null;
     for(; ti<texts.length && texts[ti].band <= band; ti++){
       const t = texts[ti];
@@ -2912,9 +2975,13 @@ function crossCurve(A, B){
   const p = curveRoot(c.C, c.q, v=>(v[0]-L.ax)*dy-(v[1]-L.ay)*dx, v=>v[2]*dy-v[3]*dx, 1e-9*l2); if(!p) return null; const t=((p[0]-L.ax)*dx+(p[1]-L.ay)*dy)/l2; return t>=-1e-9 && t<=1+1e-9 ? p : null;
 }
 function curveArc(c, A){ const p = curveRoot(c.C, c.q, v=>Math.hypot(v[0]-A[0],v[1]-A[1])-A[2], v=>(v[0]-A[0])*v[2]+(v[1]-A[1])*v[3], 1e-9*A[2]); return p && onArcSpan(A, Math.atan2(p[1]-A[1],p[0]-A[0])) ? [p] : []; }
+/* 同じ位置とみなす許容差：座標の丸め誤差の程度（図面の広さに引きずられて、離れた線を重なりとしない） */
+const posTol = (x, y) => Math.max(DOC.snap.idx.cs*1e-6, (Math.abs(x)+Math.abs(y))*1e-11);
+/* 寸法の線（寸法線・補助線・矢印）か */
+const isDim = e => { const E = e>=0 ? DOC.ents[e] : null; return !!E && (!!E.dim || E.t==='DIMENSION' || String(E.blk||'').includes('寸法')); };
 /* (x,y) の位置に重なっている、見えている図形すべて（点・線・円弧・曲線。スナップの種類によらない） */
 function overlapEnts(x, y){
-  const S = DOC.snap, eps = S.idx.cs*1e-3, es = new Set();
+  const S = DOC.snap, eps = posTol(x, y), es = new Set();
   S.idx.query(x, y, eps, i => { if(DOC.paths[S.p[i]].vis && S.e[i]>=0 && Math.hypot(S.x[i]-x, S.y[i]-y) <= eps && !covered(DOC.ents[S.e[i]],x,y)) es.add(S.e[i]); });
   const q = nearbyPrims(x, y, eps, 4000); if(q){ q.lines.forEach(L=>es.add(L.e)); q.arcs.forEach(A=>es.add(A.e)); }
   return es;
@@ -3014,12 +3081,44 @@ function updateMbar(){
   let t = '<b>'+MODE_NAMES[m]+'</b>　';
   const showBtns = (ok, back) => { $('mbOk').style.display = ok?'':'none'; $('mbBack').style.display = back?'':'none'; };
   if(m==='dist'){ t += MEAS.pts.length ? `${MEAS.pts.length}点　計 ${fmtLen(polyLen(MEAS.pts)*f)}${liveTag(MEAS.pts,fb)}` : 'クリックで始点を指定'; showBtns(MEAS.pts.length>=2 && !fb.block, MEAS.pts.length>0); }
-  else if(m==='area'){ t += MEAS.pts.length>=3 ? `${MEAS.pts.length}点　${fmtArea(polyArea(MEAS.pts)*f*f)}${liveTag(MEAS.pts,fb)}` : MEAS.pts.length ? `${MEAS.pts.length}点（3点以上で確定できます）` : 'クリックで頂点を指定'; showBtns(MEAS.pts.length>=3 && !fb.block, MEAS.pts.length>0); }
+  else if(m==='area'){ t += MEAS.pts.length>=3 ? `${MEAS.pts.length}点　${fmtArea(polyArea(MEAS.pts)*f*f)}${liveTag(MEAS.pts,fb)}`+(bow=>bow?`<br><span style="color:var(--warn)">⚠ 曲線の上の2点を直線で結んだ辺が ${bow.k}本あります。曲線に沿うと約 ${fmtArea(bow.area*f*f)}</span>`:'')(areaBow(MEAS.pts)) : MEAS.pts.length ? `${MEAS.pts.length}点（3点以上で確定できます）` : 'クリックで頂点を指定<br><span class="small">点を直線で結んだ範囲の面積です。曲線のふくらみと中抜き（穴）は計算に入りません。閉じた図形なら「ℹ 図形情報」で曲線・穴も含めて計算できます</span>'; showBtns(MEAS.pts.length>=3 && !fb.block, MEAS.pts.length>0); }
   else if(m==='perp'){ t += MEAS.perpA ? '次に、距離を測りたい線・円弧をクリック' : 'クリックで起点を指定'; showBtns(false, !!MEAS.perpA); }
   else if(m==='pick'){ t += '線・図形をクリックすると情報を表示（重なっている場合は同じ場所を再クリックで切替）'; showBtns(false,false); }
   else if(m==='calib'){ t += MEAS.pts.length ? '2点目をクリック' : '長さのわかっている2点の1点目をクリック'; showBtns(false, MEAS.pts.length>0); }
   if(fb.block && MEAS.pts.length) t += '<br><span style="color:var(--err)">⛔ '+escapeHtml(fb.block)+'</span>';
   $('mbarText').innerHTML = t; $('mbExtW').style.display = m==='perp' ? '' : 'none';
+}
+/* 点 p が載っている円弧・曲線（見えているもの）。点ごとに1回だけ調べる */
+function curvesAt(p){
+  if(p._on) return p._on; const eps = DOC.snap.idx.cs*1e-3, t0 = posTol(p.x, p.y), on = [];      // 許容差は、曲線の大きさの100万分の1まで
+  for(const [d,a] of nearbyArcs(p.x, p.y, eps, true, 50)||[]){ const A = DOC.arcs[a]; if(d <= Math.max(t0, A[2]*Math.min(1,Math.abs(A[4]))*1e-6)) on.push({a}); }
+  for(const s of nearbySegs(p.x, p.y, eps, true, 200)||[]){ const k = segCurve(s); if(!k || on.some(o=>o.C===k.C)) continue; const n = curveNear(k.C, k.q, p.x, p.y);
+    if(k.C.size == null){ let a=Infinity,b=Infinity,c=-Infinity,d=-Infinity; const P=k.C.p; for(let i=0;i<P.length;i+=2){ a=Math.min(a,P[i]);c=Math.max(c,P[i]);b=Math.min(b,P[i+1]);d=Math.max(d,P[i+1]); } k.C.size = Math.max(c-a,d-b); }
+    if(n.d <= Math.max(t0, k.C.size*1e-6)) on.push({C:k.C, t:n.t}); }
+  Object.defineProperty(p, '_on', {value:on, enumerable:false, configurable:true}); return on;
+}
+/* 辺 p→q の両端が同じ円弧・曲線の上にあるとき、直線と曲線の間の面積（符号つき）。無ければ 0 */
+function edgeBow(p, q){
+  const L = Math.hypot(q.x-p.x, q.y-p.y); if(!(L>0) || !curvesAt(p).length || !curvesAt(q).length) return 0;
+  // 2点を結ぶ直線が図面にもあれば、その直線をなぞったものとみなす（曲線の案内は出さない）
+  { const G = DOC.seg, mx=(p.x+q.x)/2, my=(p.y+q.y)/2, ux=(q.x-p.x)/L, uy=(q.y-p.y)/L;
+    for(const s of nearbySegs(mx, my, Math.max(posTol(mx,my), L*1e-6), true, 50)||[]){ if(G.f[s]&5) continue; const dx=G.g[4*s+2]-G.g[4*s], dy=G.g[4*s+3]-G.g[4*s+1], l=Math.hypot(dx,dy); if(l>0 && Math.abs(dx*uy-dy*ux)/l < 1e-5) return 0; } }
+  let best = 0; const T = 2*Math.PI;
+  for(const o of curvesAt(p)) for(const z of curvesAt(q)){ let v = 0;
+    if(o.a != null && o.a === z.a){ const A = DOC.arcs[o.a], sg = Math.sign(A[4])||1, u = r => { const d=(Math.atan2(r.y-A[1],r.x-A[0])-A[3])*sg, m=((d%T)+T)%T; return m > Math.abs(A[4])+1e-9 ? (T-m < 1e-6 ? 0 : m) : m; };
+      let d = (u(q)-u(p))*sg; if(Math.abs(A[4]) >= T-1e-9){ if(d > Math.PI) d -= T; else if(d < -Math.PI) d += T; }     // 円は短いほうの弧
+      v = A[2]*A[2]*(d-Math.sin(d))/2; }
+    else if(o.C && o.C === z.C){ const C=o.C, f=(a,b)=>{ const ts=[a,...Array.from(C.ts).filter(t=>t>Math.min(a,b)&&t<Math.max(a,b)),b]; if(a>b) ts.splice(1,ts.length-2,...ts.slice(1,-1).reverse());
+        let s=0, x=0; const P=C.at(a); for(let i=0;i+1<ts.length;i++) s+=gauss(t=>{ const w=C.at(t); return ((w[0]-P[0])*w[3]-(w[1]-P[1])*w[2])/2; }, ts[i], ts[i+1]); return s; };
+      v = f(o.t, z.t); if(C.cl){ const a=C.ts[0], b=C.ts[C.ts.length-1], w = o.t<z.t ? f(o.t,a)+f(b,z.t) : f(o.t,b)+f(a,z.t); if(Math.abs(w)<Math.abs(v)) v=w; } }
+    if(Math.abs(v) > Math.abs(best)) best = v; }
+  return best;
+}
+/* 面積計測で、曲線の上の2点を直線で結んでいる辺の数と、曲線に沿ったときの面積（図面単位の2乗） */
+function areaBow(pts){
+  const n = pts.length; if(!DOC || n < 3) return null; const flat=[]; for(const p of pts) flat.push(p.x,p.y);
+  const A = ringSignedArea(flat); let k = 0, s = 0; for(let i=0;i<n;i++){ const v = edgeBow(pts[i], pts[(i+1)%n]); if(Math.abs(v) > 1e-6*Math.abs(A)){ k++; s += v; } }
+  return k ? {k, area:Math.abs(A+s)} : null;
 }
 function polyLen(pts){ let L=0; for(let i=1;i<pts.length;i++) L+=Math.hypot(pts[i].x-pts[i-1].x, pts[i].y-pts[i-1].y); return L; }
 function polyArea(pts){ const a=[]; for(const p of pts) a.push(p.x,p.y); return Math.abs(ringSignedArea(a)); }
@@ -3049,15 +3148,19 @@ function addResult(type, pts, extra){
   const r = Object.assign(baseRecord(type, fb), {src:pts, pts:pts.map(p=>({x:p.x,y:p.y,g:p.g,k:p.k})), rings:null}, extra||{});
   r.snaps = pts.map(p=>p.k!=null && p.k>=0 ? SNAP_NAMES[p.k] : 'クリック位置');
   r.accuracy = pts.some(p=>p.approx) ? '近似（曲線スナップ）' : pts.every(p=>p.k!=null && p.k>=0) ? 'スナップ点' : 'クリック位置を含む';
+  if(pts.some(p=>p.dim)) r.warn.push('寸法線・補助線の上の点を使っています（実際の境界や道路の線とは限りません）');
   if(pts.some(p=>p.approx)) r.warn.push('近似した曲線（折れ線化、または通過点を結んで補った曲線）の上の点を使っているため、近似値です');
   if(type==='area'){
     const flat=[]; for(const p of pts) flat.push(p.x,p.y);
     r.value = polyArea(pts)*fb.f*fb.f; r.per = polyLen(pts.concat([pts[0]]))*fb.f;
     for(const w of validatePolygon(flat)){ r.warn.push(w + (isHardIssue(w) ? '。面積は正しくない可能性があります' : '')); if(isHardIssue(w)) r.ref = r.refB = true; }
+    r.accuracy += '（点を直線で結んだ範囲）';
+    const bow = areaBow(pts); if(bow){ r.cau = true; r.bow = bow.area; r.warn.push('曲線の上の2点を直線で結んだ辺が '+bow.k+'本あります。曲線に沿った面積は、この値の約 '+fmtNum(bow.area/polyArea(pts)*100,2)+'% です'); }
   }
   else if(type==='dist' || type==='perp') r.value = polyLen(pts)*fb.f;
   if(!finiteResult(r)){ flashTip(NOT_FINITE, 7000); return NOT_FINITE; }
   MEAS.results.push(r); renderMeasPanel(); openSec('secMeas'); redraw();
+  if(!DOC.hinted){ DOC.hinted = true; if(!DOC.unit || DOC.unit.state!=='calib') setTimeout(()=>flashTip('この図面での最初の計測です。図面に書かれた寸法を1か所測り、数値が合うか確かめてください', 8000), 60); }
   return null;
 }
 function finishMeasure(){
@@ -3072,7 +3175,7 @@ function finishMeasure(){
 function measDesc(r){
   if(r.type==='dist') return {k:'距離（'+(r.pts.length-1)+'区間）', v: fmtLen(r.value)};
   if(r.type==='perp') return {k:'離隔（'+(r.end?'端までの最短距離':r.ext?'延長線への垂直距離':r.toArc?'円弧への最短距離':'垂直距離')+'）', v: fmtLen(r.value)};
-  if(r.type==='area') return {k:'面積（'+r.pts.length+'点）', v: fmtArea(r.value), sub:'周長 '+fmtLen(r.per)};
+  if(r.type==='area') return {k:'面積（'+r.pts.length+'点）', v: fmtArea(r.value), sub:'周長 '+fmtLen(r.per)+'　点を直線で結んだ範囲（穴は引いていません）'+(r.bow!=null?'　曲線に沿うと約 '+fmtArea(r.bow*r.f*r.f):'')};
   if(r.type==='elen') return {k:r.ent+' の'+(r.closed?'周長':'長さ'), v: fmtLen(r.value), sub: r.layer};
   if(r.type==='earea') return {k:r.ent+' の面積', v: fmtArea(r.value), sub: r.layer};
   return {k:r.type, v:''};
@@ -3143,7 +3246,7 @@ function drawMeasure(){
     else if(sn.k===7){ ctx.beginPath(); ctx.moveTo(X-r,Y-r); ctx.lineTo(X+r,Y-r); ctx.lineTo(X-r,Y+r); ctx.lineTo(X+r,Y+r); ctx.stroke(); }
     else ctx.strokeRect(X-r,Y-r,2*r,2*r);
     ctx.font = (11*dpr)+'px "Segoe UI","Meiryo",sans-serif'; ctx.textBaseline='top';
-    const mix = mixScales((sn.es||[]).map(gOfEnt)); const s = SNAP_NAMES[sn.k] + (sn.approx ? '（近似）' : '') + (mix.length ? '　⚠ '+mix.map(x=>'1/'+fmtScale(x)).join('と')+'の図形が重なっています' : ''); const w = ctx.measureText(s).width+8*dpr;
+    const mix = mixScales((sn.es||[]).map(gOfEnt)); const s = SNAP_NAMES[sn.k] + (sn.approx ? '（近似）' : '') + (isDim(sn.e) ? '（寸法の線）' : '') + (mix.length ? '　⚠ '+mix.map(x=>'1/'+fmtScale(x)).join('と')+'の図形が重なっています' : ''); const w = ctx.measureText(s).width+8*dpr;
     ctx.fillStyle='rgba(0,0,0,.75)'; ctx.fillRect(X+9*dpr, Y+8*dpr, w, 16*dpr); ctx.fillStyle=mix.length?'#ffb3b3':'#36e07a'; ctx.fillText(s, X+13*dpr, Y+10*dpr);
   }
 }
@@ -3171,6 +3274,7 @@ function showEntityInfo(id, cand){
   if(DOC.jw){ const g=gOfEnt(id); if(g>=0) rows.push(['縮尺', '1/'+fmtScale(jwGroupScale(g))+'（グループ'+g.toString(16).toUpperCase()+'）']); }
   if(E.r) rows.push(['半径', fmtLen(E.r*f)]);
   if(E.widthVar) rows.push(['線の幅', fmtLen(E.widthVar[0]*f)+' 〜 '+fmtLen(E.widthVar[1]*f)]);
+  if(isDim(id)) rows.push(['備考', E.dim ? '寸法図形。長さは寸法線だけの値です' : '寸法の線です（実際の境界や道路の線ではありません）']);
   if(E.note) rows.push(['備考', E.note]);
   if(E.width) rows.push(['線の幅', fmtLen(E.width*f)]);
   if(E.len > 0) rows.push([E.closed?'周長':'長さ', fmtLen(E.len*f) + (E.curve && !E.exact ? '（近似）' : '')]);
@@ -3244,7 +3348,7 @@ window.addEventListener('mousemove', ev => {
 cv.addEventListener('mouseleave', ()=>{ if(!drag){ MEAS.snap=null; MEAS.hover=null; redraw(); } });
 function snappedPoint(X, Y){
   const sn = findSnap(X,Y);
-  if(sn) return {x:sn.x, y:sn.y, g:gOfEnt(sn.e), g2:gOfEnt(sn.e2), gs:(sn.es||[]).map(gOfEnt), k:sn.k, approx:sn.approx};
+  if(sn) return {x:sn.x, y:sn.y, g:gOfEnt(sn.e), g2:gOfEnt(sn.e2), gs:(sn.es||[]).map(gOfEnt), k:sn.k, approx:sn.approx, dim:isDim(sn.e)};
   return rawPoint(X,Y);
 }
 /* スナップしないときの点。JWWは、そこにある図形のグループの縮尺を使う */
@@ -3254,7 +3358,7 @@ function updateCursor(X,Y){
   const m = MEAS.mode, active = m && m!=='pick' && !(drag&&drag.moved);
   const sn = active ? findSnap(X,Y) : null;
   MEAS.snap = sn;
-  const w = sn ? {x:sn.x, y:sn.y, g:gOfEnt(sn.e), g2:gOfEnt(sn.e2), gs:(sn.es||[]).map(gOfEnt), k:sn.k, approx:sn.approx} : rawPoint(X,Y);
+  const w = sn ? {x:sn.x, y:sn.y, g:gOfEnt(sn.e), g2:gOfEnt(sn.e2), gs:(sn.es||[]).map(gOfEnt), k:sn.k, approx:sn.approx, dim:isDim(sn.e)} : rawPoint(X,Y);
   MEAS.hover = active ? w : null;
   if(m==='perp' && MEAS.perpA){ MEAS.perpHover = perpFoot(X,Y); MEAS.snap = null; }
   const cf = coordFactorAt(w.g>=0 ? w.g : -1), mix = mixScales(w.gs);
@@ -3284,8 +3388,8 @@ function perpFoot(X, Y){
     if(DOC.jw){ const es = overlapEnts(on[0], on[1]); if(!F.ext) for(const e of overlapEnts(F.x, F.y)) es.add(e); F.gs = [...es].map(gOfEnt); }
     return F; };
   if(best.C){
-    const C = best.C.A, dx = A.x-C[0], dy = A.y-C[1], dl = Math.hypot(dx,dy);
-    if(dl < 1e-12) return null;
+    const C = best.C.A; let dx = A.x-C[0], dy = A.y-C[1], dl = Math.hypot(dx,dy);
+    if(dl <= C[2]*1e-9){ dx = on[0]-C[0]; dy = on[1]-C[1]; dl = Math.hypot(dx,dy); }     // 円の中心から：どの向きも同じ距離なので、カーソルの向きの円周まで（半径）
     const a = Math.atan2(dy,dx);
     if(onArcSpan(C, a)) return fin({x:C[0]+C[2]*dx/dl, y:C[1]+C[2]*dy/dl, g:gOfEnt(best.C.e), arc:C, toArc:true});
     // 円弧の範囲外：近い方の端点
@@ -3396,10 +3500,14 @@ $('soloOff').onclick = () => setSolo(null);
 $('layerFilter').oninput = buildLayerPanel;
 $('mfPrev').onclick = () => { LOAD.failed = null; $('mFail').classList.remove('show'); $('stFile').innerHTML = '<b>'+escapeHtml(DOC.name)+'</b>　'+DOC.fmt; renderDiag(); };
 $('mfOpen').onclick = () => { $('mFail').classList.remove('show'); $('file').click(); };
-$('bHelp').onclick = () => $('mHelp').classList.add('show');
+$('bHelp').onclick = () => { renderKeep(); $('mHelp').classList.add('show'); };
 $('mhClose').onclick = () => $('mHelp').classList.remove('show');
+if(CDN_LOCK){ $('cOffline').disabled = true; $('cdnLock').textContent = '（管理者の設定で固定されています）'; }
+function renderKeep(){ const n = store.keys().length; $('cNoSave').checked = store.nosave; $('keepInfo').textContent = store.nosave ? 'この端末には何も残していません' : n ? '保存中の項目：'+n+'件' : '保存中の項目はありません'; $('bWipe').disabled = !n; renderSets(); }
+$('cNoSave').onchange = () => { store.setNoSave($('cNoSave').checked); renderKeep(); flashTip(store.nosave ? 'これまでの保存内容を消しました。今後もこの端末に残しません' : 'レイヤーの表示状態などを、このブラウザに保存します', 5000); };
+$('bWipe').onclick = () => { store.wipe(); renderKeep(); flashTip('このブラウザに保存した内容を消しました', 4000); };
 $('cOffline').checked = !SETTINGS.offline;
-$('cOffline').onchange = () => { SETTINGS.offline = !$('cOffline').checked; store.set('cadv:cdn', SETTINGS.offline ? 0 : 1); _ldwg = null; };
+$('cOffline').onchange = () => { SETTINGS.offline = CDN_LOCK || !$('cOffline').checked; store.set('cadv:cdn', SETTINGS.offline ? 0 : 1); _ldwg = null; };
 $('stBadge').onclick = () => { openSec('secDiag'); $('secDiag').scrollIntoView({block:'nearest'}); };
 $('bCancelLoad').onclick = () => { if(LOAD.ctl) LOAD.ctl.cancel = true; };
 $('bSide').onclick = () => { $('side').classList.toggle('hide'); $('resizer').style.display = $('side').classList.contains('hide')?'none':''; setTimeout(resize,0); };
@@ -3489,7 +3597,8 @@ view.addEventListener('drop', ev=>{ ev.preventDefault(); $('drop').classList.rem
 window.addEventListener('resize', resize);
 resize(); renderMeasPanel();
 /* テスト用フック */
-window.__cad = {partHidden, groupUnder, snappedPoint, showEntityInfo, ringDepths, overlapEnts, mixScales, curveNear, curveNearAll, ringsCross, outClip, textState, hiddenText, askScale, coordFactorAt, SNAP_ON, covered, normEnd, showError, get SETTINGS(){return SETTINGS;}, fnvHash, nearbySegs, nearbyArcs, CellIndex, measCsv, pickCandidates, setSolo, exportPng, perpFoot, nearbyPrims, validatePolygon, get SOLO(){return SOLO;}, loadBuffer, get DOC(){return DOC;}, VIEW, MEAS, fitView, draw, findSnap, pickEntity, setMode, addResult, factorFor, coordFactor,
+renderSets();
+window.__cad = {CIMap, posTol, isDim, store, updateMbar, edgeBow, areaBow, CDN_LOCK, partHidden, groupUnder, snappedPoint, showEntityInfo, ringDepths, overlapEnts, mixScales, curveNear, curveNearAll, ringsCross, outClip, textState, hiddenText, askScale, coordFactorAt, SNAP_ON, covered, normEnd, showError, get SETTINGS(){return SETTINGS;}, fnvHash, nearbySegs, nearbyArcs, CellIndex, measCsv, pickCandidates, setSolo, exportPng, perpFoot, nearbyPrims, validatePolygon, get SOLO(){return SOLO;}, loadBuffer, get DOC(){return DOC;}, VIEW, MEAS, fitView, draw, findSnap, pickEntity, setMode, addResult, factorFor, coordFactor,
   setUnit(f, name){ DOC.unit = {state:'manual', f, name:name||'test'}; afterUnitChange(); }, w2s, s2w, buildDoc, finishMeasure, updateCursor, LOAD, measRows, layersChanged, zoomTo};
 </script>
 </body>

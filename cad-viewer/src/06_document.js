@@ -36,6 +36,7 @@ async function loadBuffer(buf, name, ext, opts){
   opts = opts || {};
   const u8 = new Uint8Array(buf);
   const sig = new TextDecoder('latin1').decode(u8.subarray(0,8));
+  if(LOAD.ctl) LOAD.ctl.cancel = true;      // 前の読込が続いていれば中止し、あとから開いた方だけを表示する
   const info = {name, size: buf.byteLength}, ctl = makeCtl(); LOAD.ctl = ctl;
   busy(true, '読み込み中… '+name); await nextFrame();
   const t0 = performance.now();
@@ -47,19 +48,20 @@ async function loadBuffer(buf, name, ext, opts){
       info.fmt = 'DWG'; info.dwgVer = sig.slice(0,6);
       busy(true, 'DWGを変換中…（初回はライブラリの読込に時間がかかります）'); await nextFrame();
       const r = await dwgToDxf(buf, ctl); info.dwgErr = r.err;
-      const d = await dxfTokens(r.dxf, opts.enc, ctl); info.enc = d.enc; ctx = await parseDXF(d.tok, info, ctl);
+      const d = await dxfTokens(r.dxf, opts.enc, ctl); info.enc = d.enc; info.badChar = d.bad; ctx = await parseDXF(d.tok, info, ctl);
     } else if(ext==='jwc' || sig.startsWith('JwcData')){
       throw new Error('JWC（DOS版Jw_cad形式）には未対応です。Jw_cadで開いてJWWまたはDXFで保存し直してください。');
     } else {
       info.fmt = 'DXF';
-      const d = await dxfTokens(u8, opts.enc, ctl); info.enc = d.enc; info.encForced = !!opts.enc; if(d.binary) info.binary = true; ctx = await parseDXF(d.tok, info, ctl);
+      const d = await dxfTokens(u8, opts.enc, ctl); info.enc = d.enc; info.badChar = d.bad; info.encForced = !!opts.enc; if(d.binary) info.binary = true; ctx = await parseDXF(d.tok, info, ctl);
     }
     try { const h = await crypto.subtle.digest('SHA-1', buf); info.hash = [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join(''); } catch(e){ info.hash = fnvHash(new Uint8Array(buf)); }
     const space = (!ctx.hasModel && ctx.spaces.length>1) ? ctx.spaces[1].key : 'model';
+    if(ctl.cancel) throw new Cancelled();
     // 図面データの作成が最後まで成功したときだけ、表示中の図面（DOC・LOAD）を切り替える
     await buildDoc(space, ctl, performance.now()-t0, opts.keepUnit, {ctx, info, last:{buf, name, ext}});
   } catch(e){ if(!(e instanceof Cancelled) && DOC) LOAD.failed = name; throw e;
-  } finally { busy(false); }
+  } finally { if(LOAD.ctl === ctl) busy(false); }
 }
 async function buildDoc(space, ctl, parseMs, keepUnit, pend){
   const ctx = pend ? pend.ctx : LOAD.ctx, info = pend ? pend.info : LOAD.info;
@@ -101,6 +103,7 @@ async function buildDoc(space, ctl, parseMs, keepUnit, pend){
   }
   if(ctl && ctl.cancel) throw new Cancelled();
   // ここから先は失敗しない処理だけ：表示中の図面をまとめて切り替える
+  if(ctl && ctl.cancel) throw new Cancelled();
   LOAD.failed = null;
   if(pend){ LOAD.last = pend.last; LOAD.info = pend.info; LOAD.ctx = ctx; }
   if(!ctx.hasPaper) LOAD.ctx = {hasModel:ctx.hasModel, hasPaper:false, spaces:ctx.spaces, gcount:ctx.gcount, build:null}; // 解析データを解放

@@ -20,7 +20,7 @@ window.addEventListener('mousemove', ev => {
 cv.addEventListener('mouseleave', ()=>{ if(!drag){ MEAS.snap=null; MEAS.hover=null; redraw(); } });
 function snappedPoint(X, Y){
   const sn = findSnap(X,Y);
-  if(sn) return {x:sn.x, y:sn.y, g:gOfEnt(sn.e), g2:gOfEnt(sn.e2), gs:(sn.es||[]).map(gOfEnt), k:sn.k, approx:sn.approx};
+  if(sn) return {x:sn.x, y:sn.y, g:gOfEnt(sn.e), g2:gOfEnt(sn.e2), gs:(sn.es||[]).map(gOfEnt), k:sn.k, approx:sn.approx, dim:isDim(sn.e)};
   return rawPoint(X,Y);
 }
 /* スナップしないときの点。JWWは、そこにある図形のグループの縮尺を使う */
@@ -30,7 +30,7 @@ function updateCursor(X,Y){
   const m = MEAS.mode, active = m && m!=='pick' && !(drag&&drag.moved);
   const sn = active ? findSnap(X,Y) : null;
   MEAS.snap = sn;
-  const w = sn ? {x:sn.x, y:sn.y, g:gOfEnt(sn.e), g2:gOfEnt(sn.e2), gs:(sn.es||[]).map(gOfEnt), k:sn.k, approx:sn.approx} : rawPoint(X,Y);
+  const w = sn ? {x:sn.x, y:sn.y, g:gOfEnt(sn.e), g2:gOfEnt(sn.e2), gs:(sn.es||[]).map(gOfEnt), k:sn.k, approx:sn.approx, dim:isDim(sn.e)} : rawPoint(X,Y);
   MEAS.hover = active ? w : null;
   if(m==='perp' && MEAS.perpA){ MEAS.perpHover = perpFoot(X,Y); MEAS.snap = null; }
   const cf = coordFactorAt(w.g>=0 ? w.g : -1), mix = mixScales(w.gs);
@@ -60,8 +60,8 @@ function perpFoot(X, Y){
     if(DOC.jw){ const es = overlapEnts(on[0], on[1]); if(!F.ext) for(const e of overlapEnts(F.x, F.y)) es.add(e); F.gs = [...es].map(gOfEnt); }
     return F; };
   if(best.C){
-    const C = best.C.A, dx = A.x-C[0], dy = A.y-C[1], dl = Math.hypot(dx,dy);
-    if(dl < 1e-12) return null;
+    const C = best.C.A; let dx = A.x-C[0], dy = A.y-C[1], dl = Math.hypot(dx,dy);
+    if(dl <= C[2]*1e-9){ dx = on[0]-C[0]; dy = on[1]-C[1]; dl = Math.hypot(dx,dy); }     // 円の中心から：どの向きも同じ距離なので、カーソルの向きの円周まで（半径）
     const a = Math.atan2(dy,dx);
     if(onArcSpan(C, a)) return fin({x:C[0]+C[2]*dx/dl, y:C[1]+C[2]*dy/dl, g:gOfEnt(best.C.e), arc:C, toArc:true});
     // 円弧の範囲外：近い方の端点
@@ -172,10 +172,14 @@ $('soloOff').onclick = () => setSolo(null);
 $('layerFilter').oninput = buildLayerPanel;
 $('mfPrev').onclick = () => { LOAD.failed = null; $('mFail').classList.remove('show'); $('stFile').innerHTML = '<b>'+escapeHtml(DOC.name)+'</b>　'+DOC.fmt; renderDiag(); };
 $('mfOpen').onclick = () => { $('mFail').classList.remove('show'); $('file').click(); };
-$('bHelp').onclick = () => $('mHelp').classList.add('show');
+$('bHelp').onclick = () => { renderKeep(); $('mHelp').classList.add('show'); };
 $('mhClose').onclick = () => $('mHelp').classList.remove('show');
+if(CDN_LOCK){ $('cOffline').disabled = true; $('cdnLock').textContent = '（管理者の設定で固定されています）'; }
+function renderKeep(){ const n = store.keys().length; $('cNoSave').checked = store.nosave; $('keepInfo').textContent = store.nosave ? 'この端末には何も残していません' : n ? '保存中の項目：'+n+'件' : '保存中の項目はありません'; $('bWipe').disabled = !n; renderSets(); }
+$('cNoSave').onchange = () => { store.setNoSave($('cNoSave').checked); renderKeep(); flashTip(store.nosave ? 'これまでの保存内容を消しました。今後もこの端末に残しません' : 'レイヤーの表示状態などを、このブラウザに保存します', 5000); };
+$('bWipe').onclick = () => { store.wipe(); renderKeep(); flashTip('このブラウザに保存した内容を消しました', 4000); };
 $('cOffline').checked = !SETTINGS.offline;
-$('cOffline').onchange = () => { SETTINGS.offline = !$('cOffline').checked; store.set('cadv:cdn', SETTINGS.offline ? 0 : 1); _ldwg = null; };
+$('cOffline').onchange = () => { SETTINGS.offline = CDN_LOCK || !$('cOffline').checked; store.set('cadv:cdn', SETTINGS.offline ? 0 : 1); _ldwg = null; };
 $('stBadge').onclick = () => { openSec('secDiag'); $('secDiag').scrollIntoView({block:'nearest'}); };
 $('bCancelLoad').onclick = () => { if(LOAD.ctl) LOAD.ctl.cancel = true; };
 $('bSide').onclick = () => { $('side').classList.toggle('hide'); $('resizer').style.display = $('side').classList.contains('hide')?'none':''; setTimeout(resize,0); };
@@ -265,5 +269,6 @@ view.addEventListener('drop', ev=>{ ev.preventDefault(); $('drop').classList.rem
 window.addEventListener('resize', resize);
 resize(); renderMeasPanel();
 /* テスト用フック */
-window.__cad = {partHidden, groupUnder, snappedPoint, showEntityInfo, ringDepths, overlapEnts, mixScales, curveNear, curveNearAll, ringsCross, outClip, textState, hiddenText, askScale, coordFactorAt, SNAP_ON, covered, normEnd, showError, get SETTINGS(){return SETTINGS;}, fnvHash, nearbySegs, nearbyArcs, CellIndex, measCsv, pickCandidates, setSolo, exportPng, perpFoot, nearbyPrims, validatePolygon, get SOLO(){return SOLO;}, loadBuffer, get DOC(){return DOC;}, VIEW, MEAS, fitView, draw, findSnap, pickEntity, setMode, addResult, factorFor, coordFactor,
+renderSets();
+window.__cad = {CIMap, posTol, isDim, store, updateMbar, edgeBow, areaBow, CDN_LOCK, partHidden, groupUnder, snappedPoint, showEntityInfo, ringDepths, overlapEnts, mixScales, curveNear, curveNearAll, ringsCross, outClip, textState, hiddenText, askScale, coordFactorAt, SNAP_ON, covered, normEnd, showError, get SETTINGS(){return SETTINGS;}, fnvHash, nearbySegs, nearbyArcs, CellIndex, measCsv, pickCandidates, setSolo, exportPng, perpFoot, nearbyPrims, validatePolygon, get SOLO(){return SOLO;}, loadBuffer, get DOC(){return DOC;}, VIEW, MEAS, fitView, draw, findSnap, pickEntity, setMode, addResult, factorFor, coordFactor,
   setUnit(f, name){ DOC.unit = {state:'manual', f, name:name||'test'}; afterUnitChange(); }, w2s, s2w, buildDoc, finishMeasure, updateCursor, LOAD, measRows, layersChanged, zoomTo};

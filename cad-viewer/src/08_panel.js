@@ -49,7 +49,7 @@ $('layers').addEventListener('click', ev => {
 });
 /* 表示の組合せ（名前を付けて保存） */
 const setKey = () => 'cadv:sets:'+(DOC.info.hash||DOC.name);
-function renderSets(){ const o = DOC ? store.get(setKey())||{} : {}; $('lySet').innerHTML = '<option value="">表示の組合せ…</option>'+Object.keys(o).map(n=>`<option>${escapeHtml(n)}</option>`).join(''); $('lyDel').disabled = true; if(Object.keys(o).length) $('lyMore').open = true; }
+function renderSets(){ $('lyKeep').textContent = store.nosave ? 'この端末には残さない設定です。画面を閉じると消えます。' : 'このブラウザに保存されます。共用PCでは「？ 使い方」の下の「履歴を残さない」を使ってください。'; const o = DOC ? store.get(setKey())||{} : {}; $('lySet').innerHTML = '<option value="">表示の組合せ…</option>'+Object.keys(o).map(n=>`<option>${escapeHtml(n)}</option>`).join(''); $('lyDel').disabled = true; if(Object.keys(o).length) $('lyMore').open = true; }
 $('lySave').onclick = () => { if(!DOC) return; const n = $('lyName').value.trim(); if(!n){ $('lyName').focus(); flashTip('組合せの名前を入力してください（例：道路と境界だけ）'); return; }
   const o = store.get(setKey())||{}; o[n] = {hidden: DOC.layers.filter(L=>!L.vis).map(L=>L.name), solo: SOLO ? SOLO.name : null}; store.set(setKey(), o); renderSets(); $('lySet').value = n; $('lyDel').disabled = false; $('lyName').value=''; flashTip('いまの表示を「'+n+'」として保存しました'); };
 $('lySet').onchange = () => { const n = $('lySet').value; $('lyDel').disabled = !n; if(!n) return; const v = (store.get(setKey())||{})[n]||[], h = new Set(Array.isArray(v) ? v : v.hidden||[]); for(const L of DOC.layers) L.vis = !h.has(L.name);
@@ -62,13 +62,14 @@ function setAllLayers(fn){
   const flt = $('layerFilter').value.trim().toLowerCase();
   for(const L of DOC.layers){ if(!flt || L.label.toLowerCase().includes(flt)) L.vis = fn(L); }
   layersChanged(); buildLayerPanel();
+  if(flt) flashTip('名前で絞り込んでいるレイヤーだけに適用しました（ほかのレイヤーはそのままです）', 4000);
 }
 function renderDiag(){
   if(!DOC) return;
   const items = DOC.diag, st = DOC.status;
   const icon = {err:'⛔', warn:'⚠', simp:'◐', info:'ℹ'};
   let h = '';
-  if(!items.length) h = '<div class="dg info"><span class="ic">✔</span><span>表示できなかった要素は見つかりませんでした</span></div>';
+  if(!items.length) h = '<div class="dg info"><span class="ic">✔</span><span>読み込んだデータに異常や未対応の要素は見つかりませんでした。元のCADとの完全な一致を保証するものではありません</span></div>';
   const ord = {err:0,warn:1,simp:2,info:3};
   for(const it of items.slice().sort((a,b)=>ord[a.lv]-ord[b.lv])) h += `<div class="dg ${it.lv}"><span class="ic">${icon[it.lv]}</span><span>${escapeHtml(it.msg)}</span></div>`;
   if(st==='err') h += `<label style="display:flex;gap:6px;align-items:center;margin-top:6px;color:var(--warn)"><input type="checkbox" id="cRef" ${MEAS.refOK?'checked':''}> 読込異常を承知のうえで、参考値として計測する</label>`;
@@ -88,7 +89,7 @@ async function reloadWithEnc(enc){
   if(!LOAD.last) return;
   try { await loadBuffer(LOAD.last.buf, LOAD.last.name, LOAD.last.ext, {enc: enc||null}); } catch(e){ if(!(e instanceof Cancelled)) showError(e.message); }
 }
-function setBadge(cls, text){ const b=$('stBadge'); b.className='badge '+cls; b.textContent=text; }
+function setBadge(cls, text){ const b=$('stBadge'); b.className='badge '+cls; b.textContent=text; b.title = cls==='ok' ? '読み込んだデータに異常や未対応の要素が見つからなかった、という意味です。元のCADと完全に同じ表示・数値であることは保証しません' : '左の「読込診断」で内容を確認してください'; }
 function renderInfo(){
   if(!DOC) return;
   const D = DOC, i = D.info, rows = [];

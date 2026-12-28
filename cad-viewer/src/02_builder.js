@@ -295,7 +295,7 @@ class Builder {
     if(this.segFull) this.warn('warn', 'スナップ・選択の対象が多すぎるため、一部の線分は交点・線上スナップと図形情報の対象外です');
     if(this.bad) this.warn('err', `座標などの値が不正な図形 ${this.bad}件を表示から除外しました`);
     if(!chunks.length && !this.texts.length && !this.points.length) this.warn('err', '表示できる図形がありません');
-    return { layers:[...this.layers.values()], paths:this.pathList, chunks, fitBB, outlier, outCnt:this.outCnt||0, texts:this.texts, points:this.points, ents:this.ents,
+    return { layers:[...this.layers.values()], paths:this.pathList, chunks, fitBB, outlier, outCnt:this.outCnt||0, pd:this.pd||null, texts:this.texts, points:this.points, ents:this.ents,
       bb:this.bb, dashes:this.dashes, types:this.types, uns:this.uns, prims:this.prims, arcs:this.arcs, curves:this.curves, curveSag:this.curves.reduce((a,C)=>Math.max(a,C.sag),0), masks:this.masks, clips:this.clips,
       snap:{x:px,y:py,p:pp,k:pk,e:pe,idx:pg}, seg:{g:sg,e:se,f:sf,a:sa,idx:sgi}, arcx:{e:arcE,f:arcF,idx:agi},
       diag:this.diag, status:this.status };

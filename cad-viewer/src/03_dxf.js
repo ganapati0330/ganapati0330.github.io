@@ -89,14 +89,15 @@ async function tokenizeBinary(u8, force, ctl){
 }
 async function dxfTokens(u8, force, ctl){
   const sig = new TextDecoder('latin1').decode(u8.subarray(0,22));
-  if(sig.startsWith('AutoCAD Binary DXF')){ const r = await tokenizeBinary(u8, force, ctl); r.binary = true; return r; }
+  if(sig.startsWith('AutoCAD Binary DXF')){ const r = await tokenizeBinary(u8, force, ctl); r.binary = true; r.bad = 0; const V = (r.tok||r).V||[]; for(let i=0;i<V.length;i++){ if(typeof V[i]==='string' && V[i].includes('\uFFFD')) r.bad++; if((i&65535)===65535 && ctl.due()) await ctl.step(0.4, '図面を解析中…'); } return r; }
   const d = await decodeDXFBytes(u8, force, ctl);
+  let bad = 0; for(let i=d.text.indexOf('\uFFFD'); i>=0 && bad<100000; i=d.text.indexOf('\uFFFD', i+1)) bad++;     // 読み取れなかった文字
   const tok = await tokenizeText(d.text, ctl);
-  return {tok, enc:d.enc, ver:d.ver};
+  return {tok, enc:d.enc, ver:d.ver, bad};
 }
 function decodeDxfText(s){
   if(s.indexOf('\\')<0 && s.indexOf('%%')<0) return s;
-  s = s.replace(/\\U\+([0-9A-Fa-f]{4,5})/g, (m,h)=>String.fromCodePoint(parseInt(h,16)));
+  s = s.replace(/\\U\+([0-9A-Fa-f]{4})/g, (m,h)=>String.fromCodePoint(parseInt(h,16)));
   s = s.replace(/\\M\+([1-5])([0-9A-Fa-f]{4})/g, (m,c,h)=>{
     const v=parseInt(h,16), b=new Uint8Array([v>>8, v&255]);
     try { return new TextDecoder(['','shift_jis','big5','euc-kr','euc-kr','gbk'][+c]).decode(b); } catch(e){ return '?'; }
@@ -137,7 +138,7 @@ async function parseDXF(tok, info, ctl){
   const NUMRE = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
   const num = i => { const s2 = (V[i]||'').trim(); if(NUMRE.test(s2)){ const v = Number(s2); if(Number.isFinite(v)) return v; } if(s2!=='') badNum++; return NaN; };
   const str = i => (V[i]||'').trim();
-  const hdr = {}, layers = new Map(), ltypes = new Map(), blocks = new Map(), styles = new Map(), brec = new Map();
+  const hdr = {}, layers = new CIMap(), ltypes = new Map(), blocks = new CIMap(), styles = new Map(), brec = new Map();
   const model = [], paper = [], pdiag = [], layoutObjs = [], sortTabs = [], dicts = new Map(), filters = new Map(), layH = new Map();
   // 構造の検証
   let nSection = 0; for(let i=0;i<N;i++) if(C[i]===0 && str(i)==='SECTION'){ nSection++; break; }
@@ -310,13 +311,13 @@ async function parseDXF(tok, info, ctl){
     const colOf = (col, tc) => tc!=null ? tcHex(tc) : ACI[Math.abs(col)||7] || '#ffffff';
     const LInfo = new Map();
     function getL(name){
-      let L = LInfo.get(name);
+      name = layers.name(name); const key = name.toUpperCase(); let L = LInfo.get(key);
       if(!L){
         const d = layers.get(name), col = d ? d.col : 7;
         L = B.layer(name, colOf(col, d&&d.tc), d ? (col >= 0 && !(d.fl & 1)) : true);
         L.lt = d ? (d.lt||'CONTINUOUS').toUpperCase() : 'CONTINUOUS';
         L.lw = d ? d.lw : -3;
-        LInfo.set(name, L);
+        LInfo.set(key, L);
       }
       return L;
     }
@@ -386,7 +387,7 @@ async function parseDXF(tok, info, ctl){
       weights.set(blk, 0); let w = blk.ents.length; for(const e of blk.ents) if(e.t==='INSERT'){ w += weight(blocks.get(gs(e,2,'').trim()), d+1) * Math.max(1,gv(e,70,1)|0) * Math.max(1,gv(e,71,1)|0); if(w > 1e9) break; }
       weights.set(blk, w); return w; }
     const isHeavy = r => r.t==='INSERT' && (() => { const b = blocks.get(gs(r,2,'').trim()); return b && weight(b,0) * Math.max(1,gv(r,70,1)|0) * Math.max(1,gv(r,71,1)|0) > 1500; })();
-    let pendingIns = null;   // 分割展開するとき、INSERT の中身をためる
+    let maskCtx = null, pendingIns = null;   // 分割展開するとき、INSERT の中身をためる
     async function emitA(r, M, ctx, depth, prog){
       if(!isHeavy(r)){ emit(r, M, ctx, depth); return; }
       const jobs = pendingIns = []; try { emit(r, M, ctx, depth); } finally { pendingIns = null; }
@@ -471,7 +472,7 @@ async function parseDXF(tok, info, ctl){
       if(seen.has(r)) return; let ok = true; const f = fields(r), cnt = c => { let n=0; for(let k=r.s;k<r.e;k++) if(C[k]===c) n++; return n; }, eq = (decl, c) => f[decl]===undefined || (gv(r,decl,0)|0) === cnt(c);
       switch(t){
         case 'LWPOLYLINE': ok = eq(90,10); break;
-        case 'SPLINE': ok = eq(72,40) && eq(73,10) && eq(74,11); break;
+        case 'SPLINE': ok = eq(72,40) && eq(73,10) && eq(74,11) && (cnt(41)===0 || cnt(41)===cnt(10)); break;
         case 'LEADER': ok = eq(76,10); break;
         case 'MLINE': ok = eq(72,11); break;
         case 'POLYLINE': { const fl = gv(r,70,0)|0, vs = r.verts||[]; ok = !!r.seq && vs.length > 0;
@@ -617,6 +618,15 @@ async function parseDXF(tok, info, ctl){
           const f = fields(r); let rot = gv(r,50,0)*Math.PI/180;
           if(f[11]!==undefined) rot = Math.atan2(gv(r,21,0), gv(r,11,1));
           const E = B.ent(t, R.L);
+          const bg = gv(r,90,0)|0;
+          if(bg&3){     // 背景マスク：文字の後ろを塗りつぶし、下の線を隠す
+            const mc = maskCtx || (maskCtx = document.createElement('canvas').getContext('2d')), st = styleOf(r); mc.font = FONT_PX+'px '+(st.serif ? FONT_SERIF : FONT_FAMILY);
+            let ls = s.split('\n'); if(wid>0) ls = wrapLines(mc, ls, wid/h*100);
+            const tw = Math.max(...ls.map(z=>mc.measureText(z).width))*h/100, W = Math.max(wid, tw), H = (100+(ls.length-1)*167)*h/100, m = Math.max(0, (gv(r,45,1.5)-1))*h, ha=(att-1)%3, va=Math.floor((att-1)/3);
+            const x0 = (ha===0?0:ha===1?-W/2:-W)-m, x1 = x0+W+2*m, y1 = (va===0?0:va===1?H/2:H)+m, y0 = y1-H-2*m, c=Math.cos(rot), z=Math.sin(rot), a=[];
+            for(const [u,v] of [[x0,y0],[x1,y0],[x1,y1],[x0,y1]]) pushPt(a, M, x+u*c-v*z, y+u*z+v*c);
+            B.band++; B.lastKind = null; const Em = B.ent('MTEXT', R.L); Em.note = '文字の背景マスク';
+            B.fill(Em, (bg&2) || f[63]===undefined ? 'BG' : colOf(gv(r,63,7)|0, f[421]!==undefined ? gv(r,421,0)|0 : null), 1, [a], false); B.mask(Em, a); }
           emitText(E,R.c,M,x,y,h,rot,s.split('\n'),(att-1)%3,[3,2,1][Math.floor((att-1)/3)]||3,1,false,wid,true,styleOf(r));
           break;
         }
@@ -633,7 +643,10 @@ async function parseDXF(tok, info, ctl){
               insertBlock(blk, nm, M, R, depth, Mi, clipOf(r, Mi));
             }
           }
-          if(r.attribs){ const pi0 = pendingIns; pendingIns = null; B.owner.push(R.L); try { for(const a of r.attribs) emit(a, M, ctx, depth+1); } finally { B.owner.pop(); pendingIns = pi0; } }
+          if(r.attribs){ const pi0 = pendingIns; pendingIns = null; B.owner.push(R.L); try { 
+            // 配列挿入（行×列）では、属性の文字も各位置に表示する
+            const nc=Math.max(1,Math.min(500,gv(r,70,1)|0)), nr=Math.max(1,Math.min(500,gv(r,71,1)|0)), dc=gv(r,44,0), dr=gv(r,45,0), q=gv(r,50,0)*Math.PI/180, co=Math.cos(q), si=Math.sin(q);
+            for(let ri=0;ri<nr;ri++) for(let ci=0;ci<nc;ci++){ if(budget < 0) break; const x=ci*dc*co-ri*dr*si, y=ci*dc*si+ri*dr*co, Ma = ri||ci ? mMul(mT(Mo[0]*x+Mo[2]*y, Mo[1]*x+Mo[3]*y), M) : M; for(const a of r.attribs) emit(a, Ma, ctx, depth+1); } } finally { B.owner.pop(); pendingIns = pi0; } }
           break;
         }
         case 'DIMENSION': case 'ARC_DIMENSION': case 'LARGE_RADIAL_DIMENSION': {
@@ -780,7 +793,7 @@ async function parseDXF(tok, info, ctl){
               } else if(et===4){
                 const deg=take(94), rat=take(73); take(74); const nk=take(95)|0, nc=take(96)|0;
                 const kn=[]; for(let z=0;z<nk && k<end;z++) kn.push(take(40));
-                const cp=[], w=[]; for(let z=0;z<nc && k<end;z++){ cp.push(take(10),take(20)); if(rat && C[k]===42){ w.push(num(k)); k++; } }
+                const cp=[], w=[]; for(let z=0;z<nc && k<end;z++){ cp.push(take(10),take(20)); if(rat && C[k]===42){ w.push(num(k)); k++; } } if(w.length && w.length!==nc) throw new Error('重みの数が不足');
                 if(C[k]===97 && (C[k+1]===11 || num(k)===0 && C[k+1]===97)){ const nf=num(k)|0; k++; for(let z=0;z<nf && k<end;z++){ take(11); take(21); } if(C[k]===12){ take(12);take(22);take(13);take(23);} }
                 const cv = nurbsCurve(deg|0, kn, cp, w.length===nc && w.some(z=>z!==w[0]) ? w : null); if(!cv) throw new Error('スプラインが不正'); parts.push(cv);
               }
@@ -820,7 +833,7 @@ async function parseDXF(tok, info, ctl){
       const Mv = mMul(mT(cx,cy), mMul(mS(sc,sc), mMul(mT(-gv(r,12,0),-gv(r,22,0)), mMul(mR(tw), mT(-gv(r,17,0),-gv(r,27,0))))));
       vpCnt++; const o0=B.owner, b0=B.blk; B.owner=[]; B.blk=['ビューポート 1/'+(sc>0 ? fmtNum(1/sc, 1/sc<10?2:0) : '?')];
       let ring=[cx-w/2,cy-h/2,cx+w/2,cy-h/2,cx+w/2,cy+h/2,cx-w/2,cy+h/2], rect=true; const fz=new Set();
-      for(let k=r.s;k<r.e;k++){ if((C[k]===331||C[k]===341) && layH.has(str(k).toUpperCase())) fz.add(layH.get(str(k).toUpperCase())); else if(C[k]===1003 && layers.has(str(k))) fz.add(str(k)); }
+      for(let k=r.s;k<r.e;k++){ if((C[k]===331||C[k]===341) && layH.has(str(k).toUpperCase())) fz.add(layH.get(str(k).toUpperCase())); else if(C[k]===1003 && layers.has(str(k))) fz.add(layers.name(str(k))); }
       const ch = (gv(r,90,0)&0x10000) && fields(r)[340]!==undefined ? str(fields(r)[340]).toUpperCase() : '';
       if(ch){ const q = list.find(z=>handleOf(z)===ch), v=[]; let o=[];
         if(q && q.t==='CIRCLE') pushArc(o,I_M,gv(q,10,0),gv(q,20,0),gv(q,40,0),gv(q,40,0),0,0,2*Math.PI);
@@ -859,6 +872,8 @@ async function parseDXF(tok, info, ctl){
     if(islandSel) B.warn('info', `島の扱いが「外側のみ」「無視」のハッチ ${islandSel}件は、その設定どおりの範囲で塗り・面積を計算しています`);
     if(badNum) B.warn('err', `数値として読めない値が ${badNum}箇所ありました。該当する図形は正しく表示されていない可能性があります`);
     if(bad.size) B.warn('err', `必須の値が欠けている、または値の範囲が不正な図形 ${[...bad.values()].reduce((a,b)=>a+b,0)}件（${[...bad].map(([t,n])=>t+':'+n).join('、')}）を表示から除外しました`);
+    if(info.badChar) B.warn('warn', `読み取れない文字が ${info.badChar}か所あります（「�」と表示）。地番などの文字が欠けている可能性があります。文字コードを切り替えるか、元の図面と見比べて確認してください`);
+    if(B.points.length && H1('$PDMODE')){ B.pd = {mode:parseInt(H1('$PDMODE'))||0, size:parseFloat(H1('$PDSIZE'))||0}; if((B.pd.mode&31)===1 && !(B.pd.mode&96)) B.warn('info', `点 ${B.points.length}個は、図面の設定（点の形：表示なし）により見えません`); }
     if(short.size) B.warn('err', `宣言された頂点・境界などの数と、実際のデータの数が合わない図形 ${[...short.values()].reduce((a,b)=>a+b,0)}件（${[...short].map(([t,n])=>t+':'+n).join('、')}）があります。形や面積が元の図面と違うおそれがあります`);
     if(hatchErr) B.warn('err', `境界を正しく読み取れないハッチが ${hatchErr}件あります（一部の境界を省略）。面積が正しくないおそれがあります`);
     if(gapN) B.warn('warn', `境界が途中で切れているハッチ ${gapN}件があります。切れた部分を直線でつないで表示しています。塗りの範囲と面積が正しくない可能性があります（面積は「参考値」になります）`);

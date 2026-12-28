@@ -2,7 +2,9 @@
    DWG → DXF 変換（libredwg-web）
    ===================================================================== */
 let _ldwg = null;
-const SETTINGS = {offline: store.get('cadv:cdn') !== 1};   // 既定では外部サイトに接続しない
+/* 既定では外部サイトに接続しない。HTMLの <meta name="cad-viewer-cdn" content="deny"> で、利用者が許可できないように固定できる */
+const CDN_LOCK = ((document.querySelector('meta[name=cad-viewer-cdn]')||{}).content||'').trim().toLowerCase() === 'deny';
+const SETTINGS = {offline: CDN_LOCK || store.get('cadv:cdn') !== 1};
 const libUrls = () => SETTINGS.offline ? [LIBREDWG_URLS[0]] : LIBREDWG_URLS;
 async function getLibreDwg(){
   if(_ldwg) return _ldwg;

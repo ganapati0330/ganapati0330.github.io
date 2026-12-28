@@ -13,6 +13,8 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - run: python build.py --check
-      - run: pip install playwright
+      - run: pip install playwright==1.63.0 ezdxf==1.4.5
       - run: playwright install --with-deps chromium
       - run: python tests/run_tests.py
+      - run: python tests/compare_ezdxf.py 1
+      - run: python tests/compare_ezdxf.py 2

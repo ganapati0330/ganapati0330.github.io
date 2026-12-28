@@ -521,6 +521,53 @@ async def main():
         r = await ev("(()=>{ const D=__cad.DOC, H=['欠落','正常','逆向き','端数','閉じない'].map(n=>D.ents.find(e=>e.P.leaf.name===n)); const i=H[0].id; __cad.showEntityInfo(i,[i]); document.getElementById('eiArea').click(); const R=__cad.MEAS.results.at(-1); return [H.map(e=>e.gap||0), H.map(e=>e.area), D.status, D.diag.map(d=>d.msg).join('|'), R.ref, R.warn.join('|')]; })()")
         check('R25 境界の欠落（途中・終わり）を検出して参考値に', near(r[0][0],math.hypot(20,30),1e-9) and near(r[0][4],100,1e-9) and r[2]=='partial' and 'ハッチ 2件' in r[3] and r[4] and '切れている' in r[5], r)
         check('R25 正常・逆向きに記録された辺・数値誤差の隙間は正常（面積10000 m²）', r[0][1:4]==[0,0,0] and all(near(a,10000,0.01) for a in r[1][1:4]), r)
+
+        # ======== v1.70 追加テスト（Gemini のレビュー指摘） ========
+        await ev("T.load('t_areacurve.dxf')")
+        AR = "((P)=>{ const pts=P.map(([x,y])=>({x,y,g:-1,k:0})); __cad.addResult('area',pts); const R=__cad.MEAS.results.at(-1); return [R.value, R.bow==null?null:R.bow, R.cau, R.warn.join('|'), R.accuracy]; })"
+        r = await ev(AR+"([[0,0],[100,0],[100,100],[0,100]])"); check('面積計測：半円の辺を直線で結ぶ → 要確認とし、曲線に沿った面積も示す', near(r[0],10000,1e-9) and near(r[1],10000+math.pi*1250,1e-6) and r[2] and '曲線' in r[3] and '直線で結んだ' in r[4], r)
+        r = await ev(AR+"([[0,100],[100,100],[100,0],[0,0]])"); check('面積計測：逆まわりでも同じ', near(r[1],10000+math.pi*1250,1e-6), r)
+        r = await ev(AR+"([[350,50],[300,100],[250,50],[300,0]])"); check('面積計測：円周上の4点 → 円の面積', near(r[0],5000,1e-9) and near(r[1],math.pi*2500,1e-6), r)
+        r = await ev(AR+"([[600,50],[500,100],[400,50],[500,0]])"); check('面積計測：楕円上の4点（始点をまたぐ辺を含む）→ 楕円の面積', near(r[1],math.pi*5000,1e-6), r)
+        r = await ev(AR+"([[700,0],[800,0],[800,100],[700,100]])"); check('面積計測：直線だけの図形には曲線の注意を出さない', near(r[0],10000,1e-9) and r[1] is None and '曲線の上' not in r[3], r)
+        r = await ev("(()=>{ __cad.setMode('area'); const a=document.getElementById('mbarText').textContent; __cad.MEAS.pts=[[0,0],[100,0],[100,100],[0,100]].map(([x,y])=>({x,y,g:-1,k:0})); __cad.updateMbar(); const b=document.getElementById('mbarText').textContent; __cad.setMode(null); return [a,b,__cad.measCsv().includes('直線で結んだ範囲'),document.getElementById('measList')?1:0]; })()"); check('面積計測：計測中とCSVにも範囲の説明と曲線の注意を表示', '中抜き' in r[0] and '曲線に沿うと約 13,926.99' in r[1] and r[2], r)
+        r = await ev("T.load('t_jww_nest.jww').then(()=>{ const D=__cad.DOC; return [D.status, D.ents.filter(e=>e.blk).map(e=>[__cad.factorFor([{g:e.P.ls[0].gi}]).f, e.P.leaf.gi]), D.bb]; })"); check('JWW 多重の入れ子ブロックは、一番外側を置いたグループの縮尺（1/500）で換算', r[0]=='ok' and len(r[1])==4 and all(x[0]==0.5 for x in r[1]), r)
+        # 履歴を残さない設定（実際の画面操作・再読込）
+        KEYS = "Object.keys(localStorage).filter(k=>k.startsWith('cadv:')).sort()"
+        await ev("T.load('t_basic.dxf')"); await ev("(()=>{ localStorage.setItem('other-app','1'); const L=__cad.DOC.layers.find(l=>l.name==='円'); L.vis=false; __cad.layersChanged(); })()")
+        a = await ev(KEYS); await pg.click('#bHelp'); await pg.check('#cNoSave'); b1 = await ev(KEYS); await pg.click('#mhClose')
+        await ev("(()=>{ const L=__cad.DOC.layers.find(l=>l.name==='INS'); L.vis=false; __cad.layersChanged(); document.getElementById('lyMore').open=true; })()"); await pg.fill('#lyName','一時'); await pg.click('#lySave')
+        r = await ev(f"[{KEYS}, [...document.getElementById('lySet').options].map(o=>o.textContent), localStorage.getItem('other-app'), document.getElementById('lyKeep').textContent]")
+        check('履歴を残さない：保存済みの内容を消し、その後も残さない（ほかのアプリの保存内容には触れない）', len(a)>=1 and b1==['cadv:nosave'] and r[0]==['cadv:nosave'] and '一時' in r[1] and r[2]=='1' and '残さない' in r[3], [a,b1,r])
+        await ev("T.load('t_basic.dxf')"); r = await ev("__cad.DOC.layers.find(l=>l.name==='円').vis"); check('履歴を残さない：画面を開いている間は表示状態を覚えている', r is False, r)
+        cx = await b.new_context(); q = await cx.new_page(); await q.goto(f'http://127.0.0.1:{PORT}/index.html'); await q.evaluate(JS); await q.evaluate("T.load('t_basic.dxf').then(()=>{ __cad.store.setNoSave(true); __cad.DOC.layers.find(l=>l.name==='円').vis=false; __cad.layersChanged(); })")
+        q = await cx.new_page(); await q.goto(f'http://127.0.0.1:{PORT}/index.html'); await q.evaluate(JS); r = await q.evaluate("T.load('t_basic.dxf').then(()=>[__cad.store.nosave, __cad.DOC.layers.find(l=>l.name==='円').vis, (document.getElementById('bHelp').click(), document.getElementById('cNoSave').checked)])"); await cx.close()
+        check('履歴を残さない：開き直すと前の状態は残っていない・設定は続く', r==[True,True,True], r)
+        await pg.click('#bHelp'); await pg.uncheck('#cNoSave'); await pg.click('#bWipe'); r = await ev(KEYS); await pg.click('#mhClose'); check('「保存した内容を消す」ボタン', r==[], r)
+        async def deny(route):
+            res = await route.fetch(); await route.fulfill(response=res, body=(await res.text()).replace('name="cad-viewer-cdn" content="ask"','name="cad-viewer-cdn" content="deny"'))
+        q = await b.new_page(); await q.route('**/index.html', deny); await q.goto(f'http://127.0.0.1:{PORT}/index.html'); r = await q.evaluate("(()=>{ __cad.store.set('cadv:cdn',1); const c=document.getElementById('cOffline'); return [__cad.CDN_LOCK, c.disabled, __cad.SETTINGS.offline]; })()"); await q.reload(); r2 = await q.evaluate("__cad.SETTINGS.offline"); await q.close()
+        check('外部サイトからの読込を、HTMLの設定で禁止に固定できる', r==[True,True,True] and r2 is True, [r,r2])
+
+        # ======== v1.71 追加テスト（新しい外部レビュー） ========
+        r = await ev("T.load('t_case.dxf').then(()=>{ const D=__cad.DOC, L=D.ents.map(e=>[e.blk||'', e.P.vis]); return [D.status, L, D.layers.map(l=>l.name)]; })"); check('DXF レイヤー名・ブロック名は大文字小文字を区別しない（非表示レイヤー・ブロック参照）', r[0]=='ok' and len(r[1])==2 and [x[1] for x in r[1] if not x[0]]==[False] and any(x[0] and x[1] for x in r[1]) and 'road' not in r[2] and 'BASE' not in r[2], r)
+        await ev("T.load('t_wide.dxf')")
+        r = await ev(AR+"([[10.05,0],[0,10.05],[-10.05,0],[0,-10.05]])"); check('面積：広い図面で、円周から5cm離れた四角形に曲線の案内を出さない', near(r[0],202.005,1e-6) and r[1] is None, r)
+        r = await ev(AR+"([[1000,0],[1000,100],[900,100],[900,0]])"); check('面積：直線と半円が両端を共有する境界を直線でなぞる → 10,000 m²だけを示す', near(r[0],10000,1e-9) and r[1] is None, r)
+        r = await ev(AR+"([[10,0],[0,10],[-10,0],[0,-10]])"); check('面積：円周上の点なら案内を出す', r[1] is not None and near(r[1],100*math.pi,1e-6), r)
+        r = await isolated('t_lack_weight.dxf'); check('有理スプラインの重みの数の不一致 → 読込異常', r[0]=='err' and 'SPLINE' in r[1], r)
+        await ev("T.load('t_mtextmask.dxf')")
+        r = await ev("(()=>{ const D=__cad.DOC; __cad.zoomTo([60,-20,140,20]); __cad.draw(); const [X,Y]=__cad.w2s(100,0); return [D.status, D.masks.length, D.masks[0]&&D.masks[0].bb, T.snap(100,0,1,1), __cad.pickCandidates(X,Y).filter(i=>D.ents[i].t==='LINE').length, !!T.snap(75,0,1,1)]; })()")
+        check('MTEXT の背景マスク：隠れた線は選択・スナップできない', r[1]==1 and r[2][0]<90 and r[2][2]>110 and near(r[2][1],-r[2][3],1e-9) and r[4]==0 and (r[3] is None or r[3]['k']!=6) and r[5], r)
+        x0 = r[2][0]; r = [await ev(pxmax+f"({x},0,1)") for x in (x0+0.6, x0-3)]; check('MTEXT の背景マスク：線を隠して描く（画素検査）', r[0]<120 and r[1]>300, r)
+        r = await ev("__cad.DOC.texts.filter(t=>t.lines[0]==='P1').map(t=>[Math.round(t.x*1e6)/1e6,Math.round(t.y*1e6)/1e6]).sort((a,b)=>a[0]-b[0]||a[1]-b[1])"); check('配列挿入（2行×3列、90度回転）の属性文字を各位置に表示', r==[[-20,103],[-20,113],[-20,123],[0,103],[0,113],[0,123]], r)
+        await ev("__cad.zoomTo([140,90,160,110]); __cad.draw()"); r = [await ev(pxmax+f"({x},{y},1)") for x,y in ((153,103),(152,100),(150,104.5))]; check('点の形（PDMODE 35：×と円、大きさ4）を反映（画素検査）', r[0]>300 and r[1]>300 and r[2]<120, r)
+        r = await ev("T.load('t_uplus.dxf').then(()=>__cad.DOC.texts[0].lines[0])"); check('\\U+5730A → 「地A」', r=='地A-12', r)
+        r = await ev("T.load('t_badutf8.dxf').then(()=>[__cad.DOC.status, __cad.DOC.diag.map(d=>d.msg).join('|')])"); check('読み取れない文字があれば「注意あり」', r[0]=='partial' and '読み取れない文字' in r[1], r)
+        r = await ev("T.load('t_jww_dim.jww').then(()=>{ const D=__cad.DOC, i=D.ents.findIndex(e=>e.dim); __cad.showEntityInfo(i,[i]); return [D.ents[i].len, __cad.factorFor([{g:0}]).f*D.ents[i].len, document.getElementById('einfo').textContent.includes('寸法線だけ')]; })"); check('JWW 寸法の長さは寸法線だけ（10 m。補助線を含めない）', near(r[1],10,1e-9) and r[2], r)
+        r = await ev("T.load('t_jww_near.jww').then(()=>{ __cad.zoomTo([-0.1,-0.05,0.1,0.1]); __cad.draw(); return [0,0.05].map(y=>{ const s=T.snap(0,y,0,0); return [s.y, __cad.mixScales(s.es.map(e=>__cad.DOC.ents[e].P.ls[0].gi)).length]; }); })"); check('JWW 0.05mm 離れた縮尺違いの線は、拡大すれば別々に計測できる', r==[[0,0],[0.05,0]], r)
+        await ev("T.load('t_wide.dxf')"); r = await ev("(()=>{ __cad.zoomTo([-12,-12,12,12]); __cad.draw(); const M=__cad.MEAS; M.perpA={x:0,y:0,g:-1,k:1}; const [X,Y]=__cad.w2s(6,8), F=__cad.perpFoot(X,Y); M.perpA=null; return F&&[F.x,F.y]; })()"); check('離隔：円の中心から円周まで = 半径', r and near(r[0],6,0.05) and near(math.hypot(*r),10,1e-9), r)
+        r = await ev("""(async()=>{ const g=async f=>(await fetch('tests/data/'+f)).arrayBuffer(); const a=await g('t_xclip.dxf'), b=await g('t_basic.dxf'); const p=__cad.loadBuffer(a,'A.dxf','dxf').then(()=>'完了',e=>'中止'), q=__cad.loadBuffer(b,'B.dxf','dxf').then(()=>'完了',e=>e.message); return [await p, await q, __cad.DOC.name, document.getElementById('busy').classList.contains('show')]; })()"""); check('読込中に別のファイルを開くと、あとから開いた方だけを表示', r==['中止','完了','B.dxf',False], r)
         check('ページのエラーなし', not errors, errors)
         await b.close()
     ng = [r for r in results if not r[1]]

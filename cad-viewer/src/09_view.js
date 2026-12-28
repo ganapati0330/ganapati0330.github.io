@@ -57,13 +57,18 @@ function draw(){
   let cc = -1;
   const setClip = c => { if(c === cc) return; if(cc >= 0) ctx.restore(); if(c >= 0){ ctx.save(); ctx.setTransform(1,0,0,1,0,0); const q=DOC.clips[c], [X0,Y1]=w2s(q[0],q[1]), [X1,Y0]=w2s(q[2],q[3]); ctx.beginPath(); ctx.rect(X0,Y0,X1-X0,Y1-Y0); ctx.clip();
     for(const r of q.rs){ ctx.beginPath(); for(let i=0;i<r.length;i+=2){ const [X,Y]=w2s(r[i],r[i+1]); if(i) ctx.lineTo(X,Y); else ctx.moveTo(X,Y); } ctx.closePath(); ctx.clip('evenodd'); } } cc = c; curC = curD = curKind = null; };
+  /* 点の形（$PDMODE：＋・×・縦線、円・四角の囲み。$PDSIZE が正なら図面上の大きさ） */
+  const drawPoint = (X, Y, c) => { const m = DOC.pd.mode, k = m&31, r = Math.max(2*dpr, Math.min(200*dpr, DOC.pd.size>0 ? DOC.pd.size*s/2 : 5*dpr));
+    if(k===0 && !(m&96)){ ctx.fillRect(X-ps/2, Y-ps/2, ps, ps); return; } ctx.strokeStyle = dispColor(c); ctx.lineWidth = dpr; ctx.beginPath();
+    if(k===0) ctx.rect(X-dpr/2,Y-dpr/2,dpr,dpr); else if(k===2){ ctx.moveTo(X-r*2,Y); ctx.lineTo(X+r*2,Y); ctx.moveTo(X,Y-r*2); ctx.lineTo(X,Y+r*2); } else if(k===3){ ctx.moveTo(X-r*2,Y-r*2); ctx.lineTo(X+r*2,Y+r*2); ctx.moveTo(X-r*2,Y+r*2); ctx.lineTo(X+r*2,Y-r*2); } else if(k===4){ ctx.moveTo(X,Y); ctx.lineTo(X,Y-r); }
+    if(m&32){ ctx.moveTo(X+r,Y); ctx.arc(X,Y,r,0,2*Math.PI); } if(m&64) ctx.rect(X-r,Y-r,2*r,2*r); ctx.stroke(); };
   // 文字（描画順序の帯ごとに、その帯の図形の後で描く）
   const drawTexts = (band) => {
     if((ti >= texts.length || texts[ti].band > band) && (pi >= pts.length || pts[pi].band > band)) return;
     ctx.setTransform(1,0,0,1,0,0); ctx.setLineDash([]); ctx.textBaseline = 'alphabetic';
     for(; pi<pts.length && pts[pi].band <= band; pi++){ const p = pts[pi];
       if(!p.P.vis || p.x<vx0 || p.x>vx1 || p.y<vy0 || p.y>vy1) continue; setClip(p.clip); ctx.setTransform(1,0,0,1,0,0);
-      const [X,Y] = w2s(p.x,p.y); ctx.fillStyle = dispColor(p.c); ctx.fillRect(X-ps/2, Y-ps/2, ps, ps); }
+      const [X,Y] = w2s(p.x,p.y); ctx.fillStyle = dispColor(p.c); if(DOC.pd && DOC.pd.mode) drawPoint(X, Y, p.c); else ctx.fillRect(X-ps/2, Y-ps/2, ps, ps); }
     let lastFill = null, lastFont = null;
     for(; ti<texts.length && texts[ti].band <= band; ti++){
       const t = texts[ti];

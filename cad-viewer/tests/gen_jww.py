@@ -15,7 +15,7 @@ def s(t):
     out.extend(b)
 out.extend(b'JwwData.'); u32(VER); s('テスト図面メモ'); u32(3); u32(0)
 for g in range(16):
-    u32(2 if g!=5 else 0); u32(0); f64((1e308 if MODE=='scale' else 100.0 if g==0 else 1.0 if MODE=='mid' else 500.0) if GROUPS else (100.0 if g==0 else (1.0 if g==1 else 50.0))); u32(0)
+    u32(2 if g!=5 else 0); u32(0); f64((1e308 if MODE=='scale' else 100.0 if g==0 else 1.0 if MODE in ('mid','near') else 500.0) if GROUPS else (100.0 if g==0 else (1.0 if g==1 else 50.0))); u32(0)
     for l in range(16): u32(2 if not (g==0 and l==9) else 0); u32(0)
 pad(14*4+5*4+4+4+16+8+4+4+8+16+16)
 for g in range(16):
@@ -72,6 +72,15 @@ if MODE=='badradius':
     items=[lambda: sen(0,0,100,0,ly=0,gl=0), lambda: enko(0,0,-100,0,2*math.pi,0,1,1,ly=0,gl=0), lambda: enko(0,0,50,1e20,1e20,0,1,0,ly=0,gl=0)]
 if MODE=='block':       # グループ1（1/500）に配置したブロック。中の図形はグループ0
     items=[lambda: sen(0,0,10,0,ly=0,gl=1), lambda: blk1(200,0)]
+if MODE=='dim': items=[lambda: dim1()]
+if MODE=='near': items=[lambda: sen(0,0,100000,0,ly=0,gl=0), lambda: sen(0,0.05,100000,0.05,ly=0,gl=1)]      # 0.05mm 離れた、縮尺の違う線
+def dim1():
+    tag('CDataSunpou'); base(ly=0); sen_body(0,20,100,20,ly=0); moji_body(45,22,55,22,3,3,0,'10000',ly=0); u16(0); sen_body(0,0,0,20,ly=0); sen_body(100,0,100,20,ly=0)
+    for (x,y) in ((0,20),(100,20),(0,0),(100,0)): ten_body(x,y,ly=0)
+if MODE=='nest':        # グループ1（1/500）に置いた外側ブロック → 中のブロック（グループ2）→ 図形（グループ0）
+    items=[lambda: sen(0,0,10,0,ly=0,gl=0), lambda: nest1(200,0)]
+def nest1(x,y):
+    tag('CDataBlock'); base(ly=0,gl=1); f64(x);f64(y);f64(1);f64(1);f64(0); u32(8)
 def blk1(x,y):
     tag('CDataBlock'); base(ly=0,gl=1); f64(x);f64(y);f64(1);f64(1);f64(0); u32(7)
 for f in items: f()
@@ -93,8 +102,12 @@ if not GROUPS: blockins(1400,600,0); blockins(1500,600,math.pi/4)
 NMAIN=len(items)+(0 if GROUPS else 1+1+2)
 out[HDR:HDR]=struct.pack('<H',NMAIN)
 # block list
-u16(1)
+u16(2 if MODE=='nest' else 1)
 tag('CDataList'); base(); u32(7); u32(1); u32(0); s('マーク')
 u16(3)
 sen(-20,0,20,0,pc=6); sen(0,-20,0,20,pc=6); enko(0,0,15,0,2*math.pi,0,1,1,pc=6)
+if MODE=='nest':
+    tag('CDataList'); base(); u32(8); u32(1); u32(0); s('外側'); u16(2)
+    tag('CDataBlock'); base(ly=0,gl=2); f64(50);f64(0);f64(1);f64(1);f64(0); u32(7)
+    sen(0,30,100,30,ly=0,gl=0)
 open(('data/t_jww_%s.jww' % MODE) if GROUPS else 'data/t_jww.jww','wb').write(out); print(len(out))

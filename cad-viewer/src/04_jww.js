@@ -193,7 +193,8 @@ async function parseJWW(buf, info, ctl){
           const Ed = B.ent('寸法', L);
           emit(e.line, M, L, depth, Ed); emit(e.text, M, L, depth, Ed);
           for(const s of e.parts) if(s.k==='sen') emit(s,M,L,depth,Ed);
-          Ed.exact=false; break;
+          Ed.exact = true; Ed.dim = true; { const z=e.line; Ed.len = Math.hypot(M[0]*(z.x2-z.x1)+M[2]*(z.y2-z.y1), M[1]*(z.x2-z.x1)+M[3]*(z.y2-z.y1)); }     // 長さは寸法線だけ（補助線は含めない）
+          break;
         }
         case 'block': {
           const blk = blocks.get(e.num); if(!blk){ missingBlk++; break; }

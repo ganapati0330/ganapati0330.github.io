@@ -5,7 +5,7 @@ https://ganapati0330.github.io/cad-viewer/
 造成・土木の平面図や測量図・地積図（DXF / DWG / JWW）をブラウザで開き、レイヤーを切り替えて確認し、距離・面積を測るためのツールです。編集はできません。
 
 - 開いた図面はブラウザの中だけで処理し、どこにも送信しません。
-- 1つのHTMLファイル（`index.html`）で動きます。`lib/` を同じ場所に置けば DWG もインターネット接続なしで開けます。外部サイトからのライブラリ読込は既定でオフです（「？ 使い方」で許可できます）。
+- 1つのHTMLファイル（`index.html`）で動きます。`lib/` を同じ場所に置けば DWG もインターネット接続なしで開けます。外部サイトからのライブラリ読込は既定でオフです（「？ 使い方」で許可できます。`<meta name="cad-viewer-cdn" content="deny">` にすると許可できないように固定されます）。レイヤーの表示状態などはブラウザに保存しますが、「この端末に履歴を残さない」で保存しない設定にでき、保存済みの内容も消せます（図面の中身と計測結果は、どちらの設定でも保存しません）。
 
 ## 主な機能
 
@@ -44,7 +44,7 @@ https://ganapati0330.github.io/cad-viewer/
 
 ## 開発
 
-ソースは `src/` に分けてあり、`python build.py` で1つの `index.html` にまとめます（`python build.py --check` で一致を確認）。
+ソースは `src/` に分けてあり、`python build.py` で1つの `index.html` にまとめます（`python build.py --check` で一致を確認）。`python build.py --no-cdn 出力.html` で、外部サイトからの読込を許可できない配布版を作れます。
 
 | ファイル | 内容 |
 |---|---|
@@ -63,7 +63,7 @@ python tests/run_tests.py
 # テスト図面を作り直す場合: cd tests && python gen_testdata.py
 ```
 
-`tests/data/` の図面（`tests/gen_testdata.py` で生成。DWGは LibreDWG のサンプル）を読み込み、228項目を正解値と照合します（傾いた座標系は ezdxf の計算値と比較。画素単位の描画検査、実際のマウス操作、異常値・途中で切れたファイル、DXF R12〜R2018 と DWG の版別読込を含む）。`python tests/compare_ezdxf.py 1` は、ランダムに作った図面（入れ子・反転・縦横の倍率が違うブロックを含む）の各図形の長さと範囲を、ezdxf の行列計算と照合します。
+`tests/data/` の図面（`tests/gen_testdata.py` で生成。DWGは LibreDWG のサンプル）を読み込み、255項目を正解値と照合します（傾いた座標系は ezdxf の計算値と比較。画素単位の描画検査、実際のマウス操作、異常値・途中で切れたファイル、DXF R12〜R2018 と DWG の版別読込を含む）。`python tests/compare_ezdxf.py 1` は、ランダムに作った図面（入れ子・反転・縦横の倍率が違うブロックを含む）の各図形の長さと範囲を、ezdxf の行列計算と照合します。
 
 GitHub への反映のたびに自動で実行します。
 

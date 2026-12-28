@@ -50,9 +50,13 @@ function crossCurve(A, B){
   const p = curveRoot(c.C, c.q, v=>(v[0]-L.ax)*dy-(v[1]-L.ay)*dx, v=>v[2]*dy-v[3]*dx, 1e-9*l2); if(!p) return null; const t=((p[0]-L.ax)*dx+(p[1]-L.ay)*dy)/l2; return t>=-1e-9 && t<=1+1e-9 ? p : null;
 }
 function curveArc(c, A){ const p = curveRoot(c.C, c.q, v=>Math.hypot(v[0]-A[0],v[1]-A[1])-A[2], v=>(v[0]-A[0])*v[2]+(v[1]-A[1])*v[3], 1e-9*A[2]); return p && onArcSpan(A, Math.atan2(p[1]-A[1],p[0]-A[0])) ? [p] : []; }
+/* 同じ位置とみなす許容差：座標の丸め誤差の程度（図面の広さに引きずられて、離れた線を重なりとしない） */
+const posTol = (x, y) => Math.max(DOC.snap.idx.cs*1e-6, (Math.abs(x)+Math.abs(y))*1e-11);
+/* 寸法の線（寸法線・補助線・矢印）か */
+const isDim = e => { const E = e>=0 ? DOC.ents[e] : null; return !!E && (!!E.dim || E.t==='DIMENSION' || String(E.blk||'').includes('寸法')); };
 /* (x,y) の位置に重なっている、見えている図形すべて（点・線・円弧・曲線。スナップの種類によらない） */
 function overlapEnts(x, y){
-  const S = DOC.snap, eps = S.idx.cs*1e-3, es = new Set();
+  const S = DOC.snap, eps = posTol(x, y), es = new Set();
   S.idx.query(x, y, eps, i => { if(DOC.paths[S.p[i]].vis && S.e[i]>=0 && Math.hypot(S.x[i]-x, S.y[i]-y) <= eps && !covered(DOC.ents[S.e[i]],x,y)) es.add(S.e[i]); });
   const q = nearbyPrims(x, y, eps, 4000); if(q){ q.lines.forEach(L=>es.add(L.e)); q.arcs.forEach(A=>es.add(A.e)); }
   return es;
