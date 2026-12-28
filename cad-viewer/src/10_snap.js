@@ -17,12 +17,16 @@ function covered(E, x, y){
 function segVisible(s){ const E = DOC.ents[DOC.seg.e[s]]; return E && E.P.vis; }
 /* 近い順に最大 cap 件の線分番号（直線・近似曲線）。密集していても、必ず近いものを残す */
 function segNear(s, x, y){ const k = segCurve(s); if(k) return curveNear(k.C, k.q, x, y); const g = DOC.seg.g; return distSeg(x,y,g[4*s],g[4*s+1],g[4*s+2],g[4*s+3]); }
-function nearbySegs(wx, wy, r, includeNoSnap, cap){
+function nearbySegs(wx, wy, r, includeNoSnap, cap, uniq){
   const G = DOC.seg, g = G.g, hit = [];
   if(!G.idx.query(wx, wy, r+DOC.curveSag, s => { if(!includeNoSnap && (G.f[s]&2)) return; if(!segVisible(s)) return;
     if(G.f[s]&4 && distSeg(wx,wy,g[4*s],g[4*s+1],g[4*s+2],g[4*s+3]).d > r+DOC.curveSag) return;
     const q = segNear(s, wx, wy); if(q.d <= r && !covered(DOC.ents[G.e[s]], q.x, q.y)) hit.push([q.d, s]); })) return null;
-  if(hit.length > (cap||600)){ hit.sort((a,b)=>a[0]-b[0]); hit.length = cap||600; }
+  if(hit.length > (cap||600)){ hit.sort((a,b)=>a[0]-b[0]);
+    if(uniq){      // 多すぎるときは、まったく同じ位置に重なった線を1本にまとめてから打ち切る（重なりの多い図面で、別の線との交点を見落とさない）
+      const seen = new Set(), o = []; for(const h of hit){ const s=4*h[1], a=g[s]+','+g[s+1], b=g[s+2]+','+g[s+3], k = a<b ? a+' '+b : b+' '+a; if(!seen.has(k)){ seen.add(k); o.push(h); } }
+      hit.length = 0; for(const h of o) hit.push(h); }
+    if(hit.length > (cap||600)){ hit.length = cap||600; if(uniq) SNAP_FAR = true; } }
   return hit.map(h=>h[1]);
 }
 /* 近くの円弧（厳密な距離で判定） */
@@ -38,8 +42,8 @@ function distSeg(px,py,ax,ay,bx,by){
   const qx=ax+dx*t, qy=ay+dy*t; return {d:Math.hypot(px-qx,py-qy), x:qx, y:qy, t};
 }
 /* 近くの線分を「直線」と「厳密な円弧」にまとめる（円弧は折れ線ではなく円として扱う） */
-function nearbyPrims(wx, wy, r, cap){
-  const segs = nearbySegs(wx, wy, r, false, cap||400), arcs = nearbyArcs(wx, wy, r, false); if(!segs || !arcs) return null;
+function nearbyPrims(wx, wy, r, cap, uniq){
+  const segs = nearbySegs(wx, wy, r, false, cap||400, uniq), arcs = nearbyArcs(wx, wy, r, false); if(!segs || !arcs) return null;
   const G = DOC.seg, g = G.g;
   return { lines: segs.map(s=>({s, ax:g[4*s], ay:g[4*s+1], bx:g[4*s+2], by:g[4*s+3], e:G.e[s], cv:segCurve(s), curve: (!!(G.f[s]&1) && !(G.f[s]&4)) || !!DOC.ents[G.e[s]].guess})),     // curve：近似（折れ線化・補間した曲線）
     arcs: arcs.map(([d,a])=>({A:DOC.arcs[a], e:DOC.arcx.e[a]})) };
@@ -87,7 +91,7 @@ function findSnap(X, Y){
   const consider = (x,y,k,e,pri,approx,e2) => { if(!SNAP_ON[SNAP_KEY[k]]) return; const d = Math.hypot(x-wx,y-wy); if(d>r) return; if(e>=0 && covered(DOC.ents[e],x,y)) return; if(e2>=0 && covered(DOC.ents[e2],x,y)) return;   // 交点は両方の図形が見えていること
     const sc = SNAP_W[pri] + d/r; if(!best || sc < best.sc) best = {x,y,k,e,e2:e2==null?-1:e2,sc,approx:!!approx}; };
   S.idx.query(wx, wy, r, i => { if(DOC.paths[S.p[i]].vis && !(S.k[i]===2 && ptHidden())) consider(S.x[i],S.y[i],S.k[i],S.e[i],0); });
-  const pr = nearbyPrims(wx, wy, r); if(!pr) SNAP_FAR = true;
+  const pr = nearbyPrims(wx, wy, r, 400, true); if(!pr) SNAP_FAR = true;
   if(pr){
     const {lines, arcs} = pr;
     {

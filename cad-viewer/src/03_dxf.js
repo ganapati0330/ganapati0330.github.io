@@ -168,9 +168,10 @@ async function parseDXF(tok, info, ctl){
   }
   const handleOf = r => { for(let k=r.s;k<r.e;k++) if(C[k]===5) return str(k).toUpperCase(); return ''; };
   const xdictOf = r => { for(let k=r.s;k<r.e-1;k++) if(C[k]===102 && str(k)==='{ACAD_XDICTIONARY' && C[k+1]===360) return str(k+1).toUpperCase(); return ''; };
+  const alphaOf = v => { const m = (v>>>24)&255; return m===2 ? Math.max(0.1, (v&255)/255) : m===1 ? 'B' : null; };      // null：レイヤーに従う、'B'：ブロックに従う
   function common(r){
     if(r.p) return r.p;
-    const p = {al:1, L:'0', col:null, tc:null, lt:null, lts:1, ps:0, ex:null, inv:0, lw:null};
+    const p = {al:null, L:'0', col:null, tc:null, lt:null, lts:1, ps:0, ex:null, inv:0, lw:null};
     let ex=null;
     for(let k=r.s;k<r.e;k++){
       switch(C[k]){
@@ -178,7 +179,7 @@ async function parseDXF(tok, info, ctl){
         case 62: p.col = num(k)|0; break;
         case 420: p.tc = num(k)|0; break;
         case 6: p.lt = str(k); break;
-        case 440: { const v = num(k)|0; if(((v>>>24)&255)===2) p.al = Math.max(0.1, (v&255)/255); break; }     // 透明度（薄くなりすぎて見落とさないよう、10%までに制限）
+        case 440: { const v = num(k)|0; p.al = alphaOf(v); break; }     // 透明度（薄くなりすぎて見落とさないよう、10%までに制限）
         case 48: p.lts = num(k)||1; break;
         case 67: p.ps = num(k)|0; break;
         case 60: p.inv = num(k)|0; break;
@@ -209,7 +210,7 @@ async function parseDXF(tok, info, ctl){
             if(r.t==='STYLE'){
               let nm=null, fl=0, obl=0, font='', big='', fam='';
               for(let k=r.s;k<r.e;k++){ const c=C[k]; if(c===2) nm=str(k); else if(c===70) fl=num(k)|0; else if(c===50) obl=num(k)||0; else if(c===3) font=str(k); else if(c===4) big=str(k); else if(c===1000) fam=str(k); }
-              if(nm!==null) styles.set(nm.toUpperCase(), {vert: !!(fl&4), obl: obl*Math.PI/180, serif: /min|明朝|serif|roman|times|ｍｉｎ|mincho/i.test(font+' '+big+' '+fam)});
+              if(nm!==null) styles.set(nm.toUpperCase(), {shx: /\.shx$/i.test(font.trim()) || !!big.trim() || (!!font.trim() && !/\./.test(font) && !fam), vert: !!(fl&4), obl: obl*Math.PI/180, serif: /min|明朝|serif|roman|times|ｍｉｎ|mincho/i.test(font+' '+big+' '+fam)});
             } else {
               let h=null, nm=null; for(let k=r.s;k<r.e;k++){ if(C[k]===5 && h===null) h=str(k).toUpperCase(); else if(C[k]===2 && nm===null) nm=str(k); }
               if(h && nm) brec.set(h, nm);
@@ -217,10 +218,10 @@ async function parseDXF(tok, info, ctl){
           } else if(C[i]===0 && (str(i)==='LAYER' || str(i)==='LTYPE')){
             const r = readRec(i), t=r.t; i = r.e;
             if(t==='LAYER'){
-              let nm=null, col=7, fl=0, lt='CONTINUOUS', tc=null, lw=-3; const lh = handleOf(r);
+              let nm=null, col=7, fl=0, lt='CONTINUOUS', tc=null, lw=-3, al=1, xa=false; const lh = handleOf(r);
               for(let k=r.s;k<r.e;k++){ const c=C[k];
-                if(c===2) nm=str(k); else if(c===62) col=num(k)|0; else if(c===70) fl=num(k)|0; else if(c===6) lt=str(k); else if(c===420) tc=num(k)|0; else if(c===370) lw=num(k)|0; }
-              if(nm!==null){ layers.set(nm, {col, fl, lt, tc, lw}); if(lh) layH.set(lh, nm); }
+                if(c===2) nm=str(k); else if(c===62) col=num(k)|0; else if(c===70) fl=num(k)|0; else if(c===6) lt=str(k); else if(c===420) tc=num(k)|0; else if(c===370) lw=num(k)|0; else if(c===1001) xa=str(k).toUpperCase()==='ACCMTRANSPARENCY'; else if(c===1071 && xa){ const a=alphaOf(num(k)|0); if(typeof a==='number') al=a; } }
+              if(nm!==null){ layers.set(nm, {col, fl, lt, tc, lw, al}); if(lh) layH.set(lh, nm); }
             } else {
               let nm=null; const pat=[];
               for(let k=r.s;k<r.e;k++){ if(C[k]===2) nm=str(k); else if(C[k]===49) pat.push(num(k)); else if(C[k]===74 && (num(k)|0)) pat.cx = true; }
@@ -303,7 +304,7 @@ async function parseDXF(tok, info, ctl){
 
   const H1 = k => hdr[k] ? hdr[k][0] : undefined;
   info.acadver = H1('$ACADVER') || '';
-  info.insunits = hdr['$INSUNITS'] ? parseInt(H1('$INSUNITS')) : null;
+  info.insunits = hdr['$INSUNITS'] ? (/^\s*\d+\s*$/.test(H1('$INSUNITS')) ? parseInt(H1('$INSUNITS')) : (pdiag.push(['warn','図面の単位（$INSUNITS）を読み取れません。単位を確認してください']), null)) : null;
   info.blocks = blocks.size;
   const LTSCALE = parseFloat(H1('$LTSCALE')) || 1;
 
@@ -317,7 +318,7 @@ async function parseDXF(tok, info, ctl){
         const d = layers.get(name), col = d ? d.col : 7;
         L = B.layer(name, colOf(col, d&&d.tc), d ? (col >= 0 && !(d.fl & 1)) : true);
         L.lt = d ? (d.lt||'CONTINUOUS').toUpperCase() : 'CONTINUOUS';
-        L.lw = d ? d.lw : -3;
+        L.lw = d ? d.lw : -3; L.al = d ? d.al : 1;
         LInfo.set(key, L);
       }
       return L;
@@ -348,7 +349,7 @@ async function parseDXF(tok, info, ctl){
       return [Ax[0],Ax[1],Ay[0],Ay[1],(z||0)*N[0],(z||0)*N[1]];
     }
     const MAX_DEPTH = 16;
-    let budget = 2e6, depthHit = 0, errCount = 0, missing = new Map(), xrefs = new Map(), hatchSimple = 0, mlineCnt = 0, infinite = 0, hatchErr = 0, arrayCut = 0, dimSimple = 0, tiltIns = 0, vpCnt = 0, vpSkip = 0, vpShape = 0, fmtCnt = 0, islandSel = 0, clipCnt = 0, clipBad = 0, fitCnt = 0, hatchMany = 0, vpF = null;
+    let budget = 2e6, depthHit = 0, errCount = 0, missing = new Map(), xrefs = new Map(), hatchSimple = 0, mlineCnt = 0, infinite = 0, hatchErr = 0, arrayCut = 0, dimSimple = 0, tiltIns = 0, vpCnt = 0, vpSkip = 0, vpShape = 0, fmtCnt = 0, shxCnt = 0, islandSel = 0, clipCnt = 0, clipBad = 0, fitCnt = 0, hatchMany = 0, vpF = null;
     const short = new Map(), lack = t => short.set(t, (short.get(t)||0)+1);   // 宣言された数と実データが合わない図形
     const DIMTXT = (parseFloat(H1('$DIMTXT'))||2.5) * (parseFloat(H1('$DIMSCALE'))||1);
     const BENIGN = new Set(['SEQEND','ENDBLK','LIGHT','SUN','CAMERA','VERTEX']);
@@ -363,16 +364,18 @@ async function parseDXF(tok, info, ctl){
       else if(p.col == null || p.col === 256) c = L.color;
       else if(p.col === 0) c = ctx.c || '#ffffff';
       else c = ACI[Math.abs(p.col)] || '#ffffff';
-      if(p.al < 1) c = c.split('@')[0]+'@'+p.al.toFixed(2);
+      const al = p.al == null ? L.al : p.al === 'B' ? (ctx.al == null ? 1 : ctx.al) : p.al;
+      if(al < 1) c = c.split('@')[0]+'@'+al.toFixed(2);
       let lt = p.lt ? p.lt.toUpperCase() : 'BYLAYER';
       if(lt === 'BYLAYER') lt = L.lt; else if(lt === 'BYBLOCK') lt = ctx.lt || 'CONTINUOUS';
       let lw = p.lw == null ? -1 : p.lw;
       if(lw === -1) lw = L.lw; else if(lw === -2) lw = ctx.lw == null ? -3 : ctx.lw;
       const lwmm = lw > 25 ? lw/100 : 0;
-      return {L, c, lt, d: dashKey(lt, p.lts), lw: lwmm, lwRaw: lw};
+      return {L, c, lt, d: dashKey(lt, p.lts), lw: lwmm, lwRaw: lw, al};
     }
     function styleOf(r){ const nm = (gs(r,7,'STANDARD')||'STANDARD').trim().toUpperCase(); return styles.get(nm) || {}; }
     function emitText(E, c, M, x, y, h, rot, lines, ha, va, wf, mirror, wrapW, mtext, st){
+      if(st && st.shx) shxCnt++;
       const wx = M[0]*x+M[2]*y+M[4], wy = M[1]*x+M[3]*y+M[5];
       const ux = Math.cos(rot), uy = Math.sin(rot);
       const dxw = M[0]*ux+M[2]*uy, dyw = M[1]*ux+M[3]*uy, pxw = -M[0]*uy+M[2]*ux, pyw = -M[1]*uy+M[3]*ux;
@@ -396,7 +399,7 @@ async function parseDXF(tok, info, ctl){
       for(const j of jobs){
         if(j.depth >= MAX_DEPTH){ depthHit++; continue; }
         const own = B.owner, bk = B.blk, cl0 = B.clip; if(j.clip != null) B.clip = j.clip; B.owner = own.concat([j.R.L]); B.blk = bk.concat([j.nm.startsWith('*') ? '('+j.nm+')' : j.nm]);
-        const ctx2 = {L:j.R.L, c:j.R.c, lt:j.R.lt, lw:j.R.lwRaw};
+        const ctx2 = {L:j.R.L, c:j.R.c, lt:j.R.lt, lw:j.R.lwRaw, al:j.R.al};
         if(budget < 0){ B.owner = own; B.blk = bk; B.clip = cl0; break; }
         try { for(const e of j.blk.ents){ if(budget < 0) break; try { await emitA(e, j.Mi, ctx2, j.depth+1, prog); } catch(x){ if(x instanceof Cancelled) throw x; errCount++; console.warn('entity error', e.t, x); }
             if(ctl.due()) await ctl.step(prog, '図形を展開中…'); } }
@@ -420,7 +423,7 @@ async function parseDXF(tok, info, ctl){
       if(depth >= MAX_DEPTH){ depthHit++; return; }
       const cl0 = B.clip; if(clip != null) B.clip = clip;
       B.owner.push(R.L); B.blk.push(nm.startsWith('*') ? '('+nm+')' : nm);
-      const ctx2 = {L:R.L, c:R.c, lt:R.lt, lw:R.lwRaw};
+      const ctx2 = {L:R.L, c:R.c, lt:R.lt, lw:R.lwRaw, al:R.al};
       try { for(const e of blk.ents){ if(budget < 0) break; emit(e, Mi, ctx2, depth+1); } }
       finally { B.owner.pop(); B.blk.pop(); B.clip = cl0; }
     }
@@ -465,7 +468,7 @@ async function parseDXF(tok, info, ctl){
       if(t==='ELLIPSE' && !(Math.hypot(gv(r,11,0),gv(r,21,0),gv(r,31,0)) > 0)) return false;
       if(t==='POLYLINE'){ for(const q of r.verts||[]){ if(((gv(q,70,0)|0)&192)===128) continue; const g=fields(q); if(g[10]===undefined || g[20]===undefined || !Number.isFinite(gv(q,10,NaN)) || !Number.isFinite(gv(q,20,NaN))) return false; } }
       if(t==='SPLINE' || t==='LEADER' || t==='MLINE'){ const z={}; for(let k=r.s;k<r.e;k++) z[C[k]]=(z[C[k]]||0)+1; for(const c of [10,11]) if((z[c]||0)!==(z[c+10]||0)) return false; }
-      if(t==='LWPOLYLINE'){ let a=0,b=0; for(let k=r.s;k<r.e;k++){ if(C[k]===10) a++; else if(C[k]===20) b++; } if(a!==b || a<1) return false; }
+      if(t==='LWPOLYLINE'){ let a=0,b=0; for(let k=r.s;k<r.e;k++){ if(C[k]===10){ if(a!==b) return false; a++; } else if(C[k]===20) b++; } if(a!==b || a<1) return false; }
       return true;
     }
     /* 宣言された頂点数などと、実際に入っているデータの数を照合 */
@@ -614,7 +617,7 @@ async function parseDXF(tok, info, ctl){
         }
         case 'MTEXT': {
           let s=''; for(let k=r.s;k<r.e;k++){ if(C[k]===3) s+=V[k]; } s += gs(r,1,'');
-          if(/\\[HCcfFWTAQ][^;]*;/.test(s.replace(/^\{?(\\[fF][^;]*;)/,''))) fmtCnt++;
+          if(/\\[HCcfFWTAQ][^;]*;/.test(s.replace(/^\{?(\\[fF][^;]*;)/, m=>/\|[bi]1/i.test(m) ? m : ''))) fmtCnt++;
           s = stripMText(s); if(!s.trim()) break;
           const x=gv(r,10,0), y=gv(r,20,0), h=gv(r,40,1), att=gv(r,71,1)|0, wid=gv(r,41,0);
           const f = fields(r); let rot = gv(r,50,0)*Math.PI/180;
@@ -870,6 +873,7 @@ async function parseDXF(tok, info, ctl){
       if(vpSkip) B.warn('warn', `斜めから見た・情報の足りないビューポート ${vpSkip}枚の中身は表示していません`); }
     if(cxLt.size) B.warn('simp', `文字・記号入りの線種（${[...cxLt].slice(0,5).join('、')}）は、記号を省いた破線で表示しています`);
     if(tiltIns) B.warn('warn', `傾いた座標系で挿入されたブロック ${tiltIns}件は、ブロック内の高さを考慮せずに投影しています。位置を確認してください`);
+    if(shxCnt) B.warn('info', `CAD専用の文字（SHXフォント）を使った文字 ${shxCnt}件は、別の書体で表示しています。文字の幅や、ほかの図形との重なり方が元の図面と少し違います（内容と基準の位置は同じ）`);
     if(fmtCnt) B.warn('simp', `複数行文字 ${fmtCnt}件は、文字ごとの大きさ・色・書体の違いを簡略にして表示しています`);
     if(islandSel) B.warn('info', `島の扱いが「外側のみ」「無視」のハッチ ${islandSel}件は、その設定どおりの範囲で塗り・面積を計算しています`);
     if(badNum) B.warn('err', `数値として読めない値が ${badNum}箇所ありました。該当する図形は正しく表示されていない可能性があります`);

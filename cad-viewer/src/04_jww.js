@@ -52,14 +52,14 @@ async function parseJWW(buf, info, ctl){
   const sen = () => { const b=base(); return {k:'sen', b, x1:f64(), y1:f64(), x2:f64(), y2:f64()}; };
   const ten = () => { const b=base(); const o={k:'ten', b, x:f64(), y:f64(), kari:u32()}; if(b.ps===100){ o.code=u32(); o.ang=f64(); o.sc=f64(); } return o; };
   const moji = () => { const b=base(); return {k:'moji', b, x1:f64(), y1:f64(), x2:f64(), y2:f64(), shu:u32(), sx:f64(), sy:f64(), sp:f64(), ang:f64(), font:str(), s:str()}; };
-  let lazy = false, nulls = 0;
+  let lazy = false, nulls = 0, refs = 0;
   function readObj(){
     const tag = u16(); let j;
     if(tag===0){ nulls++; return null; }
     if(tag===0xFFFF){ u16(); const len=u16(); need(len); const nm=new TextDecoder('latin1').decode(u8.subarray(p,p+len)); p+=len; classMap.set(mapIdx, nm); j=mapIdx; mapIdx++; }
     else if(tag===0x7FFF){ j = u32() & 0x7FFFFFFF; }
     else if(tag & 0x8000){ j = tag & 0x7FFF; }
-    else return null;
+    else { refs++; return null; }
     const cls = classMap.get(j); if(!cls) throw new Error('クラス情報が不正です');
     mapIdx++;
     switch(cls){
@@ -100,6 +100,7 @@ async function parseJWW(buf, info, ctl){
 
   if(badStr) diag.push(['warn', `読み取れない文字を含む文字列が ${badStr}件あります（「�」と表示）。地番などの文字が欠けている可能性があります。元の図面と見比べて確認してください`]);
   if(ver < 700 && u8.length - p > 0 && !diag.some(d=>d[0]==='err')) diag.push(['info', `図形データの後ろに、このソフトでは解釈しないデータが ${u8.length-p}バイトあります`]);
+  if(refs) diag.push(['err', `読み取れない形で記録された図形が ${refs}件あります。図面の一部が欠けています`]);
   if(nulls) diag.push(['err', `中身の無い図形データが ${nulls}件あります。図面の一部が欠けているおそれがあります`]);
   async function build(space, B, ctl){
     for(const [lv,m] of diag) B.warn(lv,m);
@@ -126,9 +127,9 @@ async function parseJWW(buf, info, ctl){
       if(pc>100) return SXF_COLORS[pc-100] || '#ffffff';
       return JW_COLORS[pc] || '#ffffff';
     };
-    const dashOf = ps => { const pat = JW_DASH[ps]; return pat ? B.dash('JW'+ps, pat) : ''; };
+    const dashOf = ps => { const pat = JW_DASH[ps]; if(!pat && ps!==1 && ps<100) ltUnk.add(ps); return pat ? B.dash('JW'+ps, pat) : ''; };
     const NAMES = {sen:'線',enko:'円弧',ten:'点',moji:'文字',solid:'ソリッド',sunpou:'寸法',block:'ブロック'};
-    let circSolid = 0, ptSym = 0, missingBlk = 0, depthHit = 0, errCnt = 0, budget = 2e6;
+    const ltUnk = new Set(); let circSolid = 0, ptSym = 0, missingBlk = 0, depthHit = 0, errCnt = 0, budget = 2e6;
     const bad = new Map(), fin = (...a) => a.every(v=>Number.isFinite(v) && Math.abs(v) < 1e12);
     /* 値の範囲の検証（DXFと同じ考え方）。満たさない図形は表示せず、読込異常として件数を示す */
     function valid(e){
@@ -217,6 +218,7 @@ async function parseJWW(buf, info, ctl){
     }
     if(bad.size) B.warn('err', `値の範囲が不正な図形 ${[...bad.values()].reduce((a,b)=>a+b,0)}件（${[...bad].map(([t,n])=>t+':'+n).join('、')}）を表示から除外しました`);
     if(budget < 0) B.warn('err', '図形数が上限（200万）を超えたため、途中までしか表示していません');
+    if(ltUnk.size) B.warn('simp', `このソフトで対応していない線種（番号 ${[...ltUnk].sort((a,b)=>a-b).join('、')}）は、実線で表示しています`);
     if(ptSym) B.warn('simp', `特殊な記号の点 ${ptSym}個は、通常の点で表示しています（位置は正しい値です）`);
     if(circSolid) B.warn('warn', `円・扇形の塗り（円ソリッド）${circSolid}件は未対応のため、表示していません`);
     if(missingBlk) B.warn('warn', `定義の見つからないブロック ${missingBlk}件は表示していません`);

@@ -31,10 +31,12 @@ function updateMbar(){
   else if(m==='perp'){ t += MEAS.perpA ? '次に、距離を測りたい線・円弧をクリック' : 'クリックで起点を指定'; showBtns(false, !!MEAS.perpA); }
   else if(m==='pick'){ t += '線・図形をクリックすると情報を表示（重なっている場合は同じ場所を再クリックで切替）'; showBtns(false,false); }
   else if(m==='calib'){ t += MEAS.pts.length ? '2点目をクリック' : '長さのわかっている2点の1点目をクリック'; showBtns(false, MEAS.pts.length>0); }
-  if(SNAP_FAR && ['dist','area','perp','calib'].includes(m)) t += '<br><span style="color:var(--warn)">⚠ 縮小しすぎているため、線に吸着できません。拡大してから点を取ってください</span>';
+  if(SNAP_FAR && ['dist','area','perp','calib'].includes(m)) t += '<br><span style="color:var(--warn)">⚠ 線が多すぎるため、吸着できない線があります。拡大してから点を取ってください</span>';
   if(fb.block && MEAS.pts.length) t += '<br><span style="color:var(--err)">⛔ '+escapeHtml(fb.block)+'</span>';
   $('mbarText').innerHTML = t; $('mbExtW').style.display = m==='perp' ? '' : 'none';
 }
+/* 点を取った図形（交点なら両方）のどれかが、いま非表示か */
+function ptHiddenNow(p){ return [p.e, p.e2].some(e => e>=0 && DOC.ents[e] && !DOC.ents[e].P.vis); }
 /* 点 p が載っている円弧・曲線（見えているもの）。点ごとに1回だけ調べる */
 function curvesAt(p){
   if(p._on) return p._on; const eps = DOC.snap.idx.cs*1e-3, t0 = posTol(p.x, p.y), on = [];      // 許容差は、曲線の大きさの100万分の1まで
@@ -95,8 +97,9 @@ function addResult(type, pts, extra){
   const r = Object.assign(baseRecord(type, fb), {src:pts, pts:pts.map(p=>({x:p.x,y:p.y,g:p.g,k:p.k})), rings:null}, extra||{});
   r.snaps = pts.map(p=>p.k!=null && p.k>=0 ? SNAP_NAMES[p.k] : 'クリック位置');
   r.accuracy = pts.some(p=>p.approx) ? '近似（曲線スナップ）' : pts.every(p=>p.k!=null && p.k>=0) ? 'スナップ点' : 'クリック位置を含む';
-  if(pts.some(p=>p.e>=0 && DOC.ents[p.e] && !DOC.ents[p.e].P.vis)){ r.cau = true; r.warn.push('点を取った図形が、確定した時点では非表示になっています'); }
-  if(pts.some(p=>p.dim)) r.warn.push('寸法線・補助線の上の点を使っています（実際の境界や道路の線とは限りません）');
+  if(pts.some(ptHiddenNow)){ r.cau = true; r.warn.push('点を取った図形が、確定した時点では非表示になっています'); }
+  if(pts.some(p=>p.dim)){ r.cau = true; r.warn.push('寸法線・補助線の上の点を使っています（実際の境界や道路の線とは限りません）'); }
+  if(pts.some(p=>!(p.k>=0))){ r.cau = true; r.warn.push('図形に吸着していないクリック位置を使っているため、概算値です'); }
   if(pts.some(p=>p.approx)) r.warn.push('近似した曲線（折れ線化、または通過点を結んで補った曲線）の上の点を使っているため、近似値です');
   if(type==='area'){
     const flat=[]; for(const p of pts) flat.push(p.x,p.y);
@@ -194,7 +197,7 @@ function drawMeasure(){
     else if(sn.k===7){ ctx.beginPath(); ctx.moveTo(X-r,Y-r); ctx.lineTo(X+r,Y-r); ctx.lineTo(X-r,Y+r); ctx.lineTo(X+r,Y+r); ctx.stroke(); }
     else ctx.strokeRect(X-r,Y-r,2*r,2*r);
     ctx.font = (11*dpr)+'px "Segoe UI","Meiryo",sans-serif'; ctx.textBaseline='top';
-    const mix = mixScales((sn.es||[]).map(gOfEnt)); const s = SNAP_NAMES[sn.k] + (sn.approx ? '（近似）' : '') + (isDim(sn.e) ? '（寸法の線）' : '') + (mix.length ? '　⚠ '+mix.map(x=>'1/'+fmtScale(x)).join('と')+'の図形が重なっています' : ''); const w = ctx.measureText(s).width+8*dpr;
+    const mix = mixScales((sn.es||[]).map(gOfEnt)); const s = SNAP_NAMES[sn.k] + (sn.approx ? '（近似）' : '') + (isDim(sn.e) ? '（寸法の線）' : '') + (sn.e>=0 && DOC.layers.length>1 ? '｜'+(z=>[...z].length>16 ? [...z].slice(0,15).join('')+'…' : z)(DOC.ents[sn.e].P.leaf.label) : '') + (mix.length ? '　⚠ '+mix.map(x=>'1/'+fmtScale(x)).join('と')+'の図形が重なっています' : ''); const w = ctx.measureText(s).width+8*dpr;
     ctx.fillStyle='rgba(0,0,0,.75)'; ctx.fillRect(X+9*dpr, Y+8*dpr, w, 16*dpr); ctx.fillStyle=mix.length?'#ffb3b3':'#36e07a'; ctx.fillText(s, X+13*dpr, Y+10*dpr);
   }
 }
@@ -255,6 +258,8 @@ function showEntityInfo(id, cand){
     if(E.guess) r.warn.push('通過点を滑らかに結んだ曲線での値です');
     if(E.curve && !okv) r.warn.push('曲線を折れ線で近似した値です');
     if(type==='earea') for(const w of issues){ r.warn.push(w+(isHardIssue(w)?'。面積は正しくない可能性があります':'')); if(isHardIssue(w)) r.ref = r.refB = true; }
+    if(!E.P.vis){ r.cau = true; r.warn.push('記録した時点で、この図形は非表示になっています'); }
+    if(isDim(id)){ r.cau = true; r.warn.push('寸法の線です（実際の境界や道路の線とは限りません）'); }
     const src = E.rings ? E.rings.map(x=>({p:x})) : rings;
     r.rings = src.map(x=>Array.from(x.p));
     r.arcs = entArcs(E);

@@ -18,3 +18,26 @@ jobs:
       - run: python tests/run_tests.py
       - run: python tests/compare_ezdxf.py 1
       - run: python tests/compare_ezdxf.py 2
+  windows-edge:      # 実際の利用環境（Windows＋Edge）
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults: { run: { working-directory: cad-viewer } }
+    env:
+      PYTHONUTF8: '1'
+      CHROME_PATH: 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install playwright==1.63.0 ezdxf==1.4.5
+      - run: python tests/run_tests.py
+      - run: python tests/compare_ezdxf.py 1
+      - name: 起動用BAT（起動できること・このPCの中だけで待ち受けること）
+        shell: pwsh
+        run: |
+          Start-Process cmd -ArgumentList '/c','start_cad_viewer.bat' -WorkingDirectory (Get-Location)
+          Start-Sleep 8
+          $r = Invoke-WebRequest http://localhost:8766/index.html -UseBasicParsing
+          $a = (Get-NetTCPConnection -LocalPort 8766 -State Listen).LocalAddress
+          "status=$($r.StatusCode) listen=$a"
+          if($r.StatusCode -ne 200 -or "$a" -ne '127.0.0.1'){ exit 1 }

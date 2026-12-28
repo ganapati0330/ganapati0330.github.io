@@ -312,3 +312,17 @@ m.add_blockref('幅',(100,0),dxfattribs={'xscale':4,'yscale':1}); m.add_blockref
 h = m.add_hatch(color=1, dxfattribs={'layer':'透明'}); h.paths.add_polyline_path([(300,0),(320,0),(320,20),(300,20)]); h.transparency = 0.5
 d.saveas('data/t_v172.dxf')
 print('ok v1.72')
+
+# ===== v1.73 で追加したテスト図面 =====
+for a in ('mixed','objref'): subprocess.check_call([sys.executable, 'gen_jww.py', a])
+d = ezdxf.new('R2010'); d.header['$INSUNITS'] = 6; m = d.modelspace(); d.layers.add('縦'); d.layers.add('横'); d.layers.add('ＡＢＣ１'); la = d.layers.add('透明80'); la.transparency = 0.8
+for _ in range(450): m.add_line((-10,0),(10,0),dxfattribs={'layer':'横'})                       # 同じ位置に450本
+m.add_line((0,-10),(0,10),dxfattribs={'layer':'縦'})
+h = m.add_hatch(color=1, dxfattribs={'layer':'透明80'}); h.paths.add_polyline_path([(100,0),(120,0),(120,20),(100,20)]); h.dxf.discard('transparency')
+b = d.blocks.new('透'); h = b.add_hatch(color=1); h.paths.add_polyline_path([(0,0),(20,0),(20,20),(0,20)]); h.dxf.transparency = 0x01000000; i = m.add_blockref('透',(200,0)); i.transparency = 0.5
+dm = m.add_linear_dim(base=(0,50),p1=(0,40),p2=(30,40)); dm.render(); m.add_line((0,60),(1,60),dxfattribs={'layer':'ＡＢＣ１'})
+d.styles.add('SHX',font='romans.shx').dxf.bigfont='extfont2.shx'; m.add_text('地番',height=2,dxfattribs={'style':'SHX','insert':(50,-20)})
+d.saveas('data/t_v173.dxf')
+raw('t_vorder.dxf', '0\nLWPOLYLINE\n8\n0\n90\n4\n70\n1\n10\n0\n10\n10\n20\n0\n20\n0\n10\n10\n20\n10\n10\n0\n20\n10\n')
+b = open('data/t_uplus.dxf','rb').read().replace(b'$INSUNITS\n70\n6', b'$INSUNITS\n70\n6oops'); assert b'6oops' in b; open('data/t_badunit.dxf','wb').write(b)
+print('ok v1.73')

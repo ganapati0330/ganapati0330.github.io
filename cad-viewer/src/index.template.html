@@ -4,10 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="cad-viewer-cdn" content="ask"><!-- deny にすると、外部サイトからの読込を利用者が許可できなくなります -->
-<title>CADビューア v1.72</title>
+<title>CADビューア v1.73</title>
 <!--
   CADビューア（DXF / DWG / JWW 閲覧・計測ツール）単一HTML
   ─ 変更履歴 ─
+  v1.73 (2026-12-28) 外部レビューの指摘への対応
+    ・起動用BAT：このPCの中からだけ接続できるように限定（同じネットワークのほかのPCから見えないように）
+    ・吸着していない点、寸法線の上の点、非表示の図形を使った計測は「要確認」に（交点は両方の図形を確認。離隔も対象）
+    ・同じ位置に線が何百本も重なっていても、交点に吸着できるように
+    ・JWW：縮尺が混在する図面では、図面全体の実寸を示さない。読み取れない図形・対応していない線種を通知
+    ・DXF：レイヤー・ブロックの透明度、頂点の並びの誤り・単位の誤りの検出、CAD専用フォントの置き換えを通知
+    ・レイヤーの絞り込みで全角・半角を区別しない。見えなくなった図形の情報は閉じる
   v1.72 (2026-12-28) 外部レビューの指摘への対応
     ・単位・縮尺を変えたとき、図形情報に表示中の長さ・面積も計算し直す
     ・スナップ：距離と種類の両方で選ぶ（交点を正確に指したとき、離れた点に吸着しない）。図面の設定で見えない点は対象外。
@@ -127,7 +134,7 @@
 <body>
 <div id="tb">
   <button id="bSide" title="サイドバーの表示／非表示">☰</button>
-  <span class="ttl">CADビューア <span style="color:var(--tx2);font-weight:400">v1.72</span></span>
+  <span class="ttl">CADビューア <span style="color:var(--tx2);font-weight:400">v1.73</span></span>
   <button id="bOpen" title="DXF / DWG / JWW を開く（ドラッグ＆ドロップでも可）">📂 開く</button>
   <input id="file" type="file" accept=".dxf,.dwg,.jww,.jwc" style="display:none">
   <div class="sep"></div>

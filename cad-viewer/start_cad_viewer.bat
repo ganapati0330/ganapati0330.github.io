@@ -35,5 +35,9 @@ echo.
 echo  Keep this window OPEN while using the app.
 echo  Close it (or press Ctrl+C) to stop the server.
 echo.
-start "" http://localhost:8766/index.html
-%PY% -m http.server 8766
+rem  --bind 127.0.0.1 : this PC only (not visible from other PCs on the network)
+start "" /min cmd /c "ping -n 3 127.0.0.1 >nul & start http://localhost:8766/index.html"
+%PY% -m http.server 8766 --bind 127.0.0.1
+echo.
+echo  The server has stopped. If port 8766 is already in use, close the other window and try again.
+pause

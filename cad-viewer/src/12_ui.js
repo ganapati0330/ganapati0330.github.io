@@ -20,7 +20,7 @@ window.addEventListener('mousemove', ev => {
 cv.addEventListener('mouseleave', ()=>{ if(!drag){ MEAS.snap=null; MEAS.hover=null; redraw(); } });
 function snappedPoint(X, Y){
   const sn = findSnap(X,Y);
-  if(sn) return {x:sn.x, y:sn.y, g:gOfEnt(sn.e), g2:gOfEnt(sn.e2), gs:(sn.es||[]).map(gOfEnt), k:sn.k, approx:sn.approx, dim:isDim(sn.e), e:sn.e};
+  if(sn) return {x:sn.x, y:sn.y, g:gOfEnt(sn.e), g2:gOfEnt(sn.e2), gs:(sn.es||[]).map(gOfEnt), k:sn.k, approx:sn.approx, dim:isDim(sn.e), e:sn.e, e2:sn.e2};
   return rawPoint(X,Y);
 }
 /* スナップしないときの点。JWWは、そこにある図形のグループの縮尺を使う */
@@ -30,7 +30,7 @@ function updateCursor(X,Y){
   const m = MEAS.mode, active = m && m!=='pick' && !(drag&&drag.moved);
   const sn = active ? findSnap(X,Y) : null;
   MEAS.snap = sn;
-  const w = sn ? {x:sn.x, y:sn.y, g:gOfEnt(sn.e), g2:gOfEnt(sn.e2), gs:(sn.es||[]).map(gOfEnt), k:sn.k, approx:sn.approx, dim:isDim(sn.e), e:sn.e} : rawPoint(X,Y);
+  const w = sn ? {x:sn.x, y:sn.y, g:gOfEnt(sn.e), g2:gOfEnt(sn.e2), gs:(sn.es||[]).map(gOfEnt), k:sn.k, approx:sn.approx, dim:isDim(sn.e), e:sn.e, e2:sn.e2} : rawPoint(X,Y);
   MEAS.hover = active ? w : null;
   if(m==='perp' && MEAS.perpA){ MEAS.perpHover = perpFoot(X,Y); MEAS.snap = null; }
   const cf = coordFactorAt(w.g>=0 ? w.g : -1), mix = mixScales(w.gs);
@@ -56,7 +56,7 @@ function perpFoot(X, Y){
   const eid = best.C ? best.C.e : best.L.e, guess = !!DOC.ents[eid].guess, on = best.C ? arcNearest(best.C.A, wx, wy) : (q=>[q.x,q.y])(segNear(best.L.s, wx, wy));
   const fin = F => { if(!F) return null;
     if(!F.ext && covered(DOC.ents[eid], F.x, F.y)){ MEAS.perpWhy = '一番近い点が、ワイプアウトや切り抜きで隠れた部分にあるため測れません。見えている端点・線上の点を使い、「距離」で測ってください'; return null; }
-    F.k = 8; if(guess) F.approx = true;
+    F.k = 8; F.e = eid; F.dim = isDim(eid); if(guess) F.approx = true;
     if(DOC.jw){ const es = overlapEnts(on[0], on[1]); if(!F.ext) for(const e of overlapEnts(F.x, F.y)) es.add(e); F.gs = [...es].map(gOfEnt); }
     return F; };
   if(best.C){

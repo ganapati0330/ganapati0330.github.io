@@ -12,9 +12,10 @@ function updatePathVis(){ if(!DOC) return;
 const layerListed = L => !DOC.jw || L.count > 0 || L.bb[2] >= L.bb[0];
 function setSolo(L){ SOLO = L; updatePathVis(); buildLayerPanel(); redraw(); renderSearch();
   if(L) flashTip('「'+L.label+'」だけを表示しています（ブロック内の図形を含む）。「単独表示を解除」で元の表示に戻ります'); }
-function layersChanged(){ updatePathVis(); if(MEAS.pts.some(p=>p.e>=0 && !DOC.ents[p.e].P.vis)) flashTip('計測中の点を取った図形が非表示になりました。確定すると「要確認」になります', 6000); if(DOC) store.set(DOC.stateKey, {hidden: DOC.layers.filter(L=>!L.vis).map(L=>L.name)}); redraw(); renderSearch(); }
+function layersChanged(){ updatePathVis(); if(DOC && MEAS.pick!=null && DOC.ents[MEAS.pick] && !DOC.ents[MEAS.pick].P.vis){ MEAS.pick = null; $('einfo').style.display = 'none'; }     // 見えなくなった図形の情報は閉じる
+  if(DOC && MEAS.pts.concat(MEAS.perpA||[]).some(ptHiddenNow)) flashTip('計測中の点を取った図形が非表示になりました。確定すると「要確認」になります', 6000); if(DOC) store.set(DOC.stateKey, {hidden: DOC.layers.filter(L=>!L.vis).map(L=>L.name)}); redraw(); renderSearch(); }
 function buildLayerPanel(){
-  const box = $('layers'), flt = $('layerFilter').value.trim().toLowerCase();
+  const box = $('layers'), flt = $('layerFilter').value.trim().normalize('NFKC').toLowerCase();
   $('fltNote').style.display = flt ? 'block' : 'none';
   box.innerHTML = '';
   if(!DOC){ $('lyCount').textContent=''; return; }
@@ -23,7 +24,7 @@ function buildLayerPanel(){
   const nVis = list.filter(L=>L.vis).length;
   updateLyCount();
   const sb = $('soloBar'); sb.style.display = SOLO ? 'flex' : 'none'; if(SOLO) $('soloName').textContent = SOLO.label;
-  if(flt) list = list.filter(L => L.label.toLowerCase().includes(flt));
+  if(flt) list = list.filter(L => L.label.normalize('NFKC').toLowerCase().includes(flt));
   const frag = document.createDocumentFragment();
   let lastG = null;
   for(const L of list){
@@ -59,8 +60,8 @@ $('lyDel').onclick = () => { const n = $('lySet').value; if(!n) return; const o 
 function updateLyCount(){ if(!DOC) return; const list = DOC.layers.filter(layerListed); $('lyCount').textContent = SOLO ? '単独表示中 1 / '+list.length : list.filter(L=>L.vis).length+' / '+list.length+' 表示'; }
 function setAllLayers(fn){
   if(!DOC) return; SOLO = null;
-  const flt = $('layerFilter').value.trim().toLowerCase();
-  for(const L of DOC.layers){ if(!flt || L.label.toLowerCase().includes(flt)) L.vis = fn(L); }
+  const flt = $('layerFilter').value.trim().normalize('NFKC').toLowerCase();
+  for(const L of DOC.layers){ if(!flt || L.label.normalize('NFKC').toLowerCase().includes(flt)) L.vis = fn(L); }
   layersChanged(); buildLayerPanel();
   if(flt) flashTip('名前で絞り込んでいるレイヤーだけに適用しました（ほかのレイヤーはそのままです）', 4000);
 }
@@ -100,7 +101,9 @@ function renderInfo(){
   rows.push(['空間', ((LOAD.ctx&&LOAD.ctx.spaces)||[]).find(x=>x.key===D.space)?.name || 'モデル空間']);
   if(i.binary) rows.push(['DXF形式', 'バイナリDXF']);
   rows.push(['図形数', fmtNum(D.ents.length,0)+'（文字 '+fmtNum(D.texts.length,0)+'、点 '+fmtNum(D.points.length,0)+'）']);
-  rows.push(['範囲', fmtNum(w*f,2)+' m × '+fmtNum(h*f,2)+' m'+(D.unit.state==='guess'?'（単位未確認）':'')]);
+  const scs = D.jw && D.jw.mode==='auto' ? [...new Set(D.layers.filter(L=>L.bb[2]>=L.bb[0]).map(L=>jwGroupScale(L.gi)))].sort((a,b)=>a-b) : [];
+  if(scs.length>1) rows.push(['範囲', '図面上で '+fmtNum(w,1)+' mm × '+fmtNum(h,1)+' mm（縮尺が '+scs.map(x=>'1/'+fmtScale(x)).join('・')+' と混在しているため、実寸は示しません）']);
+  else rows.push(['範囲', fmtNum(w*f,2)+' m × '+fmtNum(h*f,2)+' m'+(D.unit.state==='guess'?'（単位未確認）':'')]);
   if(i.blocks) rows.push(['ブロック定義', i.blocks]);
   const ty = Object.entries(D.types).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]).map(e=>e[0]+':'+e[1]).join(', ');
   if(ty) rows.push(['内訳', ty]);

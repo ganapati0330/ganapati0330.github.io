@@ -75,6 +75,8 @@ if MODE=='block':       # グループ1（1/500）に配置したブロック。
     items=[lambda: sen(0,0,10,0,ly=0,gl=1), lambda: blk1(200,0)]
 if MODE=='dim': items=[lambda: dim1()]
 if MODE=='near': items=[lambda: sen(0,0,100000,0,ly=0,gl=0), lambda: sen(0,0.05,100000,0.05,ly=0,gl=1)]      # 0.05mm 離れた、縮尺の違う線
+if MODE=='mixed': items=[lambda: sen(0,0,100,0,ps=11,gl=0), lambda: sen(0,20,100,20,gl=1)]
+if MODE=='objref': items=[lambda: sen(0,0,100,0), lambda: (u16(1))]
 if MODE=='pen': items=[lambda: sen(0,0,100,0,pw=1), lambda: sen(0,20,100,20,pw=5), lambda: sen(0,40,100,40,pw=50), lambda: tensp(50,60), lambda: moji(0,80,40,80,6,6,0,'地番１－２')]
 def dim1():
     tag('CDataSunpou'); base(ly=0); sen_body(0,20,100,20,ly=0); moji_body(45,22,55,22,3,3,0,'10000',ly=0); u16(0); sen_body(0,0,0,20,ly=0); sen_body(100,0,100,20,ly=0)

@@ -2,7 +2,7 @@
 /* =====================================================================
    基本ユーティリティ
    ===================================================================== */
-const APP_VER = '1.72';
+const APP_VER = '1.73';
 const $ = id => document.getElementById(id);
 const FONT_FAMILY = '"MS Gothic","Meiryo","Yu Gothic",monospace';
 const FONT_SERIF = '"MS Mincho","Yu Mincho","Hiragino Mincho ProN",serif';

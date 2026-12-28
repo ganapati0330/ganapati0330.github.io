@@ -582,6 +582,22 @@ async def main():
         r = await ev("(()=>{ const D=__cad.DOC; __cad.setMode('dist'); const i=D.ents.findIndex(e=>e.t==='LINE'), q=[{x:0,y:0,g:-1,k:1,e:i},{x:10,y:0,g:-1,k:1,e:i}]; __cad.MEAS.pts=[q[0]]; const L=D.ents[i].P.leaf; L.vis=false; __cad.layersChanged(); const tip=document.body.textContent.includes('計測中の点を取った図形が非表示'); __cad.addResult('dist',q); const R=__cad.MEAS.results.at(-1); L.vis=true; __cad.layersChanged(); __cad.addResult('dist',q); const R2=__cad.MEAS.results.at(-1); __cad.setMode(null); return [tip, R.cau, R.warn.join('|'), R2.warn.join('|')]; })()")
         check('計測の途中で図形を非表示にしたら案内し、結果は要確認', r[0] and r[1] and '非表示' in r[2] and '非表示' not in r[3], r)
         r = await ev("T.load('t_jww_pen.jww').then(()=>[__cad.DOC.status, __cad.DOC.diag.map(d=>d.msg).join('|'), [...new Set(__cad.DOC.chunks.map(p=>p.lw))]])"); check('JWW：読み取れない文字・特殊な点を通知し、線幅を反映', r[0]=='partial' and '読み取れない文字' in r[1] and '特殊な記号の点 1個' in r[1] and sorted(r[2])==[0,0.5], r)
+        # ======== v1.73 追加テスト（外部レビュー） ========
+        await ev("T.load('t_v173.dxf')"); await ev("(()=>{ __cad.zoomTo([-15,-15,15,15]); __cad.draw(); })()")
+        r = await ev("T.snap(0,0,2,2)"); check('同じ位置に450本重なった線と、別の線の交点に吸着', r and r['k']==5 and near(r['x'],0,1e-9) and near(r['y'],0,1e-9), r)
+        r = await ev("""(()=>{ const [X,Y]=__cad.w2s(0,0), p=__cad.snappedPoint(X,Y), q={x:10,y:0,g:-1,k:1,e:p.e}; const out=[]; for(const n of ['縦','横']){ const L=__cad.DOC.layers.find(l=>l.name===n); L.vis=false; __cad.layersChanged(); __cad.addResult('dist',[p,Object.assign({},q,{e:-1})]); out.push(__cad.MEAS.results.at(-1).warn.join('|').includes('非表示')); L.vis=true; __cad.layersChanged(); } return out; })()"""); check('交点に吸着した後、どちらの図形を隠しても要確認', r==[True,True], r)
+        r = await ev("(()=>{ __cad.addResult('dist',[{x:0,y:0,g:-1,k:-1},{x:5,y:0,g:-1,k:1}]); const a=__cad.MEAS.results.at(-1); __cad.addResult('dist',[{x:0,y:0,g:-1,k:0},{x:5,y:0,g:-1,k:1}]); const b=__cad.MEAS.results.at(-1); return [a.cau, a.warn.join('|'), !!b.cau, __cad.measCsv().includes('要確認')]; })()"); check('吸着していない点を含む計測は「要確認」（CSVにも）、すべて吸着なら「計測値」', r[0] and '概算値' in r[1] and not r[2] and r[3], r)
+        r = await ev("(()=>{ const D=__cad.DOC; __cad.zoomTo([-5,35,35,55]); __cad.draw(); const M=__cad.MEAS; M.perpA={x:15,y:45,g:-1,k:0}; const [X,Y]=__cad.w2s(6,50), F=__cad.perpFoot(X,Y), A=M.perpA; M.perpA=null; if(!F) return null; __cad.addResult('perp',[A,F]); const R=M.results.at(-1); return [F.y, R.cau, R.warn.join('|')]; })()"); check('離隔：寸法線まで測ったら要確認', r and near(r[0],50,1e-6) and r[1] and '寸法線' in r[2], r)
+        r = await ev("(()=>{ const D=__cad.DOC, i=D.ents.findIndex(e=>e.P.leaf.name==='縦'), box=document.getElementById('einfo'); __cad.showEntityInfo(i,[i]); const a=box.style.display; const L=D.ents[i].P.leaf; L.vis=false; __cad.layersChanged(); const b=box.style.display; L.vis=true; __cad.layersChanged(); return [a,b]; })()"); check('図形を隠したら、その図形情報を閉じる', r==['block','none'], r)
+        await pg.fill('#layerFilter','abc1'); r = await ev("[...document.querySelectorAll('#layers .nm')].map(e=>e.textContent)"); await pg.fill('#layerFilter',''); check('レイヤーの絞り込みは全角・半角を区別しない', r==['ＡＢＣ１'], r)
+        out = []
+        for x in (110,210): await ev(f"__cad.zoomTo([{x}-15,-5,{x}+15,25]); __cad.draw()"); out.append(await ev(pxmax+f"({x},10,1)"))
+        check('透明度：レイヤーの設定（80%）、ブロックの設定（50%）に従う（画素検査）', out[0]<out[1]-30 and out[1]<330, out)
+        r = await ev("__cad.DOC.diag.map(d=>d.msg).join('|')"); check('CAD専用フォント（SHX）の置き換えを診断に表示', 'SHXフォント' in r, r)
+        r = await isolated('t_vorder.dxf'); check('ポリラインのX・Yの並びの誤り → 読込異常', r[0]=='err', r)
+        r = await ev("T.load('t_badunit.dxf').then(()=>[__cad.DOC.unit.state, __cad.DOC.status, __cad.DOC.diag.map(d=>d.msg).join('|')])"); check('単位の値が不正 → 単位未確認にして通知', r[0]=='guess' and r[1]=='partial' and 'INSUNITS' in r[2], r)
+        r = await ev("T.load('t_jww_mixed.jww').then(()=>[__cad.DOC.status, __cad.DOC.diag.map(d=>d.msg).join('|'), document.getElementById('infoPanel').textContent])"); check('JWW：縮尺の混在では全体の実寸を示さない・対応していない線種を通知', r[0]=='simple' and '番号 11' in r[1] and '1/100・1/500' in r[2] and '図面上で' in r[2], r)
+        r = await ev("T.load('t_jww_objref.jww').then(()=>[__cad.DOC.status, __cad.DOC.diag.map(d=>d.msg).join('|')])"); check('JWW：読み取れない形の図形があれば「読込異常」', r[0]=='err' and '読み取れない形' in r[1], r)
         check('ページのエラーなし', not errors, errors)
         await b.close()
     ng = [r for r in results if not r[1]]
