@@ -178,7 +178,7 @@ function n4Guest(i){const f=W3F(),g=N4GU[i];f['n4'+g.k]=1;if(n4GN()<3){w3Say(g.n
 function n4Fin(){const f=W3F();n4Pg([
   {t:'🌙 よるの えき',ic:W3KU,pic:'w3:e_promise',h:'さいごの きしゃが でて いった。ホームに、ふたりだけ。<br><br>クロネコは、ふたつの かけらを だした。フテ猫も、ふたつ だした。<br><br>クロネコ「なあ。<b>しまで、いっしょに くっつけようぜ</b>」<br>フテ猫「……うん」'},
   {t:'🌙 もうひとつ',ic:W3KU,h:'クロネコ「……なあ。おれ、ひろばで……<b>もうひとつ、まちがえたことが ある</b>」<br>フテ猫「ん？」<br><br>クロネコの くちが、ひらいて、とじた。<br>「……<b>なんでもねえ</b>。べんとう、うまかったって いっとけ」<br><br>クロネコの うしろの くろい かげは、もう、<b>おとなの おおきさ</b>だった。'},
-  {t:'🌅 くにざかいの みはりだい',ic:'🔭',pic:'w3:e_shadow',h:'あさひが のぼる。ていこくの みはりが、ぼうえんきょうを のぞいた。<br><br>ながく のびた、<b>くろい かげ</b>。ずらりと ならんで、こっちへ のびて くる。<br><br>「あ、あれは……」<br>だれも、ちかくへ <b>みに いかなかった</b>。<br><br>「<b>まおうぐんだ！ みやこの ほうから、こっちへ くるぞ！</b>」',b:'▶ つづく'}],()=>{f.n4end=1;n4Lv(.5);w3Go();SFX.lvl&&SFX.lvl();shiPop(c2Pic('w3:e_shadow')+'<div style="font-size:20px;color:#ffd23f">だい4わ「けいさんどおりの うそ」 おしまい</div><div style="font-size:14px;margin-top:6px;font-weight:normal;line-height:1.7">つぎの おはなし：だい5わ<br><b>もんを あける よる</b><br>ひとつの まちがいが、よっつの くにを うごかす。<br><br><small>いまは ここまで。きかいの くにや みやこで、じゆうに あそべるよ</small></div>','#ff9a5a',14000);});}
+  {t:'🌅 くにざかいの みはりだい',ic:'🔭',pic:'w3:e_shadow',h:'あさひが のぼる。ていこくの みはりが、ぼうえんきょうを のぞいた。<br><br>ながく のびた、<b>くろい かげ</b>。ずらりと ならんで、こっちへ のびて くる。<br><br>「あ、あれは……」<br>だれも、ちかくへ <b>みに いかなかった</b>。<br><br>「<b>まおうぐんだ！ みやこの ほうから、こっちへ くるぞ！</b>」',b:'▶ つづく'}],()=>{f.n4end=1;n4Lv(.5);w3Go();SFX.lvl&&SFX.lvl();shiPop(c2Pic('w3:e_shadow')+'<div style="font-size:20px;color:#ffd23f">だい4わ「けいさんどおりの うそ」 おしまい</div><div style="font-size:14px;margin-top:6px;font-weight:normal;line-height:1.7">つぎの おはなし：だい5わ<br><b>もんを あける よる</b><br>ひとつの まちがいが、よっつの くにを うごかす。<br><br><small>えきの クロネコに はなしかけよう</small></div>','#ff9a5a',14000);});}
 
 /* ---------- ひと ---------- */
 const n4On=()=>n4Do('go');
@@ -209,7 +209,7 @@ MQ.push({n:'けいさんどおりの うそ',steps:[
  {id:'n4_site',t:()=>'えきを たてる ばしょを えらぼう',h:'まぜこぜの まちの そとに、たてふだが 3つ（にし・きた・みなみ）。ワープストーンが はやいよ',nav:()=>{const p=G.player;if(p.y/TS<-90||p.x/TS>60)return n4N([-22,-47],'🏠 まぜこぜの まち');const L=N4MS.map(q=>[q,Math.hypot(p.x/TS-q.x,p.y/TS-q.y)]).sort((a,b)=>a[1]-b[1])[0][0];return n4N([L.x,L.y],'🪧 '+L.n);},ok:()=>!!W3F().n4site},
  {id:'n4_mukae',t:()=>'えきで おきゃくさんを むかえよう（'+n4GN()+'/3）',h:'えきの まえに、たびで あった ともだちが きて いる',nav:()=>Object.assign({},n4SP(),{n:'🚉 えき'}),ok:()=>n4Do('mukae')},
  {id:'n4_fin',t:()=>'えきの クロネコと はなそう',h:'ホームの はしに いる',nav:()=>{const q=n4SP();return {x:q.x+100,y:q.y+44,n:'🐾 クロネコ'};},ok:()=>n4Do('end')},
- {id:'n4_end',t:()=>'🎉 だい4わ おしまい！',h:'だい5わ「もんを あける よる」は、いま つくって いるよ。きかいの くにや みやこで、じゆうに あそんでね',nav:()=>null,ok:()=>typeof W3_5!=='undefined'}]});
+ {id:'n4_end',t:()=>'🎉 だい4わ おしまい！',h:'つぎは だい5わ「もんを あける よる」',nav:()=>null,ok:()=>typeof W3_5!=='undefined'}]});
 {const r=w3Resp;w3Resp=function(st){const e=st||'';if(!/^n4_/.test(e))return r(st);n4Purge();G.n4b=null;G.n3b=null;G.n2=null;G.w3sled=0;return /^n4_train$/.test(e)?[[272,-197],'つぎの えきで、ピコに てあてして もらった…']:/^n4_(king|mach|school|hei)$/.test(e)?[[232,-240],'きゅうでんの まえで めが さめた…']:/^n4_(in|core)$/.test(e)?[[157,-341],'だいこうじょうの いりぐちで めが さめた…']:/^n4_(golem|shard)$/.test(e)?[[157,-366],'クロネコ「しっかりしろ！ もう いっかいだ！」']:e==='n4_port'?[[290,-199],'みなとで めが さめた…']:[[-22,-47],'まぜこぜの まちで めが さめた…'];};}
 
 /* ---------- 毎フレーム ---------- */
