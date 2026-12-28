@@ -192,7 +192,7 @@ function n2End(){const f=W3F();c2Pages([
   {t:'🐑 ひつじの まきば',ic:w3Face('sheep'),pic:'w3:ranch',h:'にんげんの かぞくと、まぞくの かぞくと、きたから きた かぞくが、いっしょに ひつじの せわを はじめた。<br><br>ルルの おかあさん「けを かるのは、あたたかく なってからですよ」<br>ソラの おとうさん「へえ、そうなのか。……となり、いいかい」<br><br>テーブルの せきが、<b>ひとつぶん ちかく</b>なった。'},
   {t:'⚔️ とおくの め',ic:w3Face('fubuki'),h:'きたの もんの うえから、フブキしょうぐんが、やさいの そりを みおくって いた。<br><br>「……たすかった。それは、ほんとうだ。だが、あの むらは、どんどん おおきく なる」<br><br>となりの へいが、ちいさな こえで いった。<br>「もうふを たくさん つくってるって。<b>さむい くにを せめる したくだって</b>、きいたぜ」'},
   {t:'🍱 からの べんとうばこ',ic:w3Face('koyuki'),pic:'w3:foot',h:'コユキ「これ、しろの まえに おちてたの」<br><br>クロネコの べんとうばこ。あけて みると、<b>きれいに からっぽ</b>だった。<br><br>ゆきの うえの あしあとは、みなとへ つづいて いた。その うしろに、<b>こねこほどの ちいさな あしあと</b>が、もう ひとつ。'},
-  {t:'⛵ みなとへ',ic:W3FU,h:'みなとの ふなのりが いった。<br>「くろい ネコなら、<b>あかりの きえた とうだい</b>へ いくって、ふねに のったぞ」<br><br>フテ猫は、べんとうばこを かかえた。<br>「……かえして くる」<br><br>おじいさん「ゆうめしは、ふたりぶん つくっとく」',b:'▶ つづく'}],()=>{f.n2end=1;gainExp(Math.round(needExp(S.lv|0)*.5));w3Go();SFX.lvl&&SFX.lvl();shiPop(c2Pic('w3:foot')+'<div style="font-size:20px;color:#ffd23f">だい2わ「『たすけて』が いえない くに」 おしまい</div><div style="font-size:14px;margin-top:6px;font-weight:normal;line-height:1.7">つぎの おはなし：だい3わ<br><b>きえた とうだい</b><br>うみの まちで、だれかが うそを ついて いる？<br><br><small>いまは ここまで。きたの くにや まぜこぜの むらで、じゆうに あそべるよ</small></div>','#6ab8ff',14000);});}
+  {t:'⛵ みなとへ',ic:W3FU,h:'みなとの ふなのりが いった。<br>「くろい ネコなら、<b>あかりの きえた とうだい</b>へ いくって、ふねに のったぞ」<br><br>フテ猫は、べんとうばこを かかえた。<br>「……かえして くる」<br><br>おじいさん「ゆうめしは、ふたりぶん つくっとく」',b:'▶ つづく'}],()=>{f.n2end=1;gainExp(Math.round(needExp(S.lv|0)*.5));w3Go();SFX.lvl&&SFX.lvl();shiPop(c2Pic('w3:foot')+'<div style="font-size:20px;color:#ffd23f">だい2わ「『たすけて』が いえない くに」 おしまい</div><div style="font-size:14px;margin-top:6px;font-weight:normal;line-height:1.7">つぎの おはなし：だい3わ<br><b>きえた とうだい</b><br>うみの まちで、だれかが うそを ついて いる？<br><br><small>みなとまちの ふなのりに あいに いこう</small></div>','#6ab8ff',14000);});}
 
 /* ---------- ひと ---------- */
 const N2ST=k=>mqStep()===k;const n2Do=k=>!!W3F()['n2'+k];
@@ -241,7 +241,7 @@ MQ.push({n:'『たすけて』が いえない くに',steps:[
  {id:'n2_site',t:()=>'ひつじごやを たてる ばしょを えらぼう',h:'むらの ひがしの くさはらに、たてふだが 3つ',nav:()=>n2N([-3,-50],'🐑 ひがしの くさはら'),ok:()=>n2Do('site')},
  {id:'n2_herd',t:()=>'ひつじを こやへ つれて いこう（'+n2ShN()+'/3）',h:'ひつじに こえを かけると、うしろを ついて くるよ',nav:()=>{const f=W3F();if(G.n2sh!=null)return Object.assign({},n2Barn(),{n:'🐑 ひつじごや'});const i=[0,1,2].find(k=>!f['n2sh'+k]);return i==null?null:n2N(N2SH0[i],'🐑 ひつじ');},ok:()=>n2ShN()>=3},
  {id:'n2_fin',t:()=>'コユキに しらせよう',h:'むらの いりぐち',nav:()=>n2N([-19,-44],'👧 コユキ'),ok:()=>n2Do('end')},
- {id:'n2_end',t:()=>'🎉 だい2わ おしまい！',h:'だい3わ「きえた とうだい」は、いま つくって いるよ。きたの くにや まぜこぜの むらで、じゆうに あそんでね',nav:()=>null,ok:()=>typeof W3_3!=='undefined'}]});
+ {id:'n2_end',t:()=>'🎉 だい2わ おしまい！',h:'つぎは だい3わ「きえた とうだい」',nav:()=>null,ok:()=>typeof W3_3!=='undefined'}]});
 function n2Lamp(){return W3F().n2lamp|0;}
 const n2SnowN=()=>N2SNOW.filter((q,i)=>W3F()['n2sn'+i]).length,n2VegN=()=>W3SOIL.filter((q,i)=>W3F()['n2vg'+i]).length,n2ShN=()=>[0,1,2].filter(i=>W3F()['n2sh'+i]).length;
 {const r=w3Resp;w3Resp=function(st){G.n2=null;G.w3sled=0;return st==='n2_nushi'?[[-86,-298],'ちいさな ドラゴンに ひっぱられて、とうろうの まえで めが さめた…']:/^n2_(under|yoroi)$/.test(st)?[[65,-353],'コユキが、ちかの いりぐちちかくまで はこんで くれた…']:st==='n2_duel'?[[65,-366],'グラシアが、こおりの うえから おこして くれた…']:st==='n2_gate'?[[-22,-64],'むらの きたの はずれで めが さめた…']:st==='n2_vil'||st==='n2_sled'?[[-86,-325],'ゆきやまの むらで めが さめた…']:/^n2_(queen|school|night|star|bow|snow|help)$/.test(st)?[[-22,-209],'ゆきの みやこで めが さめた…']:/^n2_/.test(st)?[[-22,-47],'まぜこぜの むらで めが さめた…']:r(st);};}

@@ -120,7 +120,7 @@ function w3KuAt(){const st=mqStep();
   return null;}
 function w3KuTick(dt){const a=w3KuAt();KU.atkT=Math.max(0,KU.atkT-dt);KU.toolT=Math.max(0,KU.toolT-dt);if(!a){KU.on=false;return;}
   const p=G.player;let tx,ty,spd=170;
-  if(a==='fight'){const m=G.monsters.find(m=>(m.type==='w3kiba'||m.type==='w3neb')&&m.hp>0);
+  if(a==='fight'){const m=(typeof n3KuT==='function'&&n3KuT())||G.monsters.find(m=>(m.type==='w3kiba'||m.type==='w3neb')&&m.hp>0);
     if(m&&!(G.w3n&&G.w3n.shield)){KU.cd=(KU.cd==null?1.2:KU.cd)-dt;const d=MOB[m.type],sx=KU.x<m.x?-1:1;tx=m.x+sx*(d.r+(KU.cd<.5?18:64));ty=m.y+(KU.cd<.5?4:26);
       if(KU.cd<=0){KU.cd=rnd(1.5,2.3);KU.atkT=.25;KU.tool='sword';KU.toolT=KU.toolMax;KU.dir=m.x<KU.x?'left':'right';if(Math.hypot(m.x-KU.x,m.y-KU.y)<d.r+46){SFX.swing&&SFX.swing();burst(m.x,m.y-20,'#ffe28a',8);dealDamage(m,Math.max(1,Math.round(m.maxHp*.012)),0,0,{col:'#ffe28a'});}}}
     else{tx=p.x-46;ty=p.y+10;}}
@@ -361,3 +361,5 @@ die=function(){G.dead=true;G.player.boat=false;SFX.hurt();G.shots=[];G.warns=[];
 const _w3mus=musSpecial;
 musSpecial=function(){if(w3Mob('w3neb'))return 'res';return _w3mus();};
 window.__w3={KU,w3Shift,c2OjNav,leaveHome:exitHouse,W3P,W3FORK,W3CAGE,W3BUD,W3CLR,W3SOIL,W3SITE,w3p,w3Action,w3Mob,get N(){return G.w3n;},G,get S(){return S;},mqStep,c2PgNext,doAction,findAction,dealDamage,closePanel,tiles,objs,idx,isSolid,render,update,startGame,newState,saveGame};
+/* きけんの しるしの 色は 'r,g,b' で かく きまり。'#rrggbb' で わたされたら なおす */
+{const a=addWarn;addWarn=function(w){const m=/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(w.col||'');if(m){const h=m[1].length===3?[...m[1]].map(c=>c+c).join(''):m[1];w.col=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)).join(',');}return a(w);};}
