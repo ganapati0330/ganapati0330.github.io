@@ -182,7 +182,7 @@ function n3Shop(){const f=W3F();n3Pg([{t:'🏪 じぶんの みせ',ic:w3Face('s
 function n3End(){const f=W3F();n3Pg([
   {t:'🏪 まぜこぜの まち',ic:w3Face('dmama'),pic:'w3:s_market',h:'むらは、「<b>まち</b>」に なった。<br><br>ルルの おかあさん「すみません、おつりの 1G、たりなくて」<br>ソラの おとうさん「ああ、うちのを つかいな。……<b>となり だろ</b>」<br><br>ふたつの みせの ひよけが、かぜで かさなって いた。'},
   {t:'👂 たちばなし',ic:'👂',h:'かわの みなとに、うみの くにの ふねが ついた。にもつを おろしながら、ふなのりたちが はなして いる。<br><br>「おおきな ふねが できたな」<br>「ここの たべもの、たくさん つんで いくんだってよ」<br>「……<b>うみを せめる ふねらしいよ</b>」<br>「<b>せんそうの ごはんだって</b>、だれかが いってたぜ」'},
-  {t:'🔭 3ぼんの けむり',ic:w3Face('riku'),pic:'w3:s_empire',h:'その よる。なおった とうだいの ひかりが、とおい <b>きかいの ていこく</b>の そらまで とどいた。<br><br>リク「……へんだぞ。いつも 100ぽん ある こうじょうの けむりが、<b>3ぼんしか ない</b>」<br><br>フテ猫「……<b>みに いく</b>」<br>おじいさん「ゆうめしは、ふたりぶん つくっとく」',b:'▶ つづく'}],()=>{f.n3end=1;gainExp(Math.round(needExp(S.lv|0)*.5));w3Go();SFX.lvl&&SFX.lvl();shiPop(c2Pic('w3:s_empire')+'<div style="font-size:20px;color:#ffd23f">だい3わ「きえた とうだい」 おしまい</div><div style="font-size:14px;margin-top:6px;font-weight:normal;line-height:1.7">つぎの おはなし：だい4わ<br><b>けいさんどおりの うそ</b><br>しっぱい ゼロの くにで、なにかが とまって いる。<br><br><small>いまは ここまで。うみの くにや まぜこぜの まちで、じゆうに あそべるよ</small></div>','#6ab8ff',14000);});}
+  {t:'🔭 3ぼんの けむり',ic:w3Face('riku'),pic:'w3:s_empire',h:'その よる。なおった とうだいの ひかりが、とおい <b>きかいの ていこく</b>の そらまで とどいた。<br><br>リク「……へんだぞ。いつも 100ぽん ある こうじょうの けむりが、<b>3ぼんしか ない</b>」<br><br>フテ猫「……<b>みに いく</b>」<br>おじいさん「ゆうめしは、ふたりぶん つくっとく」',b:'▶ つづく'}],()=>{f.n3end=1;gainExp(Math.round(needExp(S.lv|0)*.5));w3Go();SFX.lvl&&SFX.lvl();shiPop(c2Pic('w3:s_empire')+'<div style="font-size:20px;color:#ffd23f">だい3わ「きえた とうだい」 おしまい</div><div style="font-size:14px;margin-top:6px;font-weight:normal;line-height:1.7">つぎの おはなし：だい4わ<br><b>けいさんどおりの うそ</b><br>しっぱい ゼロの くにで、なにかが とまって いる。<br><br><small>かわの みなとの リクに はなしかけよう</small></div>','#6ab8ff',14000);});}
 
 /* ---------- ひと ---------- */
 const n3On=()=>n3Do('port');
@@ -217,12 +217,12 @@ MQ.push({n:'きえた とうだい',steps:[
  {id:'n3_site',t:()=>'いちばを ひらく ばしょを えらぼう',h:'まぜこぜの むらに、たてふだが 3つ。ワープストーンが はやいよ',nav:()=>n3N([-22,-47],'🏪 まぜこぜの むら'),ok:()=>n3Do('site')},
  {id:'n3_shop',t:()=>'じぶんの みせで みせばんを しよう',h:'いちばの まえで「みせばん」',nav:()=>Object.assign({},n3MkP(),{n:'🏪 じぶんの みせ'}),ok:()=>n3Do('shop')},
  {id:'n3_fin',t:()=>'かわの みなとの リクに あおう',h:'まきばの ひがし、みずうみの さんばし',nav:()=>n3N([14,-55],'🕯️ リク'),ok:()=>n3Do('end')},
- {id:'n3_end',t:()=>'🎉 だい3わ おしまい！',h:'だい4わ「けいさんどおりの うそ」は、いま つくって いるよ。うみの くにや まぜこぜの まちで、じゆうに あそんでね',nav:()=>null,ok:()=>typeof W3_4!=='undefined'}]});
+ {id:'n3_end',t:()=>'🎉 だい3わ おしまい！',h:'つぎは だい4わ「けいさんどおりの うそ」',nav:()=>null,ok:()=>typeof W3_4!=='undefined'}]});
 {const r=w3Resp;w3Resp=function(st){const e=st||'';if(!/^n3_/.test(e))return r(st);n3Purge();G.n3b=null;G.n2=null;G.w3sled=0;return e==='n3_marina'?[[299,20],'リクが、ふねで はこんで くれた…']:e==='n3_in'?[[115,-343],'しろの いりぐちで めが さめた…']:e==='n3_kraken'?[[325,45],'クロネコに ひっぱられて、さんばしの まえで めが さめた…']:/^n3_(site|shop|fin|end|port)$/.test(e)?[[-22,-47],'まぜこぜの むらで めが さめた…']:[[325,50],'リクの とうだいの まえで めが さめた…'];};}
 
 /* ---------- 毎フレーム ---------- */
 /* クラーケンとの たたかいでは、カメラを すこし うえへ */
-const n3CamY=()=>{const k=G.n3b&&G.n3b.k==='kraken'?1:0;G.n3cy=(G.n3cy||0)+(k-(G.n3cy||0))*.06;return G.n3cy<.01?0:G.n3cy*Math.min(96,G.vh*.24);};
+var n3CamY=()=>{const k=G.n3b&&G.n3b.k==='kraken'?1:0;G.n3cy=(G.n3cy||0)+(k-(G.n3cy||0))*.06;return G.n3cy<.01?0:G.n3cy*Math.min(96,G.vh*.24);};
 function n3Tick(dt){if(!S||!S.mq||!G.playing)return;const f=W3F(),st=mqStep(),p=G.player;G.w3fast=!!(p.boat&&f.n3ship&&n3Sea());
   if(G.n3dr){for(const q of G.n3dr)q.t+=dt;if(G.n3dr.length>9)G.n3dr.shift();if(st!=='n3_kraken')G.n3dr=null;}
   if(G.scene!=='out'||G.dead||G.c2pg)return;const tx=p.x/TS,ty=p.y/TS;S.wv=S.wv||{};
