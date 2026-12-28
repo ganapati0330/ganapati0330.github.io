@@ -10,8 +10,11 @@ function makeCtl(){
   return ctl;
 }
 function busy(on, msg){ $('busy').classList.toggle('show', !!on); if(msg) $('busyMsg').textContent = msg; if(on) $('busyBar').style.width='0%'; }
+let OPEN_SEQ = 0;
 async function openFile(file){
-  try{ const buf = await file.arrayBuffer(); await loadBuffer(buf, file.name, (file.name.split('.').pop()||'').toLowerCase()); }
+  const seq = ++OPEN_SEQ; if(LOAD.ctl) LOAD.ctl.cancel = true;
+  try{ const buf = await file.arrayBuffer(); if(seq !== OPEN_SEQ) return;      // 読み終わる前に別のファイルが選ばれた：あとから選んだ方だけを開く
+    await loadBuffer(buf, file.name, (file.name.split('.').pop()||'').toLowerCase()); }
   catch(e){ if(!(e instanceof Cancelled)){ console.error(e); showError(e.message||String(e), file.name); } }
 }
 function showError(msg, name){

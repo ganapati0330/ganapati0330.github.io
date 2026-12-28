@@ -83,7 +83,7 @@ const NOT_FINITE = '計算結果が数値の範囲を超えたため、記録し
 function liveTag(pts, fb){ const t=[]; if(fb.ref) t.push('参考値'); if(!DOC.jw && DOC.unit.state==='guess') t.push('単位未確認'); if(pts.some(p=>p.k!=null && p.k<0)) t.push('吸着していない点を含む'); if(pts.some(p=>p.approx)) t.push('近似'); if(DOC.status==='partial') t.push('要確認'); return t.length ? ' ⚠'+t.join('・') : ''; }
 function baseRecord(type, fb){
   const r = {type, f:fb.f, basis:fb.basis, warn:fb.warn.slice(), time:new Date(), space:DOC.space, status:DOC.status,
-    unitState: unitStateText(), file:DOC.name, hash:DOC.info.hash, ref: !!fb.ref, refB:false, cau:false, nf:fb.warn.length, hidden: hiddenText()};
+    unitState: unitStateText(), file:DOC.name, hash:DOC.info.hash, ref: !!fb.ref, refB:false, cau:!DOC.jw && !!DOC.unit.rough, nf:fb.warn.length, hidden: hiddenText()};
   if(DOC.status==='err'){ r.warn.push('読込異常のある図面での参考値です'); r.ref = r.refB = true; }
   else if(DOC.status==='partial'){ r.warn.push('注意あり：表示できない、または確認が必要な要素がある図面での計測です（読込診断を参照）'); r.cau = true; }
   return r;
@@ -197,7 +197,7 @@ function drawMeasure(){
     else if(sn.k===7){ ctx.beginPath(); ctx.moveTo(X-r,Y-r); ctx.lineTo(X+r,Y-r); ctx.lineTo(X-r,Y+r); ctx.lineTo(X+r,Y+r); ctx.stroke(); }
     else ctx.strokeRect(X-r,Y-r,2*r,2*r);
     ctx.font = (11*dpr)+'px "Segoe UI","Meiryo",sans-serif'; ctx.textBaseline='top';
-    const mix = mixScales((sn.es||[]).map(gOfEnt)); const s = SNAP_NAMES[sn.k] + (sn.approx ? '（近似）' : '') + (isDim(sn.e) ? '（寸法の線）' : '') + (sn.e>=0 && DOC.layers.length>1 ? '｜'+(z=>[...z].length>16 ? [...z].slice(0,15).join('')+'…' : z)(DOC.ents[sn.e].P.leaf.label) : '') + (mix.length ? '　⚠ '+mix.map(x=>'1/'+fmtScale(x)).join('と')+'の図形が重なっています' : ''); const w = ctx.measureText(s).width+8*dpr;
+    const mix = mixScales((sn.es||[]).map(gOfEnt)); const s = SNAP_NAMES[sn.k] + (sn.approx ? '（近似）' : '') + (isDim(sn.e) || isDim(sn.e2) ? '（寸法の線）' : '') + (sn.e>=0 && DOC.layers.length>1 ? '｜'+(z=>[...z].length>16 ? [...z].slice(0,15).join('')+'…' : z)(DOC.ents[sn.e].P.leaf.label) : '') + (mix.length ? '　⚠ '+mix.map(x=>'1/'+fmtScale(x)).join('と')+'の図形が重なっています' : ''); const w = ctx.measureText(s).width+8*dpr;
     ctx.fillStyle='rgba(0,0,0,.75)'; ctx.fillRect(X+9*dpr, Y+8*dpr, w, 16*dpr); ctx.fillStyle=mix.length?'#ffb3b3':'#36e07a'; ctx.fillText(s, X+13*dpr, Y+10*dpr);
   }
 }
@@ -235,6 +235,7 @@ function showEntityInfo(id, cand){
   if(cand && cand.length>1) rows.push(['重なり', (cand.indexOf(id)+1)+' / '+cand.length+'（同じ場所を再クリックで切替）']);
   let h = '<table>'+rows.map(r=>`<tr><td>${r[0]}</td><td>${escapeHtml(r[1])}</td></tr>`).join('')+'</table>';
   if(issues.length) h += '<div style="color:var(--err);margin-top:4px">⚠ '+escapeHtml(issues.join('／'))+(issues.some(isHardIssue)?'。面積は正しくない可能性があるため、記録すると「参考値」になります':'')+'</div>';
+  if(DOC.jw || DOC.unit.rough) for(const w of fb.warn) h += '<div style="color:var(--err);margin-top:4px">⚠ '+escapeHtml(w)+(fb.ref?'。上の長さ・面積は参考値です':'')+'</div>';
   if(!DOC.jw && DOC.unit.state==='guess') h += '<div style="color:var(--warn);margin-top:4px">⚠ 図面単位が未確認です</div>';
   if(DOC.jw && cand && new Set(cand.map(c=>jwGroupScale(Math.max(0,gOfEnt(c))))).size>1) h += '<div style="color:var(--warn);margin-top:4px">⚠ 縮尺の違うグループの図形が重なっています。「縮尺」を確認してから記録してください</div>';
   if(cut) h += '<div style="color:var(--warn);margin-top:4px">⚠ 切り抜き・ワイプアウトで一部が隠れています。長さ・面積は、隠れた部分も含む図形全体の値です</div>';

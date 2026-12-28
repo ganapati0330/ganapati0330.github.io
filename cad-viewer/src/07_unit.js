@@ -16,6 +16,7 @@ function factorFor(pts){
   const warn = [];
   if(!DOC.jw){
     if(DOC.unit.state==='guess') warn.push('図面単位が未確認です');
+    if(DOC.unit.rough) warn.push('単位の校正に、図形に吸着していない点（または近似の点）を使っています。長さの誤差がそのまま全体に影響します');
     return {f: DOC.unit.f, basis: '1単位='+fmtFactor(DOC.unit.f)+'（'+DOC.unit.name+'）', warn};
   }
   const jw = DOC.jw, hx = g => g.toString(16).toUpperCase();
@@ -108,9 +109,10 @@ $('mcOk').onclick = () => {
   const L = parseFloat($('mcLen').value); const c = MEAS.calib;
   if(!(L>0) || !c){ $('mcLen').focus(); return; }
   const d = Math.hypot(c[1].x-c[0].x, c[1].y-c[0].y); if(!unitOk(L/d)){ $('mcLen').focus(); flashTip('実際の長さの値が大きすぎる（小さすぎる）ため、校正できません'); return; }
-  DOC.unit = {state:'calib', f: L/d, name:'1単位='+fmtFactor(L/d)};
+  const rough = c.some(p=>!(p.k>=0) || p.approx);
+  DOC.unit = {state:'calib', f: L/d, name:'1単位='+fmtFactor(L/d), rough};
   $('mCalib').classList.remove('show'); MEAS.calib = null; afterUnitChange();
-  flashTip('単位を校正しました：1単位 = '+fmtFactor(L/d));
+  flashTip('単位を校正しました：1単位 = '+fmtFactor(L/d)+(rough ? '。ただし、図形に吸着していない点を使ったため、正確ではありません。拡大して端点に合わせて校正し直すか、別の寸法でも確かめてください' : '。別の寸法も1か所測って、数値が合うか確かめてください'), rough ? 10000 : 7000);
 };
 $('mcCancel').onclick = () => { $('mCalib').classList.remove('show'); MEAS.calib = null; };
 

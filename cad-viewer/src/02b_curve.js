@@ -5,6 +5,12 @@
 const GL_X = [0.1834346424956498,0.5255324099163290,0.7966664774136267,0.9602898564975363], GL_W = [0.3626837833783620,0.3137066458778873,0.2223810344533745,0.1012285362903763];
 /* 8点ガウス積分 */
 function gauss(f, a, b){ const c=(a+b)/2, h=(b-a)/2; let s=0; for(let i=0;i<4;i++) s += GL_W[i]*(f(c-h*GL_X[i])+f(c+h*GL_X[i])); return s*h; }
+/* 区間を分けても値が変わらなくなるまで、細かく分けて積分する（重みの差が極端なスプラインなど、速さが急に変わる曲線のため） */
+function gaussA(f, a, b, eps){
+  const go = (a,b,w,k) => { const c=(a+b)/2, l=gauss(f,a,c), r=gauss(f,c,b); return k<=0 || Math.abs(l+r-w) <= eps + 1e-10*Math.abs(l+r) ? l+r : go(a,c,l,k-1)+go(c,b,r,k-1); };
+  return go(a, b, gauss(f,a,b), 40);
+}
+const curveEps = C => { const p=C.p; let L=0; for(let i=2;i<p.length;i+=2) L += Math.hypot(p[i]-p[i-2],p[i+1]-p[i-1]); return L*1e-9; };
 /* 曲線 C：at(t) → [x, y, dx/dt, dy/dt]、ts：折れ線の頂点の媒介変数、p：頂点座標 */
 function makeCurve(at, ts){
   const n = ts.length, p = new Float64Array(2*n); let sag = 0;
@@ -84,9 +90,9 @@ function fitCurve(f, tan0, tan1){
 }
 /* 平面の変換 M をかけた曲線 */
 function mapCurve(C, M){ const at=C.at; return makeCurve(t=>{ const q=at(t); return [M[0]*q[0]+M[2]*q[1]+M[4], M[1]*q[0]+M[3]*q[1]+M[5], M[0]*q[2]+M[2]*q[3], M[1]*q[2]+M[3]*q[3]]; }, C.ts); }
-function curveLen(C){ let L=0; for(let i=0;i+1<C.ts.length;i++) L += gauss(t=>{ const q=C.at(t); return Math.hypot(q[2],q[3]); }, C.ts[i], C.ts[i+1]); return L; }
+function curveLen(C){ const e=curveEps(C)/C.ts.length; let L=0; for(let i=0;i+1<C.ts.length;i++) L += gaussA(t=>{ const q=C.at(t); return Math.hypot(q[2],q[3]); }, C.ts[i], C.ts[i+1], e); return L; }
 /* 折れ線と曲線のあいだの符号付き面積（折れ線の面積に足すと、曲線で囲まれた面積になる） */
-function curveBow(C){ let A=0; const p=C.p; for(let i=0;i+1<C.ts.length;i++){ const x=p[2*i], y=p[2*i+1]; A += gauss(t=>{ const q=C.at(t); return ((q[0]-x)*q[3]-(q[1]-y)*q[2])/2; }, C.ts[i], C.ts[i+1]); } return A; }
+function curveBow(C){ const l=curveEps(C), e=l*l*1e9/C.ts.length; let A=0; const p=C.p; for(let i=0;i+1<C.ts.length;i++){ const x=p[2*i], y=p[2*i+1]; A += gaussA(t=>{ const q=C.at(t); return ((q[0]-x)*q[3]-(q[1]-y)*q[2])/2; }, C.ts[i], C.ts[i+1], e); } return A; }
 /* 曲線を図形に登録。長さ・面積は元の式から計算 */
 function drawCurve(B, E, c, d, lw, C, closed, o){
   let pts = Array.from(C.p); if(!pts.every(Number.isFinite)){ B.bad++; return; }

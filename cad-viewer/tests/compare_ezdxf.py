@@ -53,7 +53,7 @@ async def main():
     async with async_playwright() as p:
         b=await p.chromium.launch(args=['--no-sandbox'], **({'executable_path':os.environ['CHROME_PATH']} if os.environ.get('CHROME_PATH') else {})); pg=await b.new_page(); await pg.goto(f'http://127.0.0.1:{PORT}/index.html'); bad=0; tot=0
         for n,ex in enumerate(exp):
-            r=await pg.evaluate("""async n=>{ const u=await (await fetch('/fz/f'+n+'.dxf')).arrayBuffer(); await __cad.loadBuffer(u,'f.dxf','dxf'); const D=__cad.DOC; return [D.status,D.diag.map(d=>d.msg),D.ents.map(E=>{ const b=[1e99,1e99,-1e99,-1e99]; const sc=p=>{for(let i=0;i<p.length;i+=2){b[0]=Math.min(b[0],p[i]);b[1]=Math.min(b[1],p[i+1]);b[2]=Math.max(b[2],p[i]);b[3]=Math.max(b[3],p[i+1]);}}; for(const g of E.geo) g.p?sc(g.p):g.rs.forEach(sc); return [E.t,E.len,b,E.exact]; })]; }""", n)
+            r=await pg.evaluate("""async n=>{ const u=await (await fetch('/fz/f'+n+'.dxf')).arrayBuffer(); await __cad.loadBuffer(u,'f.dxf','dxf'); const D=__cad.DOC; return [D.status,D.diag.map(d=>d.msg),D.ents.map(E=>{ const b=[1e99,1e99,-1e99,-1e99]; const sc=p=>{for(let i=0;i<p.length;i+=2){b[0]=Math.min(b[0],p[i]);b[1]=Math.min(b[1],p[i+1]);b[2]=Math.max(b[2],p[i]);b[3]=Math.max(b[3],p[i+1]);}}; for(const g of E.geo){ g.p?sc(g.p):g.rs.forEach(sc); if(g.p) for(const a of g.sa ? new Set(g.sa) : [g.arc]) if(a>=0) __cad.arcExt(D.arcs[a]).forEach(sc); } return [E.t,E.len,b,E.exact]; })]; }""", n)
             if r[0]!='ok': print(n,r[0],r[1])
             A=[x for x in ex if x[1] is not None]; B=list(r[2])
             tot+=len(A)

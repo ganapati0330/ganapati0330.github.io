@@ -2,7 +2,7 @@
 /* =====================================================================
    基本ユーティリティ
    ===================================================================== */
-const APP_VER = '1.73';
+const APP_VER = '1.74';
 const $ = id => document.getElementById(id);
 const FONT_FAMILY = '"MS Gothic","Meiryo","Yu Gothic",monospace';
 const FONT_SERIF = '"MS Mincho","Yu Mincho","Hiragino Mincho ProN",serif';
@@ -18,9 +18,9 @@ const store = {
   set(k,v){ if(this.nosave){ this.mem.set(k, JSON.stringify(v)); return; } try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} },
   keys(){ const a=[]; try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k.startsWith('cadv:') && k!=='cadv:nosave') a.push(k); } }catch(e){} return a; },
   wipe(){ for(const k of this.keys()) try{ localStorage.removeItem(k); }catch(e){} },
-  /* 残さない設定にすると、これまでに保存した内容も消す。開いている間の状態は mem に引き継ぐ */
+  /* 残さない設定にすると、これまでに保存した内容も消す。開いている間の状態は mem に引き継ぐ。設定を戻しても、消した内容は復活させない */
   setNoSave(on){ if(on === this.nosave) return; if(on){ for(const k of this.keys()) this.mem.set(k, localStorage.getItem(k)); this.wipe(); this.nosave = true; try{ localStorage.setItem('cadv:nosave','1'); }catch(e){} }
-    else { this.nosave = false; try{ localStorage.removeItem('cadv:nosave'); for(const [k,v] of this.mem) localStorage.setItem(k, v); }catch(e){} this.mem.clear(); } }
+    else { this.nosave = false; try{ localStorage.removeItem('cadv:nosave'); }catch(e){} this.mem.clear(); } }
 };
 store.init();
 /* ほかのタブで「履歴を残さない」を切り替えたら、このタブもそろえる */

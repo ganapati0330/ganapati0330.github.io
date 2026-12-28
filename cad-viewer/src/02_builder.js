@@ -108,6 +108,7 @@ class Builder {
     const n = pts.length; if(n < 4) return;
     if(!this._finite(pts)) return;
     for(let i=0;i<n;i+=2) this._ext(pts[i],pts[i+1],E.P);
+    for(const a of o.sa ? new Set(o.sa) : [o.arc]) if(a>=0) for(const q of arcExt(this.arcs[a])) this._ext(q[0],q[1],E.P);      // 円弧のふくらみの頂点（折れ線の頂点だけでは、範囲がわずかに小さくなる）
     this._kind('s');
     const it = {p: Float64Array.from(pts), cl: closed?1:0};
     if(o.sa && o.sa.some(a=>a>=0)) it.sa = Int32Array.from(o.sa); else if(o.arc!=null && o.arc>=0) it.arc = o.arc;
@@ -235,7 +236,7 @@ class Builder {
       if(t.fit > 0){ t.wf = Math.max(0.15, Math.min(6, t.fit / (t.W/100*t.h))); }
       if(!t.wf) t.wf = 1;
       if(t.alignW > 0) t.h = t.alignW*100/(t.W*t.wf);   // 両端揃え：幅に合わせて高さを決める
-      t.r = Math.hypot(t.W/100*t.h*t.wf, (t.lines.length*1.67+1)*t.h);
+      t.r = Math.hypot(t.W/100*t.h*t.wf, (t.lines.length*1.67*(t.ls||1)+1)*t.h);
       t.norm = t.lines.join(' ').normalize('NFKC').toLowerCase();
       if(ctl.due()) await ctl.step(0.92, '文字を配置中…');
     }
@@ -369,6 +370,8 @@ function bulgePoly(out, M, v, closed, sf, sa, onArc){
   return res;
 }
 /* ローカル座標の円弧をワールドの厳密円弧として登録（相似変換のときのみ） */
+/* 円弧の上下左右の端のうち、円弧の範囲にある点 */
+function arcExt(A){ const o=[], T=2*Math.PI; for(let k=0;k<4;k++){ const a=k*Math.PI/2, d=((((a-A[3])*(A[4]<0?-1:1))%T)+T)%T; if(d <= Math.abs(A[4])) o.push([A[0]+A[2]*[1,0,-1,0][k], A[1]+A[2]*[0,1,0,-1][k]]); } return o; }
 function regArc(B, M, cx, cy, r, a0, sweep){
   const k = simScale(M); if(!k) return -1;
   const wx = M[0]*cx+M[2]*cy+M[4], wy = M[1]*cx+M[3]*cy+M[5];

@@ -30,11 +30,13 @@ function nearbySegs(wx, wy, r, includeNoSnap, cap, uniq){
   return hit.map(h=>h[1]);
 }
 /* 近くの円弧（厳密な距離で判定） */
-function nearbyArcs(wx, wy, r, includeNoSnap, cap){
+function nearbyArcs(wx, wy, r, includeNoSnap, cap, uniq){
   const X = DOC.arcx, hit = [];
   if(!X.idx.query(wx, wy, r, a => { if(!includeNoSnap && (X.f[a]&2)) return; const E = DOC.ents[X.e[a]]; if(!E || !E.P.vis) return;
     const q = arcNearest(DOC.arcs[a], wx, wy); if(!q) return; const d = Math.hypot(q[0]-wx, q[1]-wy); if(d <= r && !covered(E, q[0], q[1])) hit.push([d, a]); })) return null;
-  hit.sort((a,b)=>a[0]-b[0]); if(hit.length > (cap||200)) hit.length = cap||200;
+  hit.sort((a,b)=>a[0]-b[0]);
+  if(hit.length > (cap||200) && uniq){ const seen = new Set(), o = hit.filter(h=>{ const k = DOC.arcs[h[1]].join(); if(seen.has(k)) return false; seen.add(k); return true; }); hit.length = 0; for(const h of o) hit.push(h); if(hit.length > (cap||200)) SNAP_FAR = true; }
+  if(hit.length > (cap||200)) hit.length = cap||200;
   return hit;
 }
 function distSeg(px,py,ax,ay,bx,by){
@@ -43,7 +45,7 @@ function distSeg(px,py,ax,ay,bx,by){
 }
 /* 近くの線分を「直線」と「厳密な円弧」にまとめる（円弧は折れ線ではなく円として扱う） */
 function nearbyPrims(wx, wy, r, cap, uniq){
-  const segs = nearbySegs(wx, wy, r, false, cap||400, uniq), arcs = nearbyArcs(wx, wy, r, false); if(!segs || !arcs) return null;
+  const segs = nearbySegs(wx, wy, r, false, cap||400, uniq), arcs = nearbyArcs(wx, wy, r, false, 200, uniq); if(!segs || !arcs) return null;
   const G = DOC.seg, g = G.g;
   return { lines: segs.map(s=>({s, ax:g[4*s], ay:g[4*s+1], bx:g[4*s+2], by:g[4*s+3], e:G.e[s], cv:segCurve(s), curve: (!!(G.f[s]&1) && !(G.f[s]&4)) || !!DOC.ents[G.e[s]].guess})),     // curve：近似（折れ線化・補間した曲線）
     arcs: arcs.map(([d,a])=>({A:DOC.arcs[a], e:DOC.arcx.e[a]})) };
@@ -132,6 +134,10 @@ function pickCandidates(X, Y){
   for(const s of segs) put(DOC.seg.e[s], segNear(s,wx,wy).d + ((DOC.seg.f[s]&2)?r*0.3:0));
   for(const [d,a] of arcs) put(DOC.arcx.e[a], d + ((DOC.arcx.f[a]&2)?r*0.3:0));
   if(!ptHidden()) for(const p of DOC.points){ if(!p.P.vis || covered(DOC.ents[p.e],p.x,p.y)) continue; const d = Math.hypot(p.x-wx,p.y-wy); if(d < r && (!best.has(p.e) || d < best.get(p.e))) best.set(p.e, d); }
+  if(!best.size){      // 線の近くに無ければ、塗りつぶし・ハッチの内側（小さいものを優先）
+    const inR = p => { let c=false; const n=p.length/2; for(let i=0,j=n-1;i<n;j=i++){ const yi=p[2*i+1], yj=p[2*j+1]; if((yi>wy)!==(yj>wy) && wx < (p[2*j]-p[2*i])*(wy-yi)/(yj-yi)+p[2*i]) c=!c; } return c; };
+    return DOC.ents.filter(E=>E.rings && E.P.vis && E.rings.filter(inR).length%2===1 && !covered(E,wx,wy)).sort((a,b)=>(a.area||0)-(b.area||0)).map(E=>E.id);
+  }
   return [...best.entries()].sort((a,b)=>a[1]-b[1]).map(x=>x[0]);
 }
 function pickEntity(X, Y){ const c = pickCandidates(X,Y); return c.length ? c[0] : null; }

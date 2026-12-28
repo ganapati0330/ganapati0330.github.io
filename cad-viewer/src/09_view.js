@@ -81,7 +81,7 @@ function draw(){
       textTransform(t);
       const nl = t.lines.length, v0 = textV0(t);
       if(t.vert){ for(let i=0;i<nl;i++){ let k=0; for(const ch of t.lines[i]){ ctx.fillText(ch, -i*167 - 50, 100 + k*110); k++; } } }
-      else for(let i=0;i<nl;i++){ const w = t.lw[i], u = t.ha===0 ? 0 : t.ha===1 ? -w/2 : -w; ctx.fillText(t.lines[i], u, v0 + i*167); }
+      else for(let i=0;i<nl;i++){ const w = t.lw[i], u = t.ha===0 ? 0 : t.ha===1 ? -w/2 : -w; ctx.fillText(t.lines[i], u, v0 + i*167*(t.ls||1)); }
     }
     curC = null; curD = null; curKind = null;
   };
@@ -116,7 +116,7 @@ function draw(){
   ctx.setTransform(1,0,0,1,0,0);
   // 検索ハイライト
   if(SEARCH.hl){ const t=SEARCH.hl; textTransform(t); const v0=textV0(t), w=t.W, u0 = t.ha===0?0:t.ha===1?-w/2:-w;
-    ctx.strokeStyle='#ffd400'; ctx.lineWidth = 3*dpr/(t.h*s/100); ctx.strokeRect(u0-20, v0-120, w+40, (t.lines.length-1)*167+160); ctx.setTransform(1,0,0,1,0,0); }
+    ctx.strokeStyle='#ffd400'; ctx.lineWidth = 3*dpr/(t.h*s/100); ctx.strokeRect(u0-20, v0-120, w+40, (t.lines.length-1)*167*(t.ls||1)+160); ctx.setTransform(1,0,0,1,0,0); }
   // 図形選択ハイライト
   if(MEAS.pick != null){ setClip(DOC.ents[MEAS.pick].clip); drawEntityHL(DOC.ents[MEAS.pick]); setClip(-1); }
   drawMeasure();
@@ -130,7 +130,7 @@ function textTransform(t){
   if(t.obl){ const tg = Math.tan(t.obl); c -= a*tg; d -= b*tg; }   // 斜体
   ctx.setTransform(a, b, c, d, X, Y);
 }
-function textV0(t){ const nl=t.lines.length; return t.mt ? (t.va===3 ? 100 : t.va===2 ? 100 - (nl-1)*167/2 - 50 : -(nl-1)*167) : (t.va===0 ? 0 : t.va===1 ? -22 : t.va===2 ? 50 : 100); }
+function textV0(t){ const nl=t.lines.length, lh=167*(t.ls||1); return t.mt ? (t.va===3 ? 100 : t.va===2 ? 100 - (nl-1)*lh/2 - 50 : -(nl-1)*lh) : (t.va===0 ? 0 : t.va===1 ? -22 : t.va===2 ? 50 : 100); }
 function drawEntityHL(E){
   if(!E) return;
   const dpr = VIEW.dpr;

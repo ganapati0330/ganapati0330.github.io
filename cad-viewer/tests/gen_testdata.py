@@ -326,3 +326,15 @@ d.saveas('data/t_v173.dxf')
 raw('t_vorder.dxf', '0\nLWPOLYLINE\n8\n0\n90\n4\n70\n1\n10\n0\n10\n10\n20\n0\n20\n0\n10\n10\n20\n10\n10\n0\n20\n10\n')
 b = open('data/t_uplus.dxf','rb').read().replace(b'$INSUNITS\n70\n6', b'$INSUNITS\n70\n6oops'); assert b'6oops' in b; open('data/t_badunit.dxf','wb').write(b)
 print('ok v1.73')
+
+# ===== v1.74 で追加したテスト図面 =====
+d = ezdxf.new('R2010'); d.header['$INSUNITS'] = 6; m = d.modelspace()
+m.add_rational_spline([(0,0),(0,100),(100,100),(100,0)],[1,10000,10000,1],degree=3)            # 重みの差が極端
+for x,k in ((200,0.5),(300,2.0)): m.add_mtext('一\\P二\\P三', dxfattribs={'insert':(x,0),'char_height':10,'attachment_point':1,'line_spacing_factor':k})
+h = m.add_hatch(color=1, dxfattribs={'layer':'穴あき'}); q = lambda x,s: [(x,0),(x+s,0),(x+s,s),(x,s)]; h.paths.add_polyline_path(q(400,100)); h.paths.add_polyline_path([(a+30,b+30) for a,b in q(400,40)])
+for _ in range(250): m.add_circle((600,0),50)
+m.add_circle((650,0),50); d.layers.add('穴あき'); m.add_line((400,-50),(500,-50),dxfattribs={'layer':'別'}); d.layers.add('別')
+dm = m.add_linear_dim(base=(715,150),p1=(700,140),p2=(730,140)); dm.render(); m.add_line((707,130),(707.5,175),dxfattribs={'layer':'別'})
+d.saveas('data/t_v174.dxf')
+b = open('data/t_uplus.dxf','rb').read().replace(b'$INSUNITS\n70\n6', b'$INSUNITS\n70\n999'); open('data/t_unit999.dxf','wb').write(b)
+print('ok v1.74')

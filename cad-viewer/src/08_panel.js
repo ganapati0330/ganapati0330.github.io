@@ -10,10 +10,14 @@ function updatePathVis(){ if(!DOC) return;
   DOC.hidN = 0; for(const L of DOC.layers){ L.nAll = L.nVis = 0; } for(const P of DOC.paths){ const n = DOC.pathN[P.idx]; P.leaf.nAll += n; if(P.vis) P.leaf.nVis += n; else DOC.hidN += n; }
   updateHidden(); }
 const layerListed = L => !DOC.jw || L.count > 0 || L.bb[2] >= L.bb[0];
-function setSolo(L){ SOLO = L; updatePathVis(); buildLayerPanel(); redraw(); renderSearch();
+/* 見えなくなった図形の情報は閉じ、計測中の点があれば知らせる */
+function checkHidden(){
+  if(!DOC) return; if(MEAS.pick!=null && DOC.ents[MEAS.pick] && !DOC.ents[MEAS.pick].P.vis){ MEAS.pick = null; $('einfo').style.display = 'none'; }
+  if(MEAS.pts.concat(MEAS.perpA||[]).some(ptHiddenNow)) flashTip('計測中の点を取った図形が非表示になりました。確定すると「要確認」になります', 6000);
+}
+function setSolo(L){ SOLO = L; updatePathVis(); checkHidden(); buildLayerPanel(); redraw(); renderSearch();
   if(L) flashTip('「'+L.label+'」だけを表示しています（ブロック内の図形を含む）。「単独表示を解除」で元の表示に戻ります'); }
-function layersChanged(){ updatePathVis(); if(DOC && MEAS.pick!=null && DOC.ents[MEAS.pick] && !DOC.ents[MEAS.pick].P.vis){ MEAS.pick = null; $('einfo').style.display = 'none'; }     // 見えなくなった図形の情報は閉じる
-  if(DOC && MEAS.pts.concat(MEAS.perpA||[]).some(ptHiddenNow)) flashTip('計測中の点を取った図形が非表示になりました。確定すると「要確認」になります', 6000); if(DOC) store.set(DOC.stateKey, {hidden: DOC.layers.filter(L=>!L.vis).map(L=>L.name)}); redraw(); renderSearch(); }
+function layersChanged(){ updatePathVis(); checkHidden(); if(DOC) store.set(DOC.stateKey, {hidden: DOC.layers.filter(L=>!L.vis).map(L=>L.name)}); redraw(); renderSearch(); }
 function buildLayerPanel(){
   const box = $('layers'), flt = $('layerFilter').value.trim().normalize('NFKC').toLowerCase();
   $('fltNote').style.display = flt ? 'block' : 'none';
@@ -123,10 +127,10 @@ function textState(t){ if(!t.P.vis) return '非表示'; const E = DOC.ents[t.e],
 function renderSearch(){
   const q = $('txtSearch').value.trim().normalize('NFKC').toLowerCase(), box = $('searchRes');
   if(!DOC || !q){ box.innerHTML=''; $('srCount').textContent=''; SEARCH.res=[]; return; }
-  const res = []; for(const t of DOC.texts){ if(t.norm.includes(q)) { res.push(t); if(res.length>=500) break; } }
+  const res = []; for(const t of DOC.texts){ if(t.norm.includes(q)) { res.push(t); if(res.length>=5000) break; } }
   SEARCH.res = res;
-  $('srCount').textContent = res.length>=500 ? '500件以上' : res.length+'件';
-  box.innerHTML = res.slice(0,300).map((t,i)=>{ const st = textState(t); return `<div class="sr${st?' off':''}" data-i="${i}"><span>${escapeHtml(t.lines.join(' ').slice(0,60))}</span><span class="l">${escapeHtml(t.P.leaf.label.slice(0,18))}${st?'（'+st+'）':''}</span></div>`; }).join('')
+  $('srCount').textContent = (res.length>=5000 ? '5,000件以上' : fmtNum(res.length,0)+'件')+(res.length>1000 ? '（先頭の1,000件を表示。文字を足すと絞り込めます）' : '');
+  box.innerHTML = res.slice(0,1000).map((t,i)=>{ const st = textState(t); return `<div class="sr${st?' off':''}" data-i="${i}"><span>${escapeHtml(t.lines.join(' ').slice(0,60))}</span><span class="l">${escapeHtml(t.P.leaf.label.slice(0,18))}${st?'（'+st+'）':''}</span></div>`; }).join('')
     || '<div class="small" style="padding:4px 6px">見つかりません</div>';
   box.querySelectorAll('.sr').forEach(d=>d.onclick=()=>{ const t=SEARCH.res[+d.dataset.i]; SEARCH.hl=t;
     const st = textState(t); if(st) flashTip(st==='非表示' ? 'この文字のレイヤーは非表示です（枠だけ表示しています）' : st==='枠の外' ? 'この文字は切り抜き枠の外にあるため、図面には表示されません（枠だけ表示しています）' : 'この文字はワイプアウトで隠れています（枠だけ表示しています）');

@@ -304,6 +304,7 @@ async function parseDXF(tok, info, ctl){
 
   const H1 = k => hdr[k] ? hdr[k][0] : undefined;
   info.acadver = H1('$ACADVER') || '';
+  if(hdr['$INSUNITS'] && /^\s*\d+\s*$/.test(H1('$INSUNITS')) && +H1('$INSUNITS') > 0 && !INSUNITS[+H1('$INSUNITS')]) pdiag.push(['warn','図面に指定された単位（$INSUNITS = '+H1('$INSUNITS').trim()+'）には対応していません。単位を確認してください']);
   info.insunits = hdr['$INSUNITS'] ? (/^\s*\d+\s*$/.test(H1('$INSUNITS')) ? parseInt(H1('$INSUNITS')) : (pdiag.push(['warn','図面の単位（$INSUNITS）を読み取れません。単位を確認してください']), null)) : null;
   info.blocks = blocks.size;
   const LTSCALE = parseFloat(H1('$LTSCALE')) || 1;
@@ -382,6 +383,7 @@ async function parseDXF(tok, info, ctl){
       const su = Math.hypot(dxw,dyw), sv = Math.hypot(pxw,pyw), det = M[0]*M[3]-M[1]*M[2];
       const o = {x:wx, y:wy, h: h*sv, rot: Math.atan2(dyw,dxw), lines, ha, va, wf:(wf||1)*(sv? su/sv:1), mx: (det<0) !== !!mirror, mt: mtext?1:0};
       if(wrapW>0) o.wrapW = wrapW*su;
+      if(st && st.ls) o.ls = st.ls;
       if(st){ if(st.serif) o.serif = 1; if(st.vert && !mtext) o.vert = 1; if(st.obl) o.obl = st.obl; if(st.fitW>0){ if(st.fitK===5) o.fit = st.fitW*su; else o.alignW = st.fitW*su; } }
       B.text(E, c, o);
     }
@@ -623,16 +625,16 @@ async function parseDXF(tok, info, ctl){
           const f = fields(r); let rot = gv(r,50,0)*Math.PI/180;
           if(f[11]!==undefined) rot = Math.atan2(gv(r,21,0), gv(r,11,1));
           const E = B.ent(t, R.L);
-          const bg = gv(r,90,0)|0;
+          const bg = gv(r,90,0)|0, mls = Math.max(0.25, Math.min(4, gv(r,44,1)||1));      // 行間（0.25〜4倍）
           if(bg&3){     // 背景マスク：文字の後ろを塗りつぶし、下の線を隠す
             const mc = maskCtx || (maskCtx = document.createElement('canvas').getContext('2d')), st = styleOf(r); mc.font = FONT_PX+'px '+(st.serif ? FONT_SERIF : FONT_FAMILY);
             let ls = s.split('\n'); if(wid>0) ls = wrapLines(mc, ls, wid/h*100);
-            const tw = Math.max(...ls.map(z=>mc.measureText(z).width))*h/100, W = Math.max(wid, tw), H = (100+(ls.length-1)*167)*h/100, m = Math.max(0, (gv(r,45,1.5)-1))*h, ha=(att-1)%3, va=Math.floor((att-1)/3);
+            const tw = Math.max(...ls.map(z=>mc.measureText(z).width))*h/100, W = Math.max(wid, tw), H = (100+(ls.length-1)*167*mls)*h/100, m = Math.max(0, (gv(r,45,1.5)-1))*h, ha=(att-1)%3, va=Math.floor((att-1)/3);
             const x0 = (ha===0?0:ha===1?-W/2:-W)-m, x1 = x0+W+2*m, y1 = (va===0?0:va===1?H/2:H)+m, y0 = y1-H-2*m, c=Math.cos(rot), z=Math.sin(rot), a=[];
             for(const [u,v] of [[x0,y0],[x1,y0],[x1,y1],[x0,y1]]) pushPt(a, M, x+u*c-v*z, y+u*z+v*c);
             B.band++; B.lastKind = null; const Em = B.ent('MTEXT', R.L); Em.note = '文字の背景マスク';
             B.fill(Em, (bg&2) || f[63]===undefined ? 'BG' : colOf(gv(r,63,7)|0, f[421]!==undefined ? gv(r,421,0)|0 : null), 1, [a], false); B.mask(Em, a); }
-          emitText(E,R.c,M,x,y,h,rot,s.split('\n'),(att-1)%3,[3,2,1][Math.floor((att-1)/3)]||3,1,false,wid,true,styleOf(r));
+          emitText(E,R.c,M,x,y,h,rot,s.split('\n'),(att-1)%3,[3,2,1][Math.floor((att-1)/3)]||3,1,false,wid,true,Object.assign({ls:mls},styleOf(r)));
           break;
         }
         case 'INSERT': case 'ACAD_TABLE': {

@@ -543,7 +543,7 @@ async def main():
         cx = await b.new_context(); q = await cx.new_page(); await q.goto(f'http://127.0.0.1:{PORT}/index.html'); await q.evaluate(JS); await q.evaluate("T.load('t_basic.dxf').then(()=>{ __cad.store.setNoSave(true); __cad.DOC.layers.find(l=>l.name==='円').vis=false; __cad.layersChanged(); })")
         q = await cx.new_page(); await q.goto(f'http://127.0.0.1:{PORT}/index.html'); await q.evaluate(JS); r = await q.evaluate("T.load('t_basic.dxf').then(()=>[__cad.store.nosave, __cad.DOC.layers.find(l=>l.name==='円').vis, (document.getElementById('bHelp').click(), document.getElementById('cNoSave').checked)])"); await cx.close()
         check('履歴を残さない：開き直すと前の状態は残っていない・設定は続く', r==[True,True,True], r)
-        await pg.click('#bHelp'); await pg.uncheck('#cNoSave'); await pg.click('#bWipe'); r = await ev(KEYS); await pg.click('#mhClose'); check('「保存した内容を消す」ボタン', r==[], r)
+        await pg.click('#bHelp'); await pg.uncheck('#cNoSave'); await pg.click('#mhClose'); await ev("__cad.layersChanged()"); await pg.click('#bHelp'); await pg.click('#bWipe'); r = await ev(KEYS); await pg.click('#mhClose'); check('「保存した内容を消す」ボタン', r==[], r)
         async def deny(route):
             res = await route.fetch(); await route.fulfill(response=res, body=(await res.text()).replace('name="cad-viewer-cdn" content="ask"','name="cad-viewer-cdn" content="deny"'))
         q = await b.new_page(); await q.route('**/index.html', deny); await q.goto(f'http://127.0.0.1:{PORT}/index.html'); r = await q.evaluate("(()=>{ __cad.store.set('cadv:cdn',1); const c=document.getElementById('cOffline'); return [__cad.CDN_LOCK, c.disabled, __cad.SETTINGS.offline]; })()"); await q.reload(); r2 = await q.evaluate("__cad.SETTINGS.offline"); await q.close()
@@ -598,6 +598,25 @@ async def main():
         r = await ev("T.load('t_badunit.dxf').then(()=>[__cad.DOC.unit.state, __cad.DOC.status, __cad.DOC.diag.map(d=>d.msg).join('|')])"); check('単位の値が不正 → 単位未確認にして通知', r[0]=='guess' and r[1]=='partial' and 'INSUNITS' in r[2], r)
         r = await ev("T.load('t_jww_mixed.jww').then(()=>[__cad.DOC.status, __cad.DOC.diag.map(d=>d.msg).join('|'), document.getElementById('infoPanel').textContent])"); check('JWW：縮尺の混在では全体の実寸を示さない・対応していない線種を通知', r[0]=='simple' and '番号 11' in r[1] and '1/100・1/500' in r[2] and '図面上で' in r[2], r)
         r = await ev("T.load('t_jww_objref.jww').then(()=>[__cad.DOC.status, __cad.DOC.diag.map(d=>d.msg).join('|')])"); check('JWW：読み取れない形の図形があれば「読込異常」', r[0]=='err' and '読み取れない形' in r[1], r)
+        # ======== v1.74 追加テスト（外部レビュー） ========
+        await ev("T.load('t_v174.dxf')")
+        r = await ev("__cad.DOC.ents.find(e=>e.t==='SPLINE').len"); check('重みの差が極端なスプラインの長さ（細かい折れ線の合計と照合）', near(r,298.069775,1e-3), r)
+        r = await ev("__cad.DOC.texts.filter(t=>t.lines[0]==='一').map(t=>t.ls)"); check('複数行文字の行間（0.5倍・2倍）を読込', r==[0.5,2], r)
+        out = []
+        for x in (200,300): await ev(f"__cad.zoomTo([{x}-5,-80,{x}+60,5]); __cad.draw()"); out.append([await ev(pxmax+f"({x+5},{y},50)") for y in (-22,-39)])
+        check('行間の違いを表示に反映（画素検査：2行目の位置）', out[0][0]>200 and out[0][1]<120 and out[1][0]<120 and out[1][1]>200, out)
+        r = await ev("(()=>{ __cad.zoomTo([390,-10,510,110]); __cad.draw(); return [[410,50],[450,50]].map(([x,y])=>{ const [X,Y]=__cad.w2s(x,y); return __cad.pickCandidates(X,Y).map(i=>__cad.DOC.ents[i].t); }); })()"); check('ハッチの内側をクリックして選択（穴の中は対象外）', r==[['HATCH'],[]], r)
+        r = await ev("(()=>{ const y=Math.sqrt(2500-625); __cad.zoomTo([615,y-10,635,y+10]); __cad.draw(); return T.snap(625,y,1,1); })()"); check('同じ円が250個重なっていても、別の円との交点に吸着', r and r['k']==5 and near(r['x'],625,1e-6), r)
+        r = await ev("(()=>{ __cad.zoomTo([700,142,715,158]); __cad.draw(); const [X,Y]=__cad.w2s(707+0.5*20/45,150), p=__cad.snappedPoint(X,Y); return [p.k, p.dim]; })()"); check('寸法線と一般の線の交点は、寸法線の上の点として扱う', r==[5,True], r)
+        r = await ev("(()=>{ const D=__cad.DOC, i=D.ents.findIndex(e=>e.t==='HATCH'), b=document.getElementById('einfo'); __cad.showEntityInfo(i,[i]); const a=b.style.display; __cad.setSolo(D.layers.find(l=>l.name==='別')); const c=b.style.display; __cad.setSolo(null); return [a,c]; })()"); check('ほかのレイヤーを単独表示したら、見えなくなった図形の情報を閉じる', r==['block','none'], r)
+        r = await ev("T.load('t_unit999.dxf').then(()=>[__cad.DOC.unit.state,__cad.DOC.status])"); check('対応していない単位の指定 → 単位未確認・注意あり', r==['guess','partial'], r)
+        r = await ev("""T.load('t_jww_mixed.jww').then(()=>{ const D=__cad.DOC; D.jw.mode=0; const i=D.ents.findIndex(e=>e.P.leaf.gi===1), j=D.ents.findIndex(e=>e.P.leaf.gi===0), b=document.getElementById('einfo'); __cad.showEntityInfo(i,[i]); const a=b.textContent; __cad.showEntityInfo(j,[j]); return [a, b.textContent]; })"""); check('JWW：手動の縮尺と違うグループの図形は、図形情報の中でも警告', '参考値' in r[0] and '異なる縮尺' in r[0] and '異なる縮尺' not in r[1], r)
+        await ev("T.load('t_basic.dxf')"); out = []
+        for k in (-1, 0):
+            await ev(f"(()=>{{ __cad.MEAS.calib=[{{x:0,y:0,g:-1,k:0}},{{x:9,y:0,g:-1,k:{k}}}]; document.getElementById('mcLen').value='10'; document.getElementById('mcOk').click(); __cad.addResult('dist',[{{x:0,y:0,g:-1,k:0}},{{x:18,y:0,g:-1,k:0}}]); }})()"); out.append(await ev("(R=>[R.value,R.cau,R.warn.join('|')])(__cad.MEAS.results.at(-1))"))
+        check('吸着していない点で校正したら、その後の計測は要確認', near(out[0][0],20,1e-9) and out[0][1] and '校正' in out[0][2] and not out[1][1] and '校正' not in out[1][2], out)
+        r = await ev("""(async()=>{ const g=async f=>new Uint8Array(await (await fetch('tests/data/'+f)).arrayBuffer()); const a=await g('t_basic.dxf'), b=await g('t_wide.dxf'); const slow={name:'A.dxf', arrayBuffer:()=>new Promise(r=>setTimeout(()=>r(a.buffer),600))}, fast={name:'B.dxf', arrayBuffer:async()=>b.buffer}; await Promise.all([__cad.openFile(slow), __cad.openFile(fast)]); return __cad.DOC.name; })()"""); check('続けて開いたとき、読取りの遅い前のファイルではなく、あとから選んだ方を表示', r=='B.dxf', r)
+        r = await ev("(()=>{ const s=__cad.store; s.set('cadv:test1',1); s.setNoSave(true); s.setNoSave(false); const v=s.get('cadv:test1'); return v; })()"); check('「履歴を残さない」を解除しても、消した内容は復活しない', r is None, r)
         check('ページのエラーなし', not errors, errors)
         await b.close()
     ng = [r for r in results if not r[1]]
