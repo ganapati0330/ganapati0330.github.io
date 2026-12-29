@@ -13,6 +13,8 @@ def r(a, b, n=1):
     assert c >= 1 and (n is None or c == n), (c, a[:80])
     s = s.replace(a, b)
 
+# スマホの直しは story3.js にも入っているので、第二章の分は外す
+s = re.sub(r'<script id="touchfix">.*?</script>\n', '', s, flags=re.S)
 s, n = re.subn(r"const VERSION='[^']+'", "const VERSION='" + VER + "'", s); assert n == 1, n
 r("<title>フテ猫ワールド だい2しょう</title>", "<title>フテ猫ワールド だい3しょう</title>")
 r('content="フテ猫ワールド">', 'content="フテ猫ワールド3">')
