@@ -197,7 +197,7 @@ onKill=function(type,x,y,elite,mine,xm){if(/^w3/.test(type))G.w3killT=performanc
     {t:'🌳 ねぶかが しずまった',ic:w3Face('lulu'),h:'ルル「あのね。ねぶかは、もりで けんかを する こえが、うるさかったんだって」<br>ソラ「おとなたちが もりの はしで、いつも どなって いたから」<br><br>ルル「ね、こっち きて。<b>ひみつの ばしょ</b>、おしえて あげる」',b:'▶ ついて いく'}],()=>{f.w3neb=1;S.hp=maxHp();w3Go();}),1500);}};
 
 /* ---------- 会話・できごと ---------- */
-function w3Say(t,ic,h,b,pic){c2Say(t,ic,h,b||'',pic);}
+function w3Say(t,ic,h,b,pic){c2Say(t,ic,h,b||'<div style="text-align:right;margin-top:6px"><button class="big" data-act="cancel">▶ わかった</button></div>',pic);}
 function w3Intro(){const f=W3F();f.w3op=1;saveGame(true);c2Pages([
   {t:'📖 これまでの おはなし',ic:W3FU,h:'フテ猫は、<b>まおうの こ</b>。ゆきの ひに、<b>おじいさん</b>に ひろわれた。<br><br>まおうの けらいだった <b>してんのう</b>は、いまは なかま。フテ猫は、にんげんも まぞくも まもって、まちの みんなと なかなおり した。<br><br>でも、うみや ゆきやまの むこうの <b>3つの くに</b>は、まだ フテ猫を しらない。'},
   {t:'🌸 だい3しょう',ic:W3FU,pic:'w3:title',h:'<b style="color:#d0601a;font-size:18px">まおうの こと ゆうしゃの ゆめ</b><br><br>にんげんと まぞくが、おなじ まちで くらしはじめて、はじめての はる。<br>けんかは、もう ない。でも、よく しらない ひとは、まだ ちょっと こわい。'},
@@ -297,7 +297,7 @@ update=function(dt){_w3update(dt);try{w3Tick(dt);}catch(e){if(!G._w3t){G._w3t=1;
 function w3Action(){if(!S||!S.mq||G.scene!=='out')return null;const f=W3F(),st=mqStep(),p=G.player;
   if(st==='w3_plaza'&&w3d(w3p(77,30),84))return {l:'👑 はなしを きく',f:w3Plaza};
   if((st==='w3_home'||st==='w3_dinner')&&w3d(c2OjDoor(),70))return {l:'🏠 おじいさんの いえ',f:enterOjii};
-  if(st==='w3_go'&&(w3d(KU,62)||w3d(w3p(-22,30),50)))return {l:'💬 クロネコ',f:w3Gate};
+  if(st==='w3_go'&&(w3d(KU,100)||w3d(w3p(-22,30),84)))return {l:'💬 クロネコ',f:w3Gate};
   if(st==='w3_cry'){const i=Math.min(2,w3ForkN());const k=['g1','g2','g3'][i];if(w3d(w3p(...W3P[k]),118)&&!G.w3ear)return {l:'👂 みみを すます',f:()=>w3Listen(i)};}
   const N=G.w3n;
   if(N&&N.st===1)for(let i=0;i<3;i++)if(!N.burn[i]&&w3d(w3p(...W3CAGE[i]),66))return {l:'🔥 かごを やく',f:()=>w3Burn(i)};
