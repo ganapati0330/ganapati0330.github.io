@@ -16,12 +16,13 @@ def run(g,sp):
     names=lambda:E("PP.P.tasks.map(t=>'  '.repeat(t.lv)+t.name)")
     ok(ov()==[True,True],'はみ出しなし');ok(E("PP.P.tasks.length")==27,'サンプル')
     # 全画面・全ダイアログが開く
-    for v in ['board','net','cal','res','rep','gantt']:
+    if sp: ok(g.locator('.lr').count()==27,'スマホは一覧から始まる')
+    for v in ['board']+([] if sp else ['net'])+['cal','res','rep','gantt']:
         g.click(f'#nav [data-v={v}]');g.wait_for_timeout(60);ok(ov()==[True,True],v+' はみ出し')
-    for m in ['projects','info','cals','export','print','baseline','progress','level','recur','insert','help']:
+    for m in ['projects','info','cals','export','print','baseline','progress','level','recur','insert','hist','help']+(['net'] if False else []):
         g.click('[data-a=menu]');g.click(f'[data-m={m}]');ok(g.locator('#dlg .db').count()==1,m);ok(E("(()=>{const d=document.querySelector('#dlg .db');return d.scrollWidth<=d.clientWidth+1})()"),m+' 横はみ出し');g.click('[data-close]')
     # 新規作成と入力
-    g.click('#ttl');g.click('#pn');g.fill('#nn','検査');g.fill('#ns','2026-06-01');g.click('#ng');ok(E("PP.P.name")=='検査','新規作成')
+    g.wait_for_timeout(100);g.click('#ttl');g.click('#pn');g.fill('#nn','検査');g.fill('#ns','2026-06-01');g.click('#ng');g.wait_for_function("PP.P.name==='検査'");ok(True,'新規作成')
     g.click('[data-a=add]');g.keyboard.type('親');g.keyboard.press('Enter')
     for x in ['甲','乙','丙']: g.keyboard.type(x);g.keyboard.press('Enter')
     g.keyboard.press('Escape');ok(E("PP.P.tasks.filter(t=>t.name).map(t=>t.name)")==['親','甲','乙','丙'],'連続入力 '+str(names()))
@@ -40,6 +41,8 @@ def run(g,sp):
     ok(E("PP.P.tasks.map(t=>t.dur/480).slice(1)")==[5,1,10],'期間');ok(E("PP.P.res.map(r=>r.name)")==['山田','佐藤'],'担当の自動登録');ok(E("PP.P.tasks[2].preds[0].lag")==480,'ラグ')
     before=E("JSON.stringify(PP.P.tasks)");ed(1,'pred','4');ok(E("JSON.stringify(PP.P.tasks)")==before,'循環を拒む');ed(1,'dur','あ');ok(E("JSON.stringify(PP.P.tasks)")==before,'不正な期間を拒む')
     ed(1,'pct','50');ok(E("Math.round(PP.SC.R[0].pct*16)")==250,'達成率の集計')
+    ed(1,'pct','50')
+    E("PP.U.set='mine';PP.U.cols=['prio','f','s'];PP.commit(()=>{PP.P.manager='y'})");ed(2,'prio','0');ok(E('PP.P.tasks[2].prio')==0,'優先度0');E("PP.U.set='entry';PP.commit(()=>{PP.P.manager=''})")
     ed(2,'s','2026-06-15');ok(E("[PP.P.tasks[2].con,PE.iso(PP.SC.R[2].s).slice(0,10)]")==['SNET','2026-06-15'],'開始日の入力')
     a=E("JSON.stringify(PP.P.tasks)");g.click('[data-a=undo]');ok(E("PP.P.tasks[2].con")=='ASAP','元に戻す');g.click('[data-a=redo]');ok(E("JSON.stringify(PP.P.tasks)")==a,'やり直す')
     # 棒の操作
@@ -84,31 +87,59 @@ def run(g,sp):
     for k in ['res','state','prio','crit','start','finish','none']: g.select_option('#sgrp',k)
     g.fill('#sq','乙');g.wait_for_timeout(260);ok(E("document.querySelectorAll('#glb .row').length")==2,'検索');g.fill('#sq','');g.wait_for_timeout(260)
     # 保存の復元
-    s=E("JSON.stringify(PP.P.tasks)");g.reload();g.wait_for_timeout(200);ok(E("JSON.stringify(PP.P.tasks)")==s,'再読み込みで復元')
+    s=E("JSON.stringify(PP.P.tasks)");E('PP.leave()');g.reload();g.wait_for_function('window.PP&&PP.P');g.wait_for_timeout(200);ok(E("JSON.stringify(PP.P.tasks)")==s,'再読み込みで復元')
     # 書き出し→読み込み
-    E("PP.act.projects()");g.locator('[data-po]').last.click();E("PP.commit(()=>{PP.P.tasks[2].note='a&b';PP.P.tasks[18].splits=[[960,480]];PE.level(PP.P)})")
+    E("PP.act.projects()");g.locator('[data-po]').last.click();g.wait_for_function('PP.P.tasks.length===27');E("PP.commit(()=>{PP.P.tasks[2].note='a&b'})")
     key="(()=>{const s=PP.SC;return PP.P.tasks.map((t,i)=>[t.name,t.lv,PE.iso(s.R[i].s),PE.iso(s.R[i].f),Math.round(s.R[i].pct),Math.round(s.R[i].cost),t.preds.map(l=>[s.idx.get(l.id),l.t,l.lag,!!l.el]),t.asg.length,s.R[i].crit])})()"
-    E("PP.commit(()=>{delete PP.P.tasks[18].splits;for(const t of PP.P.tasks)delete t.lvl})");k0=E(key);x=E("PE.toXML(PP.P)")
+    E("PP.commit(()=>{PP.P.tasks[18].splits=[[960,480]];PP.P.tasks[10].ac=777777;PE.level(PP.P)})");k0=E(key);x=E("PE.toXML(PP.P)")
     E("async s=>{await PP.readFile(new File([s],'a.xml'))}",x);k1=E(key)
     for p,q in zip(k0,k1): ok(p==q,f'XML往復 {p} {q}')
     ok(len(k0)==len(k1),'XML件数');ok(E("PP.P.tasks.every(t=>t.bl&&t.bl[0])"),'XMLの基準計画');ok(E("PP.P.tasks[2].note")=='a&b','XMLのメモ')
-    c=E("PP.toCSV()");E("async s=>{await PP.readFile(new File([s],'b.csv'))}",c);k2=E("PP.P.tasks.map(t=>[t.name,t.lv,t.preds.length])");ok(k2==[[q[0],q[1],len(q[6])] for q in k0],'CSV往復')
+    g.wait_for_timeout(50);g.evaluate("document.querySelector('#ov').classList.contains('on')&&document.querySelector('[data-close]').click()");cost=E('Math.round(PP.SC.tot.cost)')
+    x=E("""async()=>{const b=XL.write([{name:'タスク',rows:PP.table()},{name:'資源',rows:PP.resTable()}]);const u=new Uint8Array(await b.arrayBuffer());let s='';for(const c of u)s+=String.fromCharCode(c);await PP.readFile(new File([b],'t.xlsx'));return btoa(s)}""");open('/tmp/pp.xlsx','wb').write(__import__('base64').b64decode(x));ok(E("PP.P.tasks.map(t=>[t.name,t.lv,t.preds.length])")==[[q[0],q[1],len(q[6])] for q in k0],'Excel往復');ok(abs(E('PP.SC.tot.cost')-cost)<cost*.02,f'Excelで費用も残る {E("PP.SC.tot.cost")} {cost}')
+    c=E("PP.toCSV()");E("async s=>{await PP.readFile(new File([s],'b.csv'))}",c);ok('単価' in g.locator('#dlg').inner_text(),'CSVで失うものを知らせる');k2=E("PP.P.tasks.map(t=>[t.name,t.lv,t.preds.length])");ok(k2==[[q[0],q[1],len(q[6])] for q in k0],'CSV往復')
     E("async s=>{await PP.readFile(new File([s],'m.xml'))}",MPP);ok(E("[PP.P.name,PP.P.tasks.map(t=>t.name),PE.iso(PP.SC.R[0].f),PE.iso(PP.SC.R[1].s),PE.iso(PP.SC.R[1].f),PP.SC.R[0].cost]")==['MSP出力',['設計','施工 & 検査'],'2026-06-04T17:00:00','2026-06-08T08:00:00','2026-06-09T17:00:00',120000],'MSPの形のXML')
     E("async()=>{await PP.readFile(new File(['x'],'m.mpp'))}");ok('直接開けません' in g.locator('#dlg').inner_text(),'mppの案内');g.click('[data-close]')
     E("async()=>{await PP.readFile(new File(['<a/>'],'m.xml'))}");ok('読み込めませんでした' in g.locator('#dlg').inner_text(),'別のXML');g.click('[data-close]')
     # ひな形・繰り返し・差し込み・空
+    E("document.querySelector('#ov').classList.contains('on')&&document.querySelector('[data-close]').click()")
     for t in ['app','event','blank']:
-        g.click('#ttl');g.click('#pn');g.select_option('#nt',t);g.click('#ng')
-        for v in ['board','net','cal','res','rep','gantt']: g.click(f'#nav [data-v={v}]')
-    g.click('[data-a=menu]');g.click('[data-m=recur]');g.click('#q_g');ok(E("PP.P.tasks.length")==11,'繰り返し');g.click('[data-a=menu]');g.click('[data-m=insert]');g.locator('[data-in]').first.click();ok(E("PP.P.tasks.length")>12,'差し込み')
+        g.click('#ttl');g.click('#pn');g.select_option('#nt',t);g.click('#ng');g.wait_for_function({'app':"PP.P.tasks.length===15",'event':"PP.P.tasks.length===13",'blank':"PP.P.tasks.length===0"}[t])
+        for v in ['board','cal','res','rep']+(['list'] if sp else ['net'])+['gantt']: g.click(f'#nav [data-v={v}]')
+    g.click('[data-a=menu]');g.click('[data-m=recur]');g.click('#q_g');ok(E("PP.P.tasks.length")==11,'繰り返し');g.click('[data-a=menu]');g.click('[data-m=insert]');g.locator('[data-in]').first.click();g.wait_for_timeout(250);ok(E("PP.P.tasks.length")>12,'差し込み')
     # 1000件
     E("(()=>{const p=PE.newProject('大',PE.parseDay('2026-01-05'));const l=[];for(let i=0;i<1000;i++)l.push(i%10?'  T'+i+'|3d|'+(i%10>1?i:''):'G'+i);PE.fromLines(p,l.join('\\n'));PP.openP(p)})()")
     ms=E("(()=>{const a=performance.now();PP.commit(()=>{PP.P.tasks[5].dur+=480});return performance.now()-a})()");print('  1000件の編集',round(ms),'ms');ok(ms<400,'速さ');E("document.querySelector('#gs').scrollTop=20000");g.wait_for_timeout(120);ok(E("document.querySelectorAll('#glb .row').length")<90 and g.locator('#glb .row[data-id=\"600\"]').count()==1 or E("document.querySelectorAll('#glb .row').length")<90,'仮想表示')
+def fails(b,o,sp):
+    # 保存の失敗・別タブとの衝突・履歴・ごみ箱・オフライン
+    c=b.new_context(**o,locale='ja-JP',timezone_id='Asia/Tokyo');g=c.new_page();g.set_default_timeout(6000);er=[];g.on('pageerror',lambda e:er.append(e.stack[:500]));rdy=lambda q:(q.wait_for_function('window.PP&&PP.P&&PP.SV.st==="ok"'),q.wait_for_timeout(150));g.goto(URL);rdy(g);E=g.evaluate
+    E("(()=>{window._p=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(){throw new DOMException('x','QuotaExceededError')}})()");E("PP.commit(()=>{PP.P.tasks[1].name='失敗中の変更'})");g.wait_for_timeout(150);ok(g.locator('#ban.on').count()==1 and '容量' in g.locator('#ban').inner_text(),'保存失敗の警告');g.keyboard.press('Control+s');g.wait_for_timeout(120);ok('保存しました' not in g.locator('#toast').inner_text(),'失敗を成功と言わない');E("PP.commit(()=>{PP.P.tasks[1].name='失敗中の変更2'})");g.wait_for_timeout(100);ok(g.locator('#ban.on').count()==1,'警告は出続ける')
+    E("(()=>{IDBObjectStore.prototype.put=window._p})()");g.click('[data-a=retry]');g.wait_for_timeout(200);ok(g.locator('#ban.on').count()==0 and g.locator('#sv.ok').count()==1,'復旧すると消える')
+    h=c.new_page();h.goto(URL);rdy(h);ok(h.evaluate("PP.P.tasks[1].name")=='失敗中の変更2','別タブで続きが開く')
+    E("PP.commit(()=>{PP.P.tasks[1].name='タブA'})");g.wait_for_timeout(300);ok(h.evaluate("PP.P.tasks[1].name")=='タブA','変更のない別タブは自動で最新になる')
+    h.evaluate("PP.SV.run=true;PP.commit(()=>{PP.P.tasks[2].name='タブB'})");E("PP.commit(()=>{PP.P.tasks[1].name='タブA2'})");g.wait_for_timeout(200);h.evaluate("PP.SV.run=false;PP.flush()");h.wait_for_timeout(200);ok('別の画面でも変更' in h.locator('#dlg').inner_text(),'衝突を見つける');h.click('#cf1');h.wait_for_timeout(300);ok(h.evaluate("[PP.P.tasks[1].name,PP.P.tasks[2].name]")==['タブA2','現地調査'],'別の画面の内容を開く')
+    n=h.evaluate("(async()=>(await ST.all()).map(x=>[x.name,JSON.parse(x.data).tasks[2].name]))()");ok(any('控え' in a and b=='タブB' for a,b in n),'こちらの変更も別に残る');h.close()
+    # 選んだものだけ組み直す
+    g.click('[data-v=gantt]');g.locator('#glb .row').nth(10).locator('[data-c=no]').click();g.click('[data-a=menu]');g.click('[data-m=progress]');g.check('#g_o');b0=E("PP.P.tasks.map(t=>JSON.stringify(t))");g.click('#g_b');ok('直接変わるタスク（1）' in g.locator('#dlg').inner_text(),'組み直しの確認画面');g.click('#pvok');b1=E("PP.P.tasks.map(t=>JSON.stringify(t))");ok([i for i,(x,y) in enumerate(zip(b0,b1)) if x!=y]==[10],'選んだタスクだけ変わる')
+    # 履歴から戻す
+    E("PP.act.hist()");g.wait_for_selector('[data-hr]');ok('組み直す前' in g.locator('#dlg').inner_text(),'履歴に残る');g.locator('.li:has-text("組み直す前") [data-hr]').click();g.click('#asky');g.wait_for_timeout(250);ok(E("PP.P.tasks.map(t=>JSON.stringify(t))")==b0,'履歴から戻す')
+    # 親にすると失うものを確かめる
+    k=E("PP.P.tasks.length");E("PP.U.sel=new Set([PP.P.tasks[3].id]);PP.U.cur=PP.P.tasks[3].id;PP.act.ind()");g.wait_for_selector('#ask.on');g.click('#askn');g.wait_for_timeout(80);ok(E("PP.P.tasks[2].asg.length")==2 and E("PP.P.tasks[3].lv")==1,'親に変える前に確かめる')
+    # ごみ箱
+    nm=E("PP.P.name");E("PP.act.projects()");g.wait_for_selector('[data-pd]');g.locator(f'.li:has([data-po="{E("PP.P.id")}"]) [data-pd]').click();g.click('#asky');g.wait_for_selector('[data-pr]');ok(nm in g.locator('#dlg').inner_text(),'ごみ箱に入る');g.locator('[data-pr]').first.click();g.wait_for_timeout(250);ok(g.locator('[data-pr]').count()==0,'ごみ箱から戻す');g.click('[data-close]')
+    # オフライン
+    g.reload();rdy(g);g.wait_for_timeout(500);g.reload();rdy(g);c.set_offline(True);g.reload();rdy(g);E("PP.commit(()=>{PP.P.tasks[1].name='圏外'})");g.wait_for_timeout(200);g.reload();rdy(g);ok(E("PP.P.tasks[1].name")=='圏外','オフラインで開いて保存できる');c.set_offline(False)
+    # 一覧と複数選択
+    if sp:
+        g.click('[data-v=list]');g.click('[data-a=multi]');g.locator('.lr').nth(11).click();g.locator('.lr').nth(15).click();ok(g.locator('#mb b').inner_text()=='2件','複数選択');g.click('#mb [data-a=shift]');g.click('#sg');ok('直接変わるタスク' in g.locator('#dlg').inner_text(),'まとめてずらす');g.click('#pvok');g.click('[data-a=multi]');g.locator('.lr').nth(11).locator('.lb').click();d=E("PP.SC.R[11].s");g.locator('[data-qd="1"]').click();ok(E("PP.P.tasks[11].dur")==2880,'1日のばすボタン');g.locator('[data-qp="50"]').click();ok(E("PP.P.tasks[11].pct")==50,'達成率ボタン');g.click('[data-close]')
+    ok(not er,'例外なし '+str(er[:2]));c.close()
 with sync_playwright() as p:
     for nm,o in (('デスクトップ',dict(viewport=dict(width=1360,height=800))),('iPhone 13',p.devices['iPhone 13']),('iPhone SE',p.devices['iPhone SE']),('iPhone 横',p.devices['iPhone 13 landscape'])):
-        b=p.chromium.launch();c=b.new_context(**{k:v for k,v in o.items()},locale='ja-JP',timezone_id='Asia/Tokyo');g=c.new_page();g.set_default_timeout(6000);er=[];g.on('pageerror',lambda e:er.append(e.stack[:600]));g.goto(URL);g.wait_for_timeout(200);print(nm)
+        b=p.chromium.launch();c=b.new_context(**{k:v for k,v in o.items()},locale='ja-JP',timezone_id='Asia/Tokyo');g=c.new_page();g.set_default_timeout(6000);er=[];g.on('pageerror',lambda e:er.append(e.stack[:600]));g.goto(URL);g.wait_for_function('window.PP&&PP.P');g.wait_for_timeout(200);print(nm)
         try: run(g,'iPhone' in nm)
         except Exception as e: ng+=1;print('NG 中断',str(e)[:700]);import traceback;print([f.lineno for f in traceback.extract_tb(e.__traceback__)]);print(g.evaluate('JSON.stringify([PP.P.name,PP.P.tasks.length])'));g.screenshot(path='/tmp/fail.png')
         for e in er[:4]: ng+=1;print('NG 例外',e)
+        try: fails(b,o,'iPhone' in nm)
+        except Exception as e: ng+=1;print('NG 中断2',str(e)[:500]);import traceback;print([f.lineno for f in traceback.extract_tb(e.__traceback__)][:3])
         b.close()
 print(n,'件中 NG',ng);raise SystemExit(bool(ng))

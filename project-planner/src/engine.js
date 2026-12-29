@@ -48,46 +48,41 @@ var PE = (function () {
   }
 
   /* ---------- カレンダー ----------
-     {id,name,week:[日..土 0/1],shifts:[[開始分,終了分]..],jp:祝日を休む,ny:年末年始を休む,ex:[{f,t,name,on}]} */
-  const calCache = new Map();
+     {id,name,week:[日..土 0/1],shifts:[[開始分,終了分]..],ws:{曜日:時間帯},jp:祝日を休む,ny:年末年始を休む,ex:[{f,t,name,on,sh}]} */
+  const calCache = new Map(), keep = (key, k) => { if (calCache.size > 400) calCache.clear(); calCache.set(key, k); k.key = key; return k; };
+  /* 日ごとの時間帯の配列（休みは null）から、稼働時間の計算器を作る */
+  function kernel(days, std) {
+    const len = new Map([[null, 0]]), cum = new Int32Array(NDAYS + 1), L = sh => { let v = len.get(sh); if (v == null) len.set(sh, v = sh.reduce((a, s) => a + s[1] - s[0], 0)); return v; };
+    for (let d = 0; d < NDAYS; d++) cum[d + 1] = cum[d] + L(days[d]);
+    const total = cum[NDAYS], part = (sh, m) => { let a = 0; for (const s of sh) { if (m <= s[0]) break; a += Math.min(m, s[1]) - s[0]; } return a; };
+    const find = w => { let lo = 0, hi = NDAYS - 1; while (lo < hi) { const x = (lo + hi) >> 1; if (cum[x + 1] < w) lo = x + 1; else hi = x; } return lo; }; // cum[d+1]>=w となる最初の日
+    const worked = t => { const d = dayOf(t); if (d < 0) return 0; if (d >= NDAYS) return total; return cum[d] + (days[d] ? part(days[d], t - d * DAY) : 0); };
+    const atEnd = w => { if (w <= 0) return 0; if (w > total) w = total; const d = find(w); let r = w - cum[d]; for (const s of days[d]) { const l = s[1] - s[0]; if (r <= l + 1e-9) return d * DAY + s[0] + r; r -= l; } return d * DAY + days[d][days[d].length - 1][1]; };
+    const atStart = w => { if (w < 0) w = 0; if (w >= total) return atEnd(total); const d = find(w + 1e-6); let r = w - cum[d]; for (const s of days[d]) { const l = s[1] - s[0]; if (r < l - 1e-9) return d * DAY + s[0] + r; r -= l; } return d * DAY + days[d][0][0]; };
+    return {
+      days, worked, total, per: std.reduce((a, s) => a + s[1] - s[0], 0), open: std[0][0], close: std[std.length - 1][1],
+      add: (t, m) => m === 0 ? t : m > 0 ? atEnd(worked(t) + m) : atStart(worked(t) + m), sub: (t, m) => m === 0 ? t : atStart(worked(t) - m),
+      next: t => atStart(worked(t)), prev: t => atEnd(worked(t)), between: (a, b) => worked(b) - worked(a), isOn: d => d >= 0 && d < NDAYS && !!days[d],
+      /* [a,b] の中の稼働区間を順に渡す */
+      spans(a, b, f) { for (let d = Math.max(0, dayOf(a)), e = Math.min(NDAYS - 1, dayOf(b)); d <= e; d++) if (days[d]) for (const s of days[d]) { const x = Math.max(a, d * DAY + s[0]), y = Math.min(b, d * DAY + s[1]); if (y > x) f(d, x, y); } }
+    };
+  }
   function makeCal(c, vac) {
-    const key = JSON.stringify([c.week, c.shifts, !!c.jp, !!c.ny, c.ex || [], vac || []]);
-    let k = calCache.get(key); if (k) return k;
-    const sh = c.shifts, per = sh.reduce((a, s) => a + s[1] - s[0], 0);
-    const on = new Uint8Array(NDAYS), cum = new Int32Array(NDAYS + 1);
-    for (let d = 0; d < NDAYS; d++) on[d] = c.week[(d + 6) % 7] ? 1 : 0; // 2000-01-01 は土曜
-    if (c.jp) for (let y = 2000; y < 2070; y++) for (const d in holidays(y)) if (+d >= 0 && +d < NDAYS) on[d] = 0;
-    if (c.ny) for (let y = 2000; y < 2070; y++) { for (const x of [[1, 1], [1, 2], [1, 3], [12, 29], [12, 30], [12, 31]]) on[ymd(y, x[0], x[1])] = 0; }
-    const put = (e, v) => { for (let d = Math.max(0, e.f); d <= Math.min(NDAYS - 1, e.t); d++) on[d] = v; };
-    for (const e of c.ex || []) put(e, e.on ? 1 : 0);
-    for (const e of vac || []) put(e, 0);
-    for (let d = 0; d < NDAYS; d++) cum[d + 1] = cum[d] + (on[d] ? per : 0);
-    const total = cum[NDAYS];
-    const part = m => { let a = 0; for (const s of sh) { if (m <= s[0]) break; a += Math.min(m, s[1]) - s[0]; } return a; };
-    const find = w => { let lo = 0, hi = NDAYS; while (lo < hi) { const x = (lo + hi) >> 1; if (cum[x + 1] < w) lo = x + 1; else hi = x; } return lo; }; // cum[d+1]>=w となる最初の日
-    const worked = t => { let d = dayOf(t); if (d < 0) return 0; if (d >= NDAYS) return total; return cum[d] + (on[d] ? part(t - d * DAY) : 0); };
-    const atEnd = w => {
-      if (w <= 0) return 0; if (w > total) w = total;
-      const d = find(w); let r = w - cum[d];
-      for (const s of sh) { const l = s[1] - s[0]; if (r <= l) return d * DAY + s[0] + r; r -= l; }
-      return d * DAY + sh[sh.length - 1][1];
-    };
-    const atStart = w => {
-      if (w < 0) w = 0; if (w >= total) return atEnd(total);
-      const d = find(w + 1e-6); let r = w - cum[d];
-      for (const s of sh) { const l = s[1] - s[0]; if (r < l) return d * DAY + s[0] + r; r -= l; }
-      return d * DAY + sh[0][0];
-    };
-    k = {
-      on, per, worked,
-      add: (t, m) => m === 0 ? t : m > 0 ? atEnd(worked(t) + m) : atStart(worked(t) + m),
-      sub: (t, m) => m === 0 ? t : atStart(worked(t) - m),
-      next: t => atStart(worked(t)), prev: t => atEnd(worked(t)),
-      between: (a, b) => worked(b) - worked(a),
-      isOn: d => d >= 0 && d < NDAYS && !!on[d], open: sh[0][0], close: sh[sh.length - 1][1]
-    };
-    if (calCache.size > 300) calCache.clear();
-    calCache.set(key, k); return k;
+    const key = JSON.stringify([c.week, c.shifts, c.ws || 0, !!c.jp, !!c.ny, c.ex || [], vac || []]), hit = calCache.get(key); if (hit) return hit;
+    const days = new Array(NDAYS), wk = [0, 1, 2, 3, 4, 5, 6].map(w => c.week[w] ? (c.ws && c.ws[w]) || c.shifts : null);
+    for (let d = 0; d < NDAYS; d++) days[d] = wk[(d + 6) % 7]; // 2000-01-01 は土曜
+    if (c.jp) for (let y = 2000; y < 2070; y++) for (const d in holidays(y)) if (+d >= 0 && +d < NDAYS) days[d] = null;
+    if (c.ny) for (let y = 2000; y < 2070; y++) for (const x of [[1, 1], [1, 2], [1, 3], [12, 29], [12, 30], [12, 31]]) { const d = ymd(y, x[0], x[1]); if (d < NDAYS) days[d] = null; }
+    const put = (e, v) => { for (let d = Math.max(0, e.f); d <= Math.min(NDAYS - 1, e.t); d++) days[d] = v; };
+    for (const e of c.ex || []) put(e, e.on ? e.sh || c.shifts : null);
+    for (const e of vac || []) put(e, null);
+    return keep(key, kernel(days, c.shifts));
+  }
+  /* 2つのカレンダーが両方とも稼働している時間だけのカレンダー */
+  function both(a, b) {
+    if (a === b) return a; const key = a.key + '&' + b.key, hit = calCache.get(key); if (hit) return hit; const memo = new Map(), days = new Array(NDAYS);
+    for (let d = 0; d < NDAYS; d++) { const x = a.days[d], y = b.days[d]; if (!x || !y) { days[d] = null; continue; } if (x === y) { days[d] = x; continue; } let m = memo.get(x); if (!m) memo.set(x, m = new Map()); let v = m.get(y); if (v === undefined) { const o = []; for (const p of x) for (const q of y) { const f = Math.max(p[0], q[0]), t = Math.min(p[1], q[1]); if (t > f) o.push([f, t]); } m.set(y, v = o.length ? o : null); } days[d] = v; }
+    return keep(key, kernel(days, [[a.open, a.open + a.per]]));
   }
   const STD = { id: 'std', name: '標準（土日祝休み）', week: [0, 1, 1, 1, 1, 1, 0], shifts: [[480, 720], [780, 1020]], jp: true, ny: true, ex: [] };
   const SAT = { id: 'sat', name: '土曜も稼働（日祝休み）', week: [0, 1, 1, 1, 1, 1, 1], shifts: [[480, 720], [780, 1020]], jp: true, ny: true, ex: [] };
@@ -97,14 +92,14 @@ var PE = (function () {
   const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
   function newProject(name, startDay) {
     return {
-      v: 1, id: uid(), name: name || '新しいプロジェクト', manager: '', start: startDay, finish: null, from: 'start', status: null,
+      v: 2, id: uid(), name: name || '新しいプロジェクト', manager: '', start: startDay, finish: null, from: 'start', status: null,
       cal: 'std', cals: JSON.parse(JSON.stringify([STD, SAT, H24])), tasks: [], res: [], fields: [], blDates: {}, bl: 0, critSlack: 0, nextId: 1, yen: '¥'
     };
   }
   function newTask(p, o) {
     return Object.assign({ id: p.nextId++, name: '', lv: 0, dur: 480, preds: [], asg: [], pct: 0, prio: 500, con: 'ASAP', cd: null, type: 'units', eff: false }, o || {});
   }
-  const newRes = o => Object.assign({ id: uid(), name: '', kind: 'work', max: 1, rate: 0, use: 0, cal: null, vac: [], group: '', unit: '' }, o || {});
+  const newRes = o => Object.assign({ id: uid(), name: '', kind: 'work', max: 1, rate: 0, ot: null, rates: [], use: 0, cal: null, vac: [], group: '', unit: '' }, o || {});
 
   /* ---------- 期間・先行タスクの読み書き ---------- */
   const z2h = s => String(s).replace(/[０-９Ａ-Ｚａ-ｚ＋－％．，：]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/　/g, ' ').replace(/[−ー]/g, '-');
@@ -161,11 +156,11 @@ var PE = (function () {
     const baseDef = calBy.get(p.cal) || p.cals[0] || STD, pc = makeCal(baseDef), h24 = makeCal(H24), per = pc.per;
     const R = ts.map((t, i) => ({ sum: kids[i].length > 0, wbs: wbs[i], par: par[i], warn: [] }));
     const resCal = r => makeCal(calBy.get(r.cal) || baseDef, r.vac);
-    const calsOf = t => {
-      if (t.el) return [h24]; if (t.cal && calBy.get(t.cal)) return [makeCal(calBy.get(t.cal))];
-      const s = new Set(); for (const a of t.asg) { const r = resBy.get(a.r); if (r && r.kind === 'work') s.add(resCal(r)); }
-      return s.size ? [...s] : [pc];
+    const noTime = new Set(), calOf = (t, r) => { // 担当 r がタスク t を行える時間
+      if (t.el) return h24; const tc = t.cal && calBy.get(t.cal) ? makeCal(calBy.get(t.cal)) : null; if (tc && (t.ign || !r)) return tc; if (!r) return pc;
+      const c = tc ? both(tc, resCal(r)) : resCal(r); if (c.total > 0) return c; noTime.add(t.id); return tc || pc;
     };
+    const calsOf = t => { const s = new Set(); if (!t.el && !(t.cal && t.ign)) for (const a of t.asg) { const r = resBy.get(a.r); if (r && r.kind === 'work' && a.e == null) s.add(calOf(t, r)); } return s.size ? [...s] : [calOf(t, null)]; };
     const mx = (cs, f) => { let v = -Infinity; for (const c of cs) v = Math.max(v, f(c)); return v; };
     const mn = (cs, f) => { let v = Infinity; for (const c of cs) v = Math.min(v, f(c)); return v; };
     const leaves = i => { const o = [], s = [i]; while (s.length) { const x = s.pop(); if (kids[x].length) for (const k of kids[x]) s.push(k); else o.push(x); } return o; };
@@ -175,7 +170,7 @@ var PE = (function () {
     const cals = ts.map(calsOf), offs = ts.map((t, i) => off(i));
     const add = (i, t) => span[i] === 0 ? t : mx(cals[i], c => c.add(t, span[i]));
     const sub = (i, t) => span[i] === 0 ? t : mn(cals[i], c => c.sub(t, span[i]));
-    const next = (i, t) => span[i] === 0 ? t : mn(cals[i], c => c.next(t));
+    const next = (i, t) => span[i] === 0 ? (cals[i].some(c => c.next(t) === t || c.prev(t) === t) ? t : mn(cals[i], c => c.next(t))) : mn(cals[i], c => c.next(t));
     const prev = (i, t) => span[i] === 0 ? t : mx(cals[i], c => c.prev(t));
     const linkList = ts.map((t, i) => { // 自分と上位サマリーにかかる先行
       const o = []; for (let x = i; x >= 0; x = par[x]) for (const l of ts[x].preds) { const q = idx.get(l.id); if (q != null && !offs[q]) o.push({ q, l }); } return o;
@@ -203,7 +198,7 @@ var PE = (function () {
         let pS = Infinity, pF = -Infinity; for (const x of lv(q)) if (ES[x] != null && !offs[x]) { pS = Math.min(pS, ES[x]); pF = Math.max(pF, EF[x]); }
         if (pF === -Infinity) continue;
         const base = l.t[0] === 'F' ? pF : pS; let c = lagc(l).add(base, l.lag);
-        if (l.t[1] === 'F') c = sub(i, c); else if (span[i] > 0) c = next(i, c);
+        if (l.t[1] === 'F') { const goal = c; c = next(i, sub(i, goal)); for (let g = 0; g < 400 && add(i, c) < goal; g++) c = next(i, (dayOf(c) + 1) * DAY); } else c = next(i, c);
         need = Math.max(need, c); if (c > es || (why.k === 'proj' && c === es)) { es = c; why = { k: 'link', id: ts[q].id, t: l.t, lag: l.lag }; }
       }
       const cd = t.cd;
@@ -213,13 +208,15 @@ var PE = (function () {
         else if (t.con === 'MSO') put(cd, 1); else if (t.con === 'MFO') put(sub(i, cd), 1);
         else if (t.con === 'SNLT' && es > cd) put(cd, 1); else if (t.con === 'FNLT' && es > sub(i, cd)) put(sub(i, cd), 1);
       }
-      es = next(i, es);
-      if (t.lvl) { es = next(i, mx(cals[i], c => c.add(es, t.lvl))); why = { k: 'level' }; }
+      es = next(i, es); const es0 = es;
+      if (t.lvl) { es = next(i, es + t.lvl); why = { k: 'level' }; }
+      if (t.rs != null && t.rs > es) { es = next(i, t.rs); why = { k: 'resume' }; }
+      o.pd = es - es0;
       if (t.manual && t.ms != null) { es = t.ms; why = { k: 'manual' }; }
       if (t.as != null) { es = t.as; why = { k: 'actual' }; }
       let ef = add(i, es);
       if (t.af != null && t.pct >= 100) ef = Math.max(es, t.af);
-      ES[i] = es; EF[i] = ef; o.why = why; o.conf = need > es && why.k !== 'actual' && pc.between(es, need) > 0;
+      ES[i] = es; EF[i] = ef; o.why = why; 
     }
     let LS, LF, edges;
     function backward(pf) {
@@ -249,8 +246,8 @@ var PE = (function () {
       const target = pc.prev(p.finish * DAY + DAY); forward(pc.next(0)); 
       EF = EF.map(() => -Infinity); backward(target);
       const ls = LS.slice(); let a = Infinity; for (const i of live()) a = Math.min(a, ts[i].as != null ? ts[i].as : ls[i]); if (a === Infinity) a = target;
-      forward(pc.next(a)); backward(target); pf = target;
-      for (const i of order) { const fix = ts[i].as != null || ts[i].manual; S[i] = fix ? ES[i] : Math.max(ls[i], ES[i]); F[i] = fix ? EF[i] : add(i, S[i]); R[i].why = fix ? R[i].why : { k: 'back' }; }
+      forward(a); backward(target); pf = target;
+      for (const i of order) { const fix = ts[i].as != null || ts[i].manual; S[i] = fix ? ES[i] : ls[i]; F[i] = fix ? EF[i] : add(i, S[i]); R[i].why = fix ? R[i].why : { k: 'back' }; }
     } else {
       forward(ps0); pf = -Infinity; for (const i of live()) pf = Math.max(pf, EF[i]); if (pf === -Infinity) pf = ps0;
       backward(pf); for (const i of order) { S[i] = ES[i]; F[i] = EF[i]; }
@@ -262,6 +259,29 @@ var PE = (function () {
       }
     }
 
+    /* 先行関係と制約を、決まった日時でもう一度たしかめる */
+    function days_(m) { return m > 0 && m < per ? num(m / 60) + '時間' : num(m / per) + '日'; }
+    function check(i) {
+      const t = ts[i], o = R[i]; if (t.as == null) for (const { q, l } of linkList[i]) {
+        let pS = Infinity, pF = -Infinity; for (const x of lv(q)) if (S[x] != null && !offs[x]) { pS = Math.min(pS, S[x]); pF = Math.max(pF, F[x]); } if (pF === -Infinity) continue;
+        const c = lagc(l).add(l.t[0] === 'F' ? pF : pS, l.lag), at = l.t[1] === 'S' ? o.s : o.f, sh = pc.between(at, c); if (at < c && (sh > 0 || l.t[1] === 'F' || cals[i][0].between(at, c) > 0)) { o.conf = true; o.warn.push('先行「' + ts[q].name + '」の条件（' + l.t + '）を満たしていません' + (sh > 0 ? '（' + days_(sh) + '不足）' : '')); }
+      }
+      if (t.cd == null) return; const bad = (at, lim, what) => { const x = pc.between(lim, at); if (at > lim && x > 0) o.warn.push('制約「' + what + '」を' + days_(x) + '超えます'); };
+      if (t.con === 'SNLT') bad(o.s, t.cd, '指定日までに開始'); else if (t.con === 'FNLT') bad(o.f, t.cd, '指定日までに終了'); else if (t.con === 'MSO') bad(o.s, t.cd, '指定日に開始'); else if (t.con === 'MFO') bad(o.f, t.cd, '指定日に終了');
+    }
+    /* 作業時間と費用。総費用＝実績＋残り */
+    function costs(i) {
+      const t = ts[i], done = t.dur * t.pct / 100, q = t.pct / 100; let w = 0, aw = 0, lc = 0, la = 0, oc = (t.fix || 0), oa = (t.fix || 0) * q;
+      for (const a of t.asg) {
+        const r = resBy.get(a.r); if (!r) continue; if (r.kind === 'mat') { const c = a.u * rateAt(r, dayOf(R[i].s)) + (r.use || 0); oc += c; oa += c * q; continue; } if (r.kind === 'cost') { oc += a.u; oa += a.u * q; continue; }
+        const o0 = a.o || 0, o1 = a.e == null ? t.dur : Math.min(a.e, t.dur), x = Math.max(0, o1 - o0) * a.u, y = Math.max(0, Math.min(done, o1) - o0) * a.u, ot = a.ot || 0; w += x + ot; aw += y + ot * q;
+        let std = (r.rate || 0) / 60, stA = std; if (r.rates && r.rates.length && x > 0) { let sum = 0, act = 0, k = 0; allocDays({ p, R, cals, resBy, resCal, calOf }, i, a, (d, m) => { const v = m * rateAt(r, d) / 60, b = Math.max(0, Math.min(m, y - k)); sum += v; act += v * b / m; k += m; }); std = k ? sum / k : std; stA = y ? act / y : std; }
+        const use = (r.use || 0) * a.u, so = (r.ot != null && r.ot !== '' ? +r.ot : (r.rate || 0)) / 60 * ot; lc += x * std + use + so; la += y * stA + (use + so) * q;
+      }
+      const rem = w - aw, remC = lc + oc - la - oa; if (t.hw != null) { la = aw > 0 ? la * t.hw / aw : t.hw * (w ? lc / w : 0); aw = t.hw; }
+      const ac = t.ac != null ? t.ac : la + oa; return { w: aw + rem, aw, ac, c: ac + remC };
+    }
+
     /* 結果のまとめ */
     const early = p.from === 'finish' && p.finish != null ? ES : S;
     for (const i of order) {
@@ -271,14 +291,12 @@ var PE = (function () {
       o.free = Math.max(0, Math.round(fs));
       if (t.pct >= 100) { o.slack = 0; o.free = 0; }
       o.crit = !offs[i] && t.pct < 100 && o.slack <= (p.critSlack || 0) * per;
-      let w = 0, c = t.fix || 0;
-      for (const a of t.asg) { const r = resBy.get(a.r); if (!r) continue; if (r.kind === 'work') { const x = t.dur * a.u; w += x; c += x * (r.rate || 0) / 60 + (r.use || 0) * a.u; } else if (r.kind === 'mat') c += a.u * (r.rate || 0) + (r.use || 0); else c += a.u; }
-      if (offs[i]) { w = 0; c = 0; }
-      o.work = w; o.cost = c; o.aw = w * t.pct / 100; o.ac = offs[i] ? 0 : t.ac != null ? t.ac : c * t.pct / 100;
+      const co = offs[i] ? { w: 0, c: 0, aw: 0, ac: 0 } : costs(i); o.work = co.w; o.cost = co.c; o.aw = co.aw; o.ac = co.ac;
       o.late = !offs[i] && t.dl != null && o.f > t.dl;
-      if (o.conf) o.warn.push('制約または手動の日付が、先行タスクより早くなっています');
-      if (o.late) o.warn.push('期限を過ぎる予定です');
-      if (o.slack < 0) o.warn.push('余裕がマイナスです（日程が足りません）');
+      if (noTime.has(t.id)) o.warn.push('タスクと担当の稼働時間が重ならないため、担当のカレンダーを使えません');
+      if (!offs[i]) check(i);
+      if (o.late) o.warn.push('期限を' + days_(pc.between(t.dl, o.f)) + '過ぎる予定です');
+      if (o.slack < 0) o.warn.push('余裕が' + days_(-o.slack) + '不足しています');
     }
     for (const [a, b] of cyc) { R[a].warn.push('依存関係が循環しています'); R[b].warn.push('依存関係が循環しています'); }
     for (let i = n - 1; i >= 0; i--) if (kids[i].length) {
@@ -292,48 +310,54 @@ var PE = (function () {
     if (top.length) { tot.s = Math.min(...top.map(o => o.s)); tot.f = Math.max(...top.map(o => o.f)); }
     for (const o of top) { tot.work += o.work; tot.aw += o.aw; tot.cost += o.cost; tot.ac += o.ac; const d = o.sum ? o.dd : o.dur; tot.dd += d; tot.dp += o.sum ? o.dp : d * o.pct; }
     tot.pct = tot.dd ? tot.dp / tot.dd : top.length ? top.reduce((a, o) => a + o.pct, 0) / top.length : 0; tot.dur = pc.between(tot.s, tot.f);
-    return { add, next, edges, R, tot, idx, resBy, per, pc, par, kids, wbs, order, cyc, cals, calBy, resCal, leaves: lv, p };
+    /* 後続の日程を実際に決めている線だけを true にする */
+    const drives = (l, i) => { const q = idx.get(l.id); if (q == null || ts[i].as != null || ts[i].manual) return false; const c = lagc(l).add(l.t[0] === 'F' ? R[q].f : R[q].s, l.lag); return l.t[1] === 'S' ? (span[i] ? cals[i].some(k => k.next(c) >= R[i].s) : c >= R[i].s) || kids[i].length > 0 && pc.between(c, R[i].s) <= 0 : pc.between(c, R[i].f) <= 0; };
+    return { add, next, edges, drives, calOf, span, R, tot, idx, resBy, per, pc, par, kids, wbs, order, cyc, cals, calBy, resCal, leaves: lv, p };
   }
+
+  /* 日付に応じた単価（円/時間または円/単位） */
+  function rateAt(r, d) { let v = r.rate || 0, f = -1; for (const x of r.rates || []) if (x.f <= d && x.f > f) { v = x.rate; f = x.f; } return v; }
 
   /* 分割も考えた稼働区間 [開始,終了] の並び */
   function segments(sc, i) {
     const t = sc.p.tasks[i], o = sc.R[i], sp = (t.splits || []).filter(s => s[0] > 0 && s[0] < t.dur).sort((a, b) => a[0] - b[0]);
-    if (o.sum || !sp.length || t.af != null) return [[o.s, o.f]];
+    if (o.sum || !sp.length) return [[o.s, o.f]];
     const c = sc.cals[i][0], out = []; let cur = o.s, done = 0;
-    for (const s of sp) { if (s[0] <= done) continue; const e = c.add(cur, s[0] - done); out.push([cur, e]); cur = c.next(c.add(e, s[1])); done = s[0]; }
+    for (const s of sp) { if (s[0] <= done) continue; const e = c.add(cur, s[0] - done), nx = c.next(c.add(e, s[1])); if (nx >= o.f) break; out.push([cur, e]); cur = nx; done = s[0]; }
     out.push([cur, o.f]); return out;
   }
-  const segDays = (cal, a, b, f) => { for (let d = dayOf(a), e = dayOf(b); d <= e; d++) { const m = cal.between(Math.max(a, d * DAY), Math.min(b, d * DAY + DAY)); if (m > 0) f(d, m); } };
-  /* 資源ごと・日ごとの作業（分）。over=上限超えの日 */
+  const segMin = (c, sg) => sg.reduce((a, s) => a + c.between(s[0], s[1]), 0);
+  /* タスク i の割り当て a が使う時間を、日と時間帯ごとに渡す f(日, 分, [[開始,終了]..], 率) */
+  function allocDays(sc, i, a, f) {
+    const t = sc.p.tasks[i], r = sc.resBy.get(a.r), c = sc.calOf(t, t.cal && t.ign ? null : r), from = a.o || 0, to = a.e == null ? t.dur : Math.min(a.e, t.dur); if (to <= from) return;
+    let skip = from, left = to - from; for (const s of segments(sc, i)) c.spans(s[0], s[1], (d, x, y) => { if (left <= 0) return; let m = y - x; if (skip >= m) { skip -= m; return; } x += skip; m -= skip; skip = 0; if (m > left) { y = x + left; m = left; } left -= m; f(d, m * a.u, [[x, y]], a.u); });
+  }
+  /* 同じ日の時間帯の重なりから、最大の割当率を求める */
+  function peak(list) { if (list.length < 2) return list.length ? list[0][2] : 0; const ev = []; for (const x of list) ev.push([x[0], x[2]], [x[1], -x[2]]); ev.sort((a, b) => a[0] - b[0] || a[1] - b[1]); let v = 0, m = 0; for (const e of ev) { v += e[1]; if (v > m) m = v; } return m; }
+  /* 資源ごと・日ごとの作業（分）。over=上限超え・休みの日の割当 */
   function loads(sc) {
-    const L = new Map(); for (const r of sc.p.res) if (r.kind === 'work') L.set(r.id, { day: new Map(), by: new Map(), over: new Set(), work: 0, cost: 0, tasks: new Set() });
+    const L = new Map(); for (const r of sc.p.res) if (r.kind === 'work') L.set(r.id, { day: new Map(), by: new Map(), over: new Set(), off: new Set(), iv: new Map(), pk: new Map(), work: 0, cost: 0, tasks: new Set() });
     sc.p.tasks.forEach((t, i) => {
       const o = sc.R[i]; if (o.sum || o.off) return;
       for (const a of t.asg) {
-        const l = L.get(a.r); if (!l) continue; const r = sc.resBy.get(a.r); l.tasks.add(i); l.work += t.dur * a.u; l.cost += t.dur * a.u * (r.rate || 0) / 60 + (r.use || 0) * a.u;
-        const m = new Map();
-        allocDays(sc, i, a, (d, x) => { m.set(d, (m.get(d) || 0) + x); l.day.set(d, (l.day.get(d) || 0) + x); });
-        l.by.set(i, m);
+        const l = L.get(a.r); if (!l) continue; const r = sc.resBy.get(a.r); l.tasks.add(i); const m = l.by.get(i) || new Map(); let w = 0, k = 0;
+        allocDays(sc, i, a, (d, x, iv, u) => { m.set(d, (m.get(d) || 0) + x); l.day.set(d, (l.day.get(d) || 0) + x); w += x; k += x * rateAt(r, d) / 60; if (!l.iv.has(d)) l.iv.set(d, []); for (const z of iv) l.iv.get(d).push([z[0], z[1], u]); }); l.by.set(i, m);
+        l.work += w + (a.ot || 0); l.cost += k + (r.use || 0) * a.u + (a.ot || 0) * (r.ot != null && r.ot !== '' ? +r.ot : r.rate || 0) / 60;
       }
     });
-    for (const [id, l] of L) { const r = sc.resBy.get(id), cap = sc.resCal(r).per * (r.max || 0); l.cap = cap; for (const [d, m] of l.day) if (m > cap + 0.5) l.over.add(d); }
+    for (const [id, l] of L) { const r = sc.resBy.get(id), c = sc.resCal(r); l.cap = c.per * (r.max || 0); for (const [d, m] of l.day) { const cap = c.between(d * DAY, d * DAY + DAY) * (r.max || 0), pk = peak(l.iv.get(d)); l.pk.set(d, pk); if (m > 0.5 && cap <= 0) l.off.add(d); if (m > cap + 0.5 || pk > (r.max || 0) + 1e-6) l.over.add(d); } }
     return L;
   }
 
-  /* タスク i の割り当て a が日ごとに使う時間 */
-  function allocDays(sc, i, a, f) {
-    const t = sc.p.tasks[i], r = sc.resBy.get(a.r), c = t.el || t.cal ? sc.cals[i][0] : sc.resCal(r); let left = t.dur * a.u;
-    for (const s of segments(sc, i)) segDays(c, s[0], s[1], (d, x) => { x = Math.min(x * a.u, left); if (x <= 0) return; left -= x; f(d, x); });
-  }
   /* 負荷の平準化：先行が決まったタスクから優先度・余裕の順に置き、上限を超えるなら空く時刻まで遅らせる */
   function level(p, opt) {
     opt = opt || {}; for (const t of p.tasks) delete t.lvl;
     const sc0 = schedule(p), end0 = sc0.tot.f, n = p.tasks.length, use = new Map(), ends = new Map(), key = (r, d) => r + '|' + d; let sc = sc0, moved = 0;
     const preds = p.tasks.map(() => 0); sc0.edges.forEach(e => e.forEach(x => preds[x.s]++));
-    const works = p.tasks.map(t => workRes(p, t)), cap = new Map(p.res.map(r => [r.id, r.kind === 'work' ? sc0.resCal(r).per * (r.max || 0) + 0.5 : 0]));
+    const works = p.tasks.map(t => workRes(p, t)), cap = (r, d) => { const x = sc0.resBy.get(r); return sc0.resCal(x).between(d * DAY, d * DAY + DAY) * (x.max || 0) + 0.5; };
     const fixed = i => { const t = p.tasks[i]; return t.pct > 0 || t.as != null || !!t.manual || t.con === 'MSO' || t.con === 'MFO'; };
-    const put = i => { for (const a of works[i]) allocDays(sc, i, a, (d, x) => { const k = key(a.r, d); use.set(k, (use.get(k) || 0) + x); if (dayOf(sc.R[i].f) === d) { if (!ends.has(k)) ends.set(k, []); ends.get(k).push(sc.R[i].f); } }); };
-    const hit = i => { const own = new Map(); let bad = null; for (const a of works[i]) allocDays(sc, i, a, (d, x) => { const k = key(a.r, d); own.set(k, (own.get(k) || 0) + x); const u = use.get(k) || 0; if (u > 0 && u + own.get(k) > cap.get(a.r) && (!bad || d < bad.d)) bad = { d, k }; }); return bad; };
+    const put = i => { for (const a of works[i]) allocDays(sc, i, a, (d, x, iv, u) => { const k = key(a.r, d), z = use.get(k) || { m: 0, iv: [] }; z.m += x; for (const q of iv) z.iv.push([q[0], q[1], u]); use.set(k, z); if (dayOf(sc.R[i].f) === d) { if (!ends.has(k)) ends.set(k, []); ends.get(k).push(sc.R[i].f); } }); };
+    const hit = i => { const own = new Map(); let bad = null; for (const a of works[i]) allocDays(sc, i, a, (d, x, iv, u) => { const k = key(a.r, d), z = use.get(k); own.set(k, (own.get(k) || 0) + x); if (z && (z.m + own.get(k) > cap(a.r, d) || peak(z.iv.concat(iv.map(q => [q[0], q[1], u]))) > (sc0.resBy.get(a.r).max || 0) + 1e-6) && (!bad || d < bad.d)) bad = { d, k }; }); return bad; };
     const live = sc0.order.filter(i => !sc0.R[i].off), done = new Set(), ready = [], open = i => { ready.push(i); };
     for (const i of live) if (fixed(i) && works[i].length) { put(i); done.add(i); }
     for (const i of live) if (!preds[i]) open(i);
@@ -348,7 +372,7 @@ var PE = (function () {
             const w = (ends.get(h.k) || []).filter(e => e > x && dayOf(e) === dayOf(x) && h.d === dayOf(x)).sort((a, b) => a - b)[0]; x = sc.next(i, w != null && sc.next(i, w) > x ? w : (h.d + 1) * DAY); o.s = x; o.f = sc.add(i, x);
           }
           o.s = s0; o.f = f0;
-          if (x > s0) { const dl = sc.cals[i][0].between(s0, x); if (dl > 0 && !(opt.slack && x > sc0.R[i].ls)) { t.lvl = dl; moved++; sc = schedule(p); } }
+          if (x > s0) { t.lvl = x - s0; const z = schedule(p); if (opt.slack && z.tot.f > end0) { delete t.lvl; sc = schedule(p); } else { moved++; sc = z; } }
         }
         put(i); done.add(i);
       }
@@ -360,66 +384,83 @@ var PE = (function () {
 
   /* ---------- 基準計画と出来高 ---------- */
   function setBaseline(p, sc, k, day, only) {
-    p.tasks.forEach((t, i) => { if (only && !only.has(t.id)) return; const o = sc.R[i]; (t.bl = t.bl || {})[k] = { s: o.s, f: o.f, d: o.dur, w: o.work, c: o.cost }; }); p.blDates[k] = day;
+    p.tasks.forEach((t, i) => { if (only && !only.has(t.id)) return; const o = sc.R[i], b = { s: o.s, f: o.f, d: o.dur, w: o.work, c: o.cost, x: o.sum ? t.fix || 0 : 0 }; if (!o.sum && (t.splits || []).length) { const g = segments(sc, i); if (g.length > 1) b.g = g; } (t.bl = t.bl || {})[k] = b; }); p.blDates[k] = day;
   }
   const clearBaseline = (p, k) => { for (const t of p.tasks) if (t.bl) delete t.bl[k]; delete p.blDates[k]; };
   const hasBL = p => p.blDates[p.bl] != null;
-  function plannedPct(sc, i, at, b) { const c = sc.pc; if (at >= b.f) return 1; if (at <= b.s) return 0; const w = c.between(b.s, b.f); return w > 0 ? c.between(b.s, at) / w : 0; }
+  /* 基準の期間のうち、時刻 at までに終わっているはずの割合（中断期間は進まない） */
+  function plannedPct(sc, i, at, b) { if (at >= b.f) return 1; if (at <= b.s) return 0; const c = sc.R[i].sum ? sc.pc : sc.cals[i][0], g = b.g || [[b.s, b.f]], all = segMin(c, g); return all > 0 ? g.reduce((a, s) => a + (at > s[0] ? c.between(s[0], Math.min(at, s[1])) : 0), 0) / all : 0; }
+  /* 出来高の計算に使う単位。末端タスクと、まとめタスク自身の固定費 */
+  function evItems(sc) {
+    const p = sc.p, bl = hasBL(p), work = p.evb === 'work' || (p.evb !== 'cost' && !sc.tot.cost && sc.tot.work > 0), out = [];
+    p.tasks.forEach((t, i) => {
+      const o = sc.R[i]; if (o.off) return; const b = bl ? t.bl && t.bl[p.bl] : { s: o.s, f: o.f, c: o.cost, w: o.work, d: o.dur, g: o.sum ? null : segments(sc, i), x: o.sum ? t.fix || 0 : 0 };
+      if (!o.sum) out.push({ i, b, v: b ? (work ? b.w : b.c) : 0, q: (t.phy != null ? t.phy : o.pct) / 100, ac: work ? o.aw : o.ac });
+      else if (!work) { const x = b ? (b.x != null ? b.x : Math.max(0, b.c - sc.kids[i].reduce((a, k) => a + ((p.tasks[k].bl && p.tasks[k].bl[p.bl] || {}).c || 0), 0))) : 0; if (x || t.fix) out.push({ i, b, v: x, q: o.pct / 100, ac: (t.fix || 0) * o.pct / 100 }); }
+    }); return { list: out, work, bl };
+  }
   function evm(sc, at) {
-    const p = sc.p, bl = hasBL(p), n = p.tasks.length, E = new Array(n), z = () => ({ bac: 0, pv: 0, ev: 0, ac: 0 });
-    const tot = z(), wt = z();
-    for (let i = n - 1; i >= 0; i--) {
-      const t = p.tasks[i], o = sc.R[i], e = E[i] || (E[i] = z());
-      const b = bl ? t.bl && t.bl[p.bl] : { s: o.s, f: o.f, c: o.cost, w: o.work, d: o.dur };
-      if (!o.sum && !o.off) {
-        if (b) { const q = plannedPct(sc, i, at, b); e.bac += b.c; e.pv += b.c * q; e.ev += b.c * o.pct / 100; wt.bac += b.d; wt.pv += b.d * q; wt.ev += b.d * o.pct / 100; }
-        e.ac += o.ac;
-      } else if (o.sum && !o.off && t.fix) { const fb = bl ? 0 : t.fix; const kidsC = b ? sc.kids[i].reduce((a, k) => a + ((bl ? p.tasks[k].bl && p.tasks[k].bl[p.bl] && p.tasks[k].bl[p.bl].c : sc.R[k].cost) || 0), 0) : 0, own = bl ? Math.max(0, (b ? b.c : 0) - kidsC) : fb; if (b) { const q = plannedPct(sc, i, at, b); e.bac += own; e.pv += own * q; e.ev += own * o.pct / 100; } e.ac += t.fix * o.pct / 100; }
-      const q = sc.par[i], T = q >= 0 ? (E[q] || (E[q] = z())) : tot; T.bac += e.bac; T.pv += e.pv; T.ev += e.ev; T.ac += e.ac;
-    }
-    const fin = e => { e.sv = e.ev - e.pv; e.cv = e.ev - e.ac; e.spi = e.pv ? e.ev / e.pv : null; e.cpi = e.ac ? e.ev / e.ac : null; e.eac = e.cpi ? e.ac + (e.bac - e.ev) / e.cpi : e.bac; e.vac = e.bac - e.eac; e.tcpi = e.bac - e.ac > 0 ? (e.bac - e.ev) / (e.bac - e.ac) : null; return e; };
-    E.forEach(fin); fin(tot); return { E, tot, time: { plan: wt.bac ? wt.pv / wt.bac * 100 : 0, act: wt.bac ? wt.ev / wt.bac * 100 : 0 }, bl };
+    const p = sc.p, n = p.tasks.length, z = () => ({ bac: 0, pv: 0, ev: 0, ac: 0 }), E = p.tasks.map(z), tot = z(), wt = z(), I = evItems(sc);
+    for (const x of I.list) { const e = E[x.i], q = x.b ? plannedPct(sc, x.i, at, x.b) : 0; e.bac += x.v; e.pv += x.v * q; e.ev += x.v * x.q; e.ac += x.ac; if (x.b && !sc.R[x.i].sum) { wt.bac += x.b.d; wt.pv += x.b.d * q; wt.ev += x.b.d * sc.R[x.i].pct / 100; } }
+    for (let i = n - 1; i >= 0; i--) { const e = E[i], T = sc.par[i] >= 0 ? E[sc.par[i]] : tot; for (const k in T) T[k] += e[k]; }
+    const fin = e => { e.sv = e.ev - e.pv; e.cv = e.ev - e.ac; e.spi = e.pv ? e.ev / e.pv : null; e.cpi = e.ac ? e.ev / e.ac : null; e.eac = e.cpi ? e.ac + (e.bac - e.ev) / e.cpi : e.ac + e.bac - e.ev; e.vac = e.bac - e.eac; e.tcpi = e.bac - e.ac > 0 ? (e.bac - e.ev) / (e.bac - e.ac) : null; return e; };
+    E.forEach(fin); fin(tot); return { E, tot, time: { plan: wt.bac ? wt.pv / wt.bac * 100 : 0, act: wt.bac ? wt.ev / wt.bac * 100 : 0 }, bl: I.bl, work: I.work };
   }
-  /* 計画の累計コスト（PV）を日ごとに返す */
-  function pvCurve(sc, days) {
-    const p = sc.p, bl = hasBL(p); return days.map(d => evmPV(sc, d * DAY + DAY, bl));
-  }
+  /* 計画の累計（PV）を日ごとに返す */
+  function pvCurve(sc, days) { const L = evItems(sc).list; return days.map(d => L.reduce((a, x) => a + (x.b ? x.v * plannedPct(sc, x.i, d * DAY + DAY, x.b) : 0), 0)); }
   /* 出来高と実績費用の推移。各タスクの実績期間に均等に積み上がったものとして推定し、報告日で実数と一致させる */
   function actualCurve(sc, ev, days, at) {
-    const p = sc.p, raw = days.map(() => ({ ev: 0, ac: 0 }));
-    p.tasks.forEach((t, i) => { const o = sc.R[i]; if (o.sum || o.off || (!t.pct && !t.ac)) return; const s = o.s, f = t.af != null ? t.af : Math.max(s, Math.min(at, o.f)); days.forEach((d, k) => { const x = d * DAY + DAY, w = sc.pc.between(s, f), q = x >= f ? 1 : x <= s || !w ? 0 : sc.pc.between(s, x) / w; raw[k].ev += ev.E[i].ev * q; raw[k].ac += o.ac * q; }); });
-    const l = raw[raw.length - 1], ke = l.ev ? ev.tot.ev / l.ev : 1, ka = l.ac ? ev.tot.ac / l.ac : 1; return days.map((d, k) => ({ d, ev: raw[k].ev * ke, ac: raw[k].ac * ka }));
+    const raw = days.map(() => ({ ev: 0, ac: 0 }));
+    for (const x of evItems(sc).list) { const o = sc.R[x.i], t = sc.p.tasks[x.i]; if (!x.q && !x.ac) continue; const s = Math.min(o.s, at), f = Math.max(s, t.af != null ? t.af : Math.min(at, o.f)), c = sc.pc, w = c.between(s, f); days.forEach((d, k) => { const y = d * DAY + DAY, q = y >= f || y >= at ? 1 : y <= s || !w ? 0 : c.between(s, y) / w; raw[k].ev += x.v * x.q * q; raw[k].ac += x.ac * q; }); }
+    return days.map((d, k) => ({ d, ev: raw[k].ev, ac: raw[k].ac }));
   }
-  function evmPV(sc, at, bl) { let v = 0; sc.p.tasks.forEach((t, i) => { const o = sc.R[i]; if (o.sum || o.off) return; const b = bl ? t.bl && t.bl[sc.p.bl] : { s: o.s, f: o.f, c: o.cost }; if (b) v += b.c * plannedPct(sc, i, at, b); }); return v; }
+  /* 報告日からこのままのペースで残りを行った場合の見通し：{late:遅れ, hit:完了日への影響, why:理由}（分） */
+  function forecast(sc, i, at) {
+    const p = sc.p, t = p.tasks[i], o = sc.R[i], b = t.bl && t.bl[p.bl], c = sc.cals[i][0], now = sc.pc.next(at); let f = o.f; if (t.pct < 100 && !o.off) { const st = t.pct > 0 || t.as != null ? now : Math.max(now, o.s); f = Math.max(o.f, c.add(st, t.dur * (1 - t.pct / 100))); }
+    const slip = sc.pc.between(o.f, f), hit = Math.max(0, slip - Math.max(0, o.slack)), late = b ? sc.pc.between(b.f, f) : slip, why = [];
+    if (b) { const w = o.why || {}; if (o.s > b.s && sc.pc.between(b.s, o.s) > 0) why.push(w.k === 'link' ? '先行「' + (p.tasks[sc.idx.get(w.id)] || {}).name + '」の遅れ' : w.k === 'level' ? '負荷の平準化' : w.k === 'resume' ? '再開日の設定' : '開始の遅れ'); if (t.dur > b.d) why.push('期間が基準より' + num((t.dur - b.d) / sc.per) + '日長い'); if ((t.splits || []).length && !b.g) why.push('作業の中断'); }
+    if (slip > 0) why.push(t.pct > 0 ? '進みが予定に届いていない' : '予定日を過ぎて未着手'); return { f, late, hit, slip, why };
+  }
 
   /* ---------- 編集の規則 ---------- */
-  const workRes = (p, t) => t.asg.filter(a => { const r = p.res.find(x => x.id === a.r); return r && r.kind === 'work'; });
+  const isW = (p, a) => { const r = p.res.find(x => x.id === a.r); return !!r && r.kind === 'work'; }, live = a => a.e == null;
+  const workRes = (p, t) => t.asg.filter(a => live(a) && isW(p, a));
+  const doneOf = t => t.pct > 0 && t.pct < 100 ? t.dur * t.pct / 100 : 0, sumU = w => w.reduce((s, x) => s + x.u, 0);
+  /* 終わった分はそのままに、残りの期間だけを変える */
+  function setRem(t, rem) { const d = doneOf(t); t.dur = Math.max(1, Math.round(d + rem)); if (d) t.pct = d / t.dur * 100; }
   function setDur(p, t, m) { // 固定作業のときだけ単位数を直す
-    m = Math.max(0, Math.round(m)); const w = workRes(p, t);
-    if (t.type === 'work' && m > 0 && t.dur > 0) for (const a of w) a.u = a.u * t.dur / m;
-    t.dur = m; if (t.af != null) delete t.af;
+    m = Math.max(0, Math.round(m)); const d = doneOf(t); if (d && m < d) m = Math.ceil(d); const w = workRes(p, t);
+    if (t.type === 'work' && m > d && t.dur > d) for (const a of w.slice()) reUnit(t, a, a.u * (t.dur - d) / (m - d));
+    if (d && m > 0) t.pct = Math.min(99.99, d / m * 100); t.dur = m; if (t.af != null) delete t.af; if (t.splits) t.splits = t.splits.filter(s => s[0] < m);
   }
+  /* 着手後に率を変えると、終わった分は元の率のまま残し、残りだけ新しい率にする */
+  function reUnit(t, a, u) { const d = doneOf(t); if (!d || (a.o || 0) >= d) { a.u = u; return; } const n = Object.assign({}, a, { u, o: d }); delete n.ot; a.e = d; t.asg.splice(t.asg.indexOf(a) + 1, 0, n); }
   function setWork(p, t, m) {
-    const w = workRes(p, t), u = w.reduce((a, x) => a + x.u, 0); if (!u) return false;
-    if (t.type === 'dur') { if (!t.dur) return false; const k = m / (t.dur * u); for (const a of w) a.u *= k; } else t.dur = Math.max(1, Math.round(m / u)); return true;
+    const w = workRes(p, t), u = sumU(w), d = doneOf(t); if (!u) return false; const past = t.asg.filter(a => isW(p, a)).reduce((s, a) => s + Math.max(0, Math.min(d, a.e == null ? d : a.e) - (a.o || 0)) * a.u, 0), rem = Math.max(0, m - past);
+    if (t.type === 'dur') { if (t.dur - d <= 0) return false; const k = rem / ((t.dur - d) * u); for (const a of w.slice()) reUnit(t, a, a.u * k); } else setRem(t, rem / u); return true;
   }
   function setUnits(p, t, a, u) {
-    const before = workRes(p, t).reduce((s, x) => s + x.u, 0) * t.dur, isW = workRes(p, t).includes(a); a.u = u;
-    if (isW && t.type !== 'dur') { const s = workRes(p, t).reduce((q, x) => q + x.u, 0); if (s > 0 && before > 0) t.dur = Math.max(1, Math.round(before / s)); }
+    const w = isW(p, a); if (!w) { a.u = u; return; } const before = sumU(workRes(p, t)) * (t.dur - doneOf(t)); reUnit(t, a, u);
+    if (t.type !== 'dur') { const s = sumU(workRes(p, t)); if (s > 0 && before > 0) setRem(t, before / s); }
   }
   function assign(p, t, rid, u) {
-    if (t.asg.some(a => a.r === rid)) return; const r = p.res.find(x => x.id === rid), had = workRes(p, t).reduce((s, x) => s + x.u, 0);
-    t.asg.push({ r: rid, u }); if (r && r.kind === 'work' && had && t.type !== 'dur' && (t.eff || t.type === 'work')) t.dur = Math.max(1, Math.round(t.dur * had / (had + u)));
+    if (t.asg.some(a => a.r === rid && live(a))) return; const r = p.res.find(x => x.id === rid), had = sumU(workRes(p, t)), d = doneOf(t), a = { r: rid, u }; if (r && r.kind === 'work' && d) a.o = d;
+    t.asg.push(a); if (r && r.kind === 'work' && had && t.type !== 'dur' && (t.eff || t.type === 'work')) setRem(t, (t.dur - d) * had / (had + u));
   }
-  function unassign(p, t, rid) {
-    const w = workRes(p, t), had = w.reduce((s, x) => s + x.u, 0), a = w.find(x => x.r === rid); t.asg = t.asg.filter(x => x.r !== rid);
-    if (a && had > a.u && t.type !== 'dur' && (t.eff || t.type === 'work')) t.dur = Math.max(1, Math.round(t.dur * had / (had - a.u)));
+  function unassign(p, t, a) {
+    if (typeof a === 'string') a = t.asg.find(x => x.r === a && live(x)); if (!a) return; const w = workRes(p, t), had = sumU(w), d = doneOf(t), was = w.includes(a);
+    if (was && d && (a.o || 0) < d) a.e = d; else t.asg = t.asg.filter(x => x !== a);
+    if (was && had > a.u && t.type !== 'dur' && (t.eff || t.type === 'work')) setRem(t, (t.dur - d) * had / (had - a.u));
   }
   function setPct(t, o, v) {
-    v = Math.max(0, Math.min(100, Math.round(v))); t.pct = v;
-    if (v > 0 && t.as == null) t.as = o.s; if (v === 0) { delete t.as; delete t.af; }
+    v = Math.max(0, Math.min(100, Math.round(v * 100) / 100)); t.pct = v;
+    if (v > 0 && t.as == null) t.as = o.s; if (v === 0) { delete t.as; delete t.af; for (const a of t.asg) { delete a.o; } t.asg = t.asg.filter(live); }
     if (v >= 100) { if (t.af == null) t.af = o.f; } else delete t.af;
   }
+  /* 実績の開始・終了から、実際にかかった期間を求めて反映する */
+  function fitActual(t, c) { if (t.as == null || t.af == null || !t.dur) return; let tot = c.between(t.as, t.af), g = 0; for (const s of t.splits || []) if (s[0] < tot - g) g += s[1]; const n = tot - g; if (n > 0) t.dur = Math.round(n); if (t.splits) t.splits = t.splits.filter(s => s[0] < t.dur); }
+  /* 終了日を動かしたときの期間。中断は残す */
+  function durTo(t, c, s, f) { const tot = c.between(s, f); let g = 0; for (const x of (t.splits || []).slice().sort((a, b) => a[0] - b[0])) if (x[0] < tot - g - x[1]) g += x[1]; return Math.max(0, tot - g); }
   /* 依存を足すと循環するか */
   function wouldCycle(p, predId, succId) {
     const sc = tree(p), idx = new Map(p.tasks.map((t, i) => [t.id, i])), a = idx.get(predId), b = idx.get(succId);
@@ -428,91 +469,127 @@ var PE = (function () {
     const q = JSON.parse(JSON.stringify(p)); q.tasks[b].preds.push({ id: predId, t: 'FS', lag: 0 }); return schedule(q).cyc.length > 0;
   }
   /* 状況報告日より前に残っている作業を、報告日以降へ送る */
-  function reschedule(p, sc, at) {
+  function reschedule(p, sc, at, only) {
     let k = 0; const from = sc.pc.next(at);
     p.tasks.forEach((t, i) => {
-      const o = sc.R[i]; if (o.sum || o.off || t.pct >= 100 || t.manual) return;
-      if (!t.pct) { if (o.s < from && t.con !== 'MSO' && t.con !== 'MFO') { t.con = 'SNET'; t.cd = from; delete t.as; k++; } return; }
-      const done = Math.round(t.dur * t.pct / 100), c = sc.cals[i][0], keep = (t.splits || []).filter(s => s[0] < done); let el = done + keep.reduce((a, s) => a + s[1], 0);
-      const e = c.add(o.s, el), g = c.between(e, from); if (g > 0 && done > 0 && done < t.dur) { t.splits = keep.concat([[done, g]]); k++; }
+      const o = sc.R[i]; if (o.sum || o.off || t.pct >= 100 || t.manual || (only && !only.has(t.id))) return;
+      if (!t.pct) { if (o.s < from) { t.rs = from; delete t.as; k++; } return; } // もとの制約は残し、再開日だけを別に持つ
+      const done = Math.round(t.dur * t.pct / 100), c = sc.cals[i][0], sp = t.splits || [], before = sp.filter(s => s[0] < done), here = sp.filter(s => s[0] === done), later = sp.filter(s => s[0] > done);
+      const e = c.add(o.s, done + before.reduce((a, s) => a + s[1], 0)), g = c.between(e, from), old = here.reduce((a, s) => a + s[1], 0); if (g > old && done > 0 && done < t.dur) { t.splits = before.concat([[done, g]], later); k++; }
     }); return k;
   }
   /* 予定どおり進んだものとして達成率を入れる */
   function asPlanned(p, sc, at, only) {
-    p.tasks.forEach((t, i) => { const o = sc.R[i]; if (o.sum || o.off || (only && !only.has(t.id))) return; let v; if (at >= o.f) v = 100; else if (at <= o.s) v = 0; else v = 100 * Math.min(1, sc.cals[i][0].between(o.s, at) / Math.max(1, sc.cals[i][0].between(o.s, o.f))); setPct(t, o, v); });
+    p.tasks.forEach((t, i) => { const o = sc.R[i]; if (o.sum || o.off || (only && !only.has(t.id))) return; let v; if (at >= o.f) v = 100; else if (at <= o.s) v = 0; else v = Math.round(100 * plannedPct(sc, i, at, { s: o.s, f: o.f, g: segments(sc, i) })); setPct(t, o, v); });
   }
 
   /* ---------- Microsoft Project の XML ---------- */
   const X = s => String(s == null ? '' : s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const pt = m => { m = Math.round(m); return 'PT' + Math.floor(m / 60) + 'H' + (m % 60) + 'M0S'; };
   const unpt = s => { const m = String(s || '').match(/P(?:(\d+)D)?T?(?:(\d+(?:\.\d+)?)H)?(?:(\d+(?:\.\d+)?)M)?/); return m ? (+m[1] || 0) * DAY + (+m[2] || 0) * 60 + (+m[3] || 0) : 0; };
-  const CON = ['ASAP', 'ALAP', 'MSO', 'MFO', 'SNET', 'SNLT', 'FNET', 'FNLT'], LNK = ['FF', 'FS', 'SF', 'SS'], TYP = ['units', 'dur', 'work'], RK = ['mat', 'work', 'cost'];
+  const CON = ['ASAP', 'ALAP', 'MSO', 'MFO', 'SNET', 'SNLT', 'FNET', 'FNLT'], CONN = { ASAP: 'できるだけ早く', ALAP: 'できるだけ遅く', MSO: '指定日に開始', MFO: '指定日に終了', SNET: '指定日以後に開始', SNLT: '指定日までに開始', FNET: '指定日以後に終了', FNLT: '指定日までに終了' }, LNK = ['FF', 'FS', 'SF', 'SS'], TYP = ['units', 'dur', 'work'], RK = ['mat', 'work', 'cost'];
+  /* ユーザー設定フィールドの番号（文字列1〜30、数値1〜20、日付1〜10） */
+  const XF = { text: [51, 54, 57, 60, 63, 66, 67, 68, 69, 70, 317, 318, 319, 320, 321, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336], num: [87, 88, 89, 90, 91, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316], date: [265, 266, 267, 268, 269, 270, 271, 272, 273, 274] }, XB = 188743680, XN = { text: 'Text', num: 'Number', date: 'Date' };
+  /* 日ごとの作業。type 1=残り 2=実績 4=基準 */
+  const phased = (e, uid, type, list) => list.map(x => '<TimephasedData>' + e('Type', type) + e('UID', uid) + e('Start', iso(x[0])) + e('Finish', iso(x[1])) + e('Unit', 2) + e('Value', pt(x[2])) + '</TimephasedData>').join('');
   function toXML(p) {
     const sc = schedule(p), e = (k, v) => v == null || v === '' ? '' : '<' + k + '>' + X(v) + '</' + k + '>', o = [], per = sc.per, c100 = v => Math.round(v * 100);
     const hm = m => pad(Math.floor(m / 60) % 24) + ':' + pad(m % 60) + ':00';
     const exc = (a, name) => '<Exception>' + e('EnteredByOccurrences', 0) + '<TimePeriod>' + e('FromDate', dayISO(a.f) + 'T00:00:00') + e('ToDate', dayISO(a.t) + 'T23:59:00') + '</TimePeriod>' + e('Occurrences', a.t - a.f + 1) + e('Name', a.name || name) + e('Type', 1) + e('DayWorking', a.on ? 1 : 0) + (a.sh || '') + '</Exception>';
     const y0 = dayParts(dayOf(sc.tot.s)).y - 1, y1 = dayParts(dayOf(sc.tot.f)).y + 2;
-    o.push('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Project xmlns="http://schemas.microsoft.com/project">', e('SaveVersion', 14), e('Name', p.name + '.xml'), e('Title', p.name), e('Manager', p.manager), e('ScheduleFromStart', p.from === 'finish' ? 0 : 1), e('StartDate', iso(p.from === 'finish' ? sc.tot.s : sc.pc.next(p.start * DAY))), e('FinishDate', iso(p.from === 'finish' ? sc.pc.prev(p.finish * DAY + DAY) : sc.tot.f)), e('CriticalSlackLimit', p.critSlack || 0), e('CurrencyDigits', 0), e('CurrencySymbol', '¥'), e('CurrencyCode', 'JPY'));
+    o.push('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Project xmlns="http://schemas.microsoft.com/project">', e('SaveVersion', 14), e('Name', p.name + '.xml'), e('Title', p.name), e('Manager', p.manager), e('ScheduleFromStart', p.from === 'finish' ? 0 : 1), e('StartDate', iso(p.from === 'finish' ? sc.tot.s : sc.pc.next(p.start * DAY))), e('FinishDate', iso(p.from === 'finish' ? sc.pc.prev(p.finish * DAY + DAY) : sc.tot.f)), e('CriticalSlackLimit', p.critSlack || 0), e('CurrencyDigits', 0), e('CurrencySymbol', p.yen || '¥'), e('CurrencyCode', 'JPY'));
     const cid = new Map(p.cals.map((c, i) => [c.id, i + 1]));
-    o.push(e('CalendarUID', cid.get(p.cal)), e('DefaultStartTime', hm(sc.pc.open)), e('DefaultFinishTime', hm(sc.pc.close)), e('MinutesPerDay', per), e('MinutesPerWeek', per * 5), e('DaysPerMonth', 20), e('StatusDate', p.status != null ? iso(p.status * DAY + sc.pc.close) : null), '<Calendars>');
+    o.push(e('CalendarUID', cid.get(p.cal)), e('DefaultStartTime', hm(sc.pc.open)), e('DefaultFinishTime', hm(sc.pc.close)), e('MinutesPerDay', per), e('MinutesPerWeek', per * 5), e('DaysPerMonth', 20), e('StatusDate', p.status != null ? iso(p.status * DAY + sc.pc.close) : null), '');
+    const fx = []; { const k = { text: 0, num: 0, date: 0 }; for (const f of p.fields) { const n = XF[f.type][k[f.type]++]; if (n) fx.push([f, String(XB + n), XN[f.type] + k[f.type]]); } }
+    if (fx.length) o.push('<ExtendedAttributes>' + fx.map(x => '<ExtendedAttribute>' + e('FieldID', x[1]) + e('FieldName', x[2]) + e('Alias', x[0].name) + '</ExtendedAttribute>').join('') + '</ExtendedAttributes>'); o.push('<Calendars>');
     for (const c of p.cals) {
-      const wt = '<WorkingTimes>' + c.shifts.map(s => '<WorkingTime>' + e('FromTime', hm(s[0])) + e('ToTime', hm(s[1])) + '</WorkingTime>').join('') + '</WorkingTimes>';
-      o.push('<Calendar>', e('UID', cid.get(c.id)), e('Name', c.name), e('IsBaseCalendar', 1), e('BaseCalendarUID', -1), '<WeekDays>' + c.week.map((w, i) => '<WeekDay>' + e('DayType', i + 1) + e('DayWorking', w ? 1 : 0) + (w ? wt : '') + '</WeekDay>').join('') + '</WeekDays>');
+      const wts = sh => '<WorkingTimes>' + sh.map(s => '<WorkingTime>' + e('FromTime', hm(s[0])) + e('ToTime', hm(s[1])) + '</WorkingTime>').join('') + '</WorkingTimes>';
+      o.push('<Calendar>', e('UID', cid.get(c.id)), e('Name', c.name), e('IsBaseCalendar', 1), e('BaseCalendarUID', -1), '<WeekDays>' + c.week.map((w, i) => '<WeekDay>' + e('DayType', i + 1) + e('DayWorking', w ? 1 : 0) + (w ? wts((c.ws && c.ws[i]) || c.shifts) : '') + '</WeekDay>').join('') + '</WeekDays>');
       const days = {}; for (let y = y0; y <= y1; y++) { if (c.ny) for (const x of [[1, 1], [1, 2], [1, 3], [12, 29], [12, 30], [12, 31]]) days[ymd(y, x[0], x[1])] = '年末年始'; if (c.jp) Object.assign(days, holidays(y)); }
       for (const x of c.ex || []) for (let d = x.f; d <= x.t; d++) delete days[d];
-      const xs = Object.keys(days).map(Number).sort((a, b) => a - b).filter(d => c.week[(d + 6) % 7]).map(d => exc({ f: d, t: d, name: days[d] })).concat((c.ex || []).map(x => exc(Object.assign({ sh: x.on ? wt : '' }, x), '例外')));
+      const xs = Object.keys(days).map(Number).sort((a, b) => a - b).filter(d => c.week[(d + 6) % 7]).map(d => exc({ f: d, t: d, name: days[d] })).concat((c.ex || []).map(x => exc(Object.assign({}, x, { sh: x.on ? wts(x.sh || c.shifts) : '' }), '例外')));
       if (xs.length) o.push('<Exceptions>' + xs.join('') + '</Exceptions>'); o.push('</Calendar>');
     }
     let cn = p.cals.length + 1; const rcal = new Map();
     for (const r of p.res) if (r.kind === 'work') { rcal.set(r.id, cn); o.push('<Calendar>', e('UID', cn++), e('Name', r.name), e('IsBaseCalendar', 0), e('BaseCalendarUID', cid.get(r.cal) || cid.get(p.cal)), (r.vac || []).length ? '<Exceptions>' + r.vac.map(v => exc(v, '休み')).join('') + '</Exceptions>' : '', '</Calendar>'); }
     o.push('</Calendars><Tasks>');
+    const doneM = t => t.dur * t.pct / 100, stopAt = i => { let d = doneM(p.tasks[i]); const c = sc.cals[i][0]; for (const g of segments(sc, i)) { const m = c.between(g[0], g[1]); if (d <= m + 1e-6) return c.add(g[0], d); d -= m; } return sc.R[i].f; }, resumeAt = i => { const x = stopAt(i); for (const g of segments(sc, i)) if (g[1] > x) return Math.max(g[0], x); return x; };
     p.tasks.forEach((t, i) => {
       const r = sc.R[i], own = p.cals.find(c => c.id === t.cal);
       o.push('<Task>', e('UID', t.id), e('ID', i + 1), e('Name', t.name), e('Active', t.off ? 0 : 1), e('Manual', t.manual ? 1 : 0), e('Type', TYP.indexOf(t.type)), e('IsNull', 0), e('WBS', r.wbs), e('OutlineNumber', r.wbs), e('OutlineLevel', t.lv + 1), e('Priority', t.prio), e('Start', iso(r.s)), e('Finish', iso(r.f)), e('Duration', pt(r.dur)));
       if (t.manual) o.push(e('ManualStart', iso(r.s)), e('ManualFinish', iso(r.f)), e('ManualDuration', pt(r.dur)));
-      o.push(e('DurationFormat', t.el ? 8 : 7), e('Work', pt(r.work)), e('EffortDriven', t.eff ? 1 : 0), e('Milestone', r.ms ? 1 : 0), e('Summary', r.sum ? 1 : 0), e('Critical', r.crit ? 1 : 0), e('FixedCost', c100(t.fix || 0)), e('FixedCostAccrual', 3), e('PercentComplete', Math.round(r.pct)), e('Cost', c100(r.cost)));
-      if (!r.sum) o.push(e('ActualStart', t.as != null ? iso(t.as) : null), e('ActualFinish', t.af != null ? iso(t.af) : null), e('ActualDuration', pt(t.dur * t.pct / 100)), e('RemainingDuration', pt(t.dur * (1 - t.pct / 100))));
-      o.push(e('ConstraintType', CON.indexOf(t.con)), e('CalendarUID', own ? cid.get(own.id) : -1), e('ConstraintDate', t.cd != null && t.con !== 'ASAP' && t.con !== 'ALAP' ? iso(t.cd) : null), e('Deadline', t.dl != null ? iso(t.dl) : null), e('LevelingDelay', t.lvl ? t.lvl * 10 : 0), e('LevelingDelayFormat', 7), e('IgnoreResourceCalendar', own ? 1 : 0), e('Notes', t.note));
+      o.push(e('DurationFormat', t.el ? 8 : 7), e('Work', pt(r.work)), !r.sum && t.pct > 0 && t.pct < 100 ? e('Stop', iso(stopAt(i))) + e('Resume', iso(sc.cals[i][0].next(resumeAt(i)))) : '', e('EffortDriven', t.eff ? 1 : 0), e('Milestone', r.ms ? 1 : 0), e('Summary', r.sum ? 1 : 0), e('Critical', r.crit ? 1 : 0), e('FixedCost', c100(t.fix || 0)), e('FixedCostAccrual', 3), e('PercentComplete', Math.round(r.pct)), e('Cost', c100(r.cost)));
+      if (r.sum) o.push(e('ActualCost', c100(r.ac)), e('ActualWork', pt(r.aw)), e('RemainingCost', c100(r.cost - r.ac)), e('RemainingWork', pt(Math.max(0, r.work - r.aw))));
+      if (!r.sum) o.push(e('ActualStart', t.as != null ? iso(t.as) : null), e('ActualFinish', t.af != null ? iso(t.af) : null), e('ActualDuration', pt(t.dur * t.pct / 100)), e('ActualCost', c100(r.ac)), e('ActualWork', pt(r.aw)), e('RemainingDuration', pt(t.dur * (1 - t.pct / 100))), e('RemainingCost', c100(r.cost - r.ac)), e('RemainingWork', pt(Math.max(0, r.work - r.aw))));
+      o.push(e('ConstraintType', CON.indexOf(t.con)), e('CalendarUID', own ? cid.get(own.id) : -1), e('ConstraintDate', t.cd != null && t.con !== 'ASAP' && t.con !== 'ALAP' ? iso(t.cd) : null), e('Deadline', t.dl != null ? iso(t.dl) : null), e('LevelingDelay', Math.round((r.pd || 0) * 10)), e('LevelingDelayFormat', 8), e('IgnoreResourceCalendar', own && t.ign ? 1 : 0), e('Notes', t.note), t.phy != null ? e('PhysicalPercentComplete', Math.round(t.phy)) + e('EarnedValueMethod', 1) : '');
       for (const l of t.preds) if (sc.idx.has(l.id)) o.push('<PredecessorLink>', e('PredecessorUID', l.id), e('Type', LNK.indexOf(l.t)), e('CrossProject', 0), e('LinkLag', l.lag * 10), e('LagFormat', l.el ? 8 : 7), '</PredecessorLink>');
+      for (const x of fx) { const v = (t.cf || {})[x[0].id]; if (v != null && v !== '') o.push('<ExtendedAttribute>', e('FieldID', x[1]), e('Value', x[0].type === 'date' ? dayISO(v) + 'T08:00:00' : v), '</ExtendedAttribute>'); }
       for (const k in t.bl || {}) { const b = t.bl[k]; o.push('<Baseline>', e('Number', k), e('Start', iso(b.s)), e('Finish', iso(b.f)), e('Duration', pt(b.d)), e('DurationFormat', 7), e('Work', pt(b.w)), e('Cost', c100(b.c)), '</Baseline>'); }
       o.push('</Task>');
     });
-    const ru = new Map(p.res.map((r, i) => [r.id, i + 1])); o.push('</Tasks><Resources>');
-    p.res.forEach((r, i) => o.push('<Resource>', e('UID', i + 1), e('ID', i + 1), e('Name', r.name), e('Type', RK.indexOf(r.kind)), e('IsNull', 0), e('MaterialLabel', r.kind === 'mat' ? r.unit : null), e('Group', r.group), r.kind === 'work' ? e('MaxUnits', r.max) : '', r.kind === 'cost' ? '' : e('StandardRate', r.rate || 0) + e('StandardRateFormat', r.kind === 'mat' ? 8 : 2) + e('CostPerUse', c100(r.use || 0)), e('CalendarUID', rcal.get(r.id) || -1), e('IsCostResource', r.kind === 'cost' ? 1 : 0), '</Resource>'));
+    const ru = new Map(), used = new Set(); for (const r of p.res) if (r.xu > 0 && !used.has(r.xu)) { ru.set(r.id, r.xu); used.add(r.xu); } { let k = 1; for (const r of p.res) if (!ru.has(r.id)) { while (used.has(k)) k++; ru.set(r.id, k); used.add(k); } } o.push('</Tasks><Resources>');
+    p.res.forEach((r, i) => o.push('<Resource>', e('UID', ru.get(r.id)), e('ID', i + 1), e('Name', r.name), e('Type', RK.indexOf(r.kind)), e('IsNull', 0), e('MaterialLabel', r.kind === 'mat' ? r.unit : null), e('Group', r.group), r.kind === 'work' ? e('MaxUnits', r.max) : '', r.kind === 'cost' ? '' : e('StandardRate', r.rate || 0) + e('StandardRateFormat', r.kind === 'mat' ? 8 : 2) + (r.kind === 'work' ? e('OvertimeRate', r.ot != null && r.ot !== '' ? r.ot : r.rate || 0) + e('OvertimeRateFormat', 2) : '') + e('CostPerUse', c100(r.use || 0)), e('CalendarUID', rcal.get(r.id) || -1), e('IsCostResource', r.kind === 'cost' ? 1 : 0), (r.rates || []).length ? '<Rates>' + [{ f: 0, rate: r.rate || 0 }].concat(r.rates.slice().sort((a, b) => a.f - b.f)).map((x, k, l) => '<Rate>' + e('RatesFrom', k ? dayISO(x.f) + 'T00:00:00' : '1984-01-01T00:00:00') + e('RatesTo', l[k + 1] ? dayISO(l[k + 1].f) + 'T00:00:00' : '2049-12-31T23:59:00') + e('RateTable', 0) + e('StandardRate', x.rate) + e('StandardRateFormat', r.kind === 'mat' ? 8 : 2) + e('OvertimeRate', r.ot || 0) + e('OvertimeRateFormat', 2) + e('CostPerUse', c100(r.use || 0)) + '</Rate>').join('') + '</Rates>' : '', '</Resource>'));
     o.push('</Resources><Assignments>'); let an = 1;
-    p.tasks.forEach((t, i) => { const r = sc.R[i]; if (r.sum) return; for (const a of t.asg) { const q = sc.resBy.get(a.r); if (!q) continue; const w = q.kind === 'work' ? t.dur * a.u : q.kind === 'mat' ? a.u * 60 : 0; o.push('<Assignment>', e('UID', an++), e('TaskUID', t.id), e('ResourceUID', ru.get(a.r)), e('PercentWorkComplete', t.pct), q.kind === 'cost' ? e('Cost', c100(a.u)) : '', e('Finish', iso(r.f)), e('Start', iso(r.s)), e('Units', q.kind === 'cost' ? 0 : a.u), e('Work', pt(w)), '</Assignment>'); } });
+    p.tasks.forEach((t, i) => {
+      const r = sc.R[i]; if (r.sum) return; const done = doneM(t), cut_ = t.pct > 0 && t.pct < 100 ? stopAt(i) : t.pct >= 100 ? Infinity : -Infinity, c0 = sc.cals[i][0], split = (t.splits || []).length > 0, bg = t.bl && t.bl[0] && t.bl[0].g, by = new Map();
+      for (const a of t.asg) { if (!by.has(a.r)) by.set(a.r, []); by.get(a.r).push(a); }
+      const days = (c, a, b, u) => { const m = new Map(); c.spans(a, b, (d, x, y) => { const z = m.get(d); if (z) { z[1] = y; z[2] += (y - x) * u; } else m.set(d, [x, y, (y - x) * u]); }); return [...m.values()]; };
+      const row = (rid, q, as) => {
+        const uid_ = an++, us = as.filter(a => a.e == null), u = (us.length ? us : as).reduce((s, a) => s + a.u, 0); let w = 0, aw = 0, ot = 0, tp = '';
+        if (!q || q.kind === 'work') { for (const a of as) { const b = a.e == null ? t.dur : Math.min(a.e, t.dur), o0 = a.o || 0; w += Math.max(0, b - o0) * a.u + (a.ot || 0); aw += Math.max(0, Math.min(done, b) - o0) * a.u; ot += a.ot || 0; }
+          if (split || as.length > 1 || as.some(a => a.o || a.e != null)) { const A = [], R_ = []; for (const a of as) { const g = []; if (q) allocDays(sc, i, a, (d, m, iv) => { for (const z of iv) g.push([z[0], z[1], (z[1] - z[0]) * a.u]); }); else for (const z of segments(sc, i)) c0.spans(z[0], z[1], (d, x, y) => g.push([x, y, y - x])); for (const z of g) { if (z[1] <= cut_) A.push(z); else if (z[0] >= cut_) R_.push(z); else { const k = (cut_ - z[0]) / (z[1] - z[0]); A.push([z[0], cut_, z[2] * k]); R_.push([cut_, z[1], z[2] * (1 - k)]); } } } const S_ = l => l.sort((x, y) => x[0] - y[0]); tp = phased(e, uid_, 1, S_(R_)) + phased(e, uid_, 2, S_(A)); }
+          if (bg) tp += phased(e, uid_, 4, [].concat(...bg.map(z => days(c0, z[0], z[1], u)))); }
+        const mat = q && q.kind === 'mat', cost = q && q.kind === 'cost'; if (mat) { w = u * 60; aw = w * t.pct / 100; }
+        o.push('<Assignment>', e('UID', uid_), e('TaskUID', t.id), e('ResourceUID', q ? ru.get(rid) : -65535), e('PercentWorkComplete', Math.round(t.pct)), e('ActualWork', pt(aw)), cost ? e('Cost', c100(u)) : '', e('Finish', iso(r.f)), ot ? e('OvertimeWork', pt(ot)) : '', e('RemainingWork', pt(Math.max(0, w - aw))), e('Start', iso(r.s)), e('Units', cost ? 0 : u), e('Work', pt(w)), tp, '</Assignment>');
+      };
+      for (const [rid, as] of by) { const q = sc.resBy.get(rid); if (q) row(rid, q, as); } if (![...by.keys()].some(k => (sc.resBy.get(k) || {}).kind === 'work') && (split || bg)) row(null, null, [{ u: 1 }]);
+    });
     o.push('</Assignments></Project>'); return o.join('');
   }
   /* root: DOMParser で読んだ <Project> 要素 */
-  function fromXML(root) {
-    const ch = (n, k) => { const o = []; if (n) for (let c = n.firstElementChild; c; c = c.nextElementSibling) if (c.localName === k) o.push(c); return o; };
+  function fromXML(root, rep) {
+    rep = rep || {}; const lost = {}, miss = k => { lost[k] = (lost[k] || 0) + 1; };
+    const ch = (n, k) => { const o = []; if (n) for (let c = n.firstChild; c; c = c.nextSibling) if (c.nodeType === 1 && c.localName === k) o.push(c); return o; };
     const tx = (n, k) => { const c = ch(n, k)[0]; return c ? c.textContent.trim() : null; }, nu = (n, k, d) => { const v = tx(n, k); return v == null || v === '' || isNaN(+v) ? d : +v; };
     if (!root || root.localName !== 'Project') throw new Error('Microsoft Project の XML ではありません');
     const sd = fromISO(tx(root, 'StartDate')), p = newProject(tx(root, 'Title') || (tx(root, 'Name') || '').replace(/\.(xml|mpp)$/i, '') || '読み込んだプロジェクト', sd == null ? 0 : dayOf(sd));
-    p.manager = tx(root, 'Manager') || ''; p.critSlack = nu(root, 'CriticalSlackLimit', 0);
+    p.manager = tx(root, 'Manager') || ''; p.yen = tx(root, 'CurrencySymbol') || '¥'; p.critSlack = nu(root, 'CriticalSlackLimit', 0);
     if (tx(root, 'ScheduleFromStart') === '0') { p.from = 'finish'; p.finish = dayOf(fromISO(tx(root, 'FinishDate'))); }
     const st = fromISO(tx(root, 'StatusDate')); if (st != null) p.status = dayOf(st);
     const mins = s => { const a = String(s).split(':'); return +a[0] * 60 + +a[1]; }, vacs = new Map(), calMap = new Map(); p.cals = [];
-    const readEx = (c, on) => { const o = []; for (const x of ch(ch(c, 'Exceptions')[0], 'Exception')) { const tp = ch(x, 'TimePeriod')[0], f = parseDay(tx(tp, 'FromDate')), t = parseDay(tx(tp, 'ToDate')); if (f != null && t != null && t - f < 4000 && (nu(x, 'Type', 1) === 1 || t - f < 60)) o.push({ f, t, name: tx(x, 'Name') || '', on: tx(x, 'DayWorking') === '1' }); }
-      if (!o.length) for (const w of ch(ch(c, 'WeekDays')[0], 'WeekDay')) if (tx(w, 'DayType') === '0') { const tp = ch(w, 'TimePeriod')[0], f = parseDay(tx(tp, 'FromDate')), t = parseDay(tx(tp, 'ToDate')); if (f != null && t != null) o.push({ f, t, name: '', on: tx(w, 'DayWorking') === '1' }); } return o; };
+    const times = n => ch(ch(n, 'WorkingTimes')[0], 'WorkingTime').map(x => [mins(tx(x, 'FromTime') || '0:0'), mins(tx(x, 'ToTime') || '0:0') || 1440]).filter(x => x[1] > x[0]).sort((a, b) => a[0] - b[0]);
+    const readEx = c => {
+      const o = [], add = (f, t, x, tag) => { const on = tx(x, 'DayWorking') === '1', q = { f, t, name: tx(x, 'Name') || tag || '', on }; if (on) { const z = times(x); if (z.length) q.sh = z; } o.push(q); };
+      for (const x of ch(ch(c, 'Exceptions')[0], 'Exception')) {
+        const tp = ch(x, 'TimePeriod')[0], f = parseDay(tx(tp, 'FromDate')), t = parseDay(tx(tp, 'ToDate')), ty = nu(x, 'Type', 1); if (f == null || t == null) continue;
+        if (ty === 1 || t - f < 1) add(f, t, x); else if (ty === 2) { const m = nu(x, 'Month', 0) + 1, d = nu(x, 'MonthDay', 1); for (let y = dayParts(f).y; y <= dayParts(t).y; y++) { const k = parseDay(y + '-' + m + '-' + d); if (k != null && k >= f && k <= t) add(k, k, x); } }
+        else if (ty === 6 || ty === 7) { const mask = nu(x, 'DaysOfWeek', 0), per = ty === 6 ? Math.max(1, nu(x, 'Period', 1)) : 1, w0 = f - dayParts(f).w; for (let d = f; d <= Math.min(t, f + 4000); d++) if (mask & (1 << dayParts(d).w) && Math.floor((d - w0) / 7) % per === 0) add(d, d, x); }
+        else { add(f, f, x); miss('カレンダーの特殊な繰り返し例外（初回だけ読み込み）'); }
+      }
+      if (!o.length) for (const w of ch(ch(c, 'WeekDays')[0], 'WeekDay')) if (tx(w, 'DayType') === '0') { const tp = ch(w, 'TimePeriod')[0], f = parseDay(tx(tp, 'FromDate')), t = parseDay(tx(tp, 'ToDate')); if (f != null && t != null) add(f, t, w); } return o; };
     for (const c of ch(ch(root, 'Calendars')[0], 'Calendar')) {
-      const u = tx(c, 'UID'); if (tx(c, 'IsBaseCalendar') !== '1') { vacs.set(u, { base: tx(c, 'BaseCalendarUID'), ex: readEx(c).filter(x => !x.on) }); continue; }
-      const week = [0, 1, 1, 1, 1, 1, 0]; let sh = null;
-      for (const w of ch(ch(c, 'WeekDays')[0], 'WeekDay')) { const d = nu(w, 'DayType', 0); if (d < 1 || d > 7) continue; week[d - 1] = tx(w, 'DayWorking') === '1' ? 1 : 0; const q = ch(ch(w, 'WorkingTimes')[0], 'WorkingTime').map(x => [mins(tx(x, 'FromTime')), mins(tx(x, 'ToTime')) || 1440]).filter(x => x[1] > x[0]).sort((a, b) => a[0] - b[0]); if (q.length && (!sh || d === 2)) sh = q; }
-      const id = 'c' + u; calMap.set(u, id); p.cals.push({ id, name: tx(c, 'Name') || 'カレンダー', week, shifts: sh || [[480, 720], [780, 1020]], jp: false, ny: false, ex: readEx(c) });
+      const u = tx(c, 'UID'); if (tx(c, 'IsBaseCalendar') !== '1') { vacs.set(u, { base: tx(c, 'BaseCalendarUID'), ex: readEx(c) }); continue; }
+      const week = [0, 1, 1, 1, 1, 1, 0], by = {}; let sh = null;
+      for (const w of ch(ch(c, 'WeekDays')[0], 'WeekDay')) { const d = nu(w, 'DayType', 0); if (d < 1 || d > 7) continue; week[d - 1] = tx(w, 'DayWorking') === '1' ? 1 : 0; const q = times(w); if (q.length && week[d - 1]) { by[d - 1] = q; if (!sh || d === 2) sh = q; } }
+      const id = 'c' + u, ws = {}; sh = sh || [[480, 720], [780, 1020]]; for (const d in by) if (JSON.stringify(by[d]) !== JSON.stringify(sh)) ws[d] = by[d]; if (ch(c, 'WorkWeeks').length) miss('期間を区切った稼働週（既定の週だけ読み込み）');
+      calMap.set(u, id); const cal = { id, name: tx(c, 'Name') || 'カレンダー', week, shifts: sh, jp: false, ny: false, ex: readEx(c) }; if (Object.keys(ws).length) cal.ws = ws; p.cals.push(cal);
     }
     if (!p.cals.length) p.cals = JSON.parse(JSON.stringify([STD, SAT, H24])); p.cal = calMap.get(tx(root, 'CalendarUID')) || p.cals[0].id;
     if (!p.cals.some(c => c.week.some(Boolean))) p.cals[0].week = [0, 1, 1, 1, 1, 1, 0];
     const rm = new Map();
     for (const r of ch(ch(root, 'Resources')[0], 'Resource')) {
-      const name = tx(r, 'Name'); if (!name || tx(r, 'IsNull') === '1') continue; const kind = tx(r, 'IsCostResource') === '1' ? 'cost' : RK[nu(r, 'Type', 1)] || 'work', v = vacs.get(tx(r, 'CalendarUID')), per = { 1: 1 / 60, 2: 1, 3: 8, 4: 40, 5: 160, 7: 2080 };
-      const q = newRes({ name, kind, max: nu(r, 'MaxUnits', 1), rate: nu(r, 'StandardRate', 0), use: nu(r, 'CostPerUse', 0) / 100, group: tx(r, 'Group') || '', unit: tx(r, 'MaterialLabel') || '' }); void per;
-      if (v) { q.vac = v.ex; const b = calMap.get(v.base); if (b && b !== p.cal) q.cal = b; } rm.set(tx(r, 'UID'), q); p.res.push(q);
+      const name = tx(r, 'Name'); if (!name || tx(r, 'IsNull') === '1') continue; const kind = tx(r, 'IsCostResource') === '1' ? 'cost' : RK[nu(r, 'Type', 1)] || 'work', v = vacs.get(tx(r, 'CalendarUID'));
+      const q = newRes({ name, kind, max: nu(r, 'MaxUnits', 1), rate: nu(r, 'StandardRate', 0), use: nu(r, 'CostPerUse', 0) / 100, group: tx(r, 'Group') || '', unit: tx(r, 'MaterialLabel') || '', xu: nu(r, 'UID', 0) }); const otr = nu(r, 'OvertimeRate', 0); if (kind === 'work' && otr && otr !== q.rate) q.ot = otr;
+      const tb = ch(ch(r, 'Rates')[0], 'Rate'); if (tb.some(x => nu(x, 'RateTable', 0) > 0 && nu(x, 'StandardRate', 0))) miss('単価表 B〜E（Aだけ読み込み）'); const ta = tb.filter(x => nu(x, 'RateTable', 0) === 0).map(x => ({ f: parseDay(tx(x, 'RatesFrom')), rate: nu(x, 'StandardRate', 0) })); if (ta.length > 1) { q.rate = (ta.find(x => x.f == null) || ta[0]).rate; q.rates = ta.filter(x => x.f != null && x.f > 0); }
+      if (v) { q.vac = v.ex.filter(x => !x.on); const b = calMap.get(v.base); if (b && b !== p.cal) q.cal = b; } rm.set(tx(r, 'UID'), q); p.res.push(q);
     }
-    const tm = new Map();
-    for (const x of ch(ch(root, 'Tasks')[0], 'Task')) {
+    const tm = new Map(), xf = new Map(), T0 = { 51: 'text' }; for (const k in XF) for (const v of XF[k]) T0[v] = k;
+    for (const x of ch(ch(root, 'ExtendedAttributes')[0], 'ExtendedAttribute')) { const id = nu(x, 'FieldID', 0), k = T0[id - XB]; if (!k) { if (id >= XB && id < XB + 65536) miss('ユーザー設定フィールド「' + (tx(x, 'Alias') || tx(x, 'FieldName') || id) + '」'); continue; } if (tx(x, 'Formula')) miss('計算式（値だけ読み込み）'); const f = { id: 'x' + id, name: tx(x, 'Alias') || tx(x, 'FieldName') || '項目', type: k }; xf.set(id, f); p.fields.push(f); }
+    let mxu = 0; for (const x of ch(ch(root, 'Tasks')[0], 'Task')) {
       if (tx(x, 'IsNull') === '1' || nu(x, 'OutlineLevel', 1) === 0 || (tx(x, 'UID') === '0' && !p.tasks.length)) continue;
-      const t = newTask(p, { name: tx(x, 'Name') || '', lv: nu(x, 'OutlineLevel', 1) - 1 }); tm.set(tx(x, 'UID'), t); t._x = x; const df = nu(x, 'DurationFormat', 7);
+      const t = newTask(p, { name: tx(x, 'Name') || '', lv: nu(x, 'OutlineLevel', 1) - 1 }); tm.set(tx(x, 'UID'), t); t._x = x; const xu = nu(x, 'UID', 0); if (xu > 0) { t.id = xu; mxu = Math.max(mxu, xu); } else t.id = -1; if (tx(x, 'IsSubproject') === '1') miss('外部のサブプロジェクト');
+      for (const a of ch(x, 'ExtendedAttribute')) { const f = xf.get(nu(a, 'FieldID', 0)), v = tx(a, 'Value'); if (f && v != null && v !== '') (t.cf = t.cf || {})[f.id] = f.type === 'num' ? +v : f.type === 'date' ? parseDay(v) : v; }
+      if (tx(x, 'EarnedValueMethod') === '1') t.phy = nu(x, 'PhysicalPercentComplete', 0); const df = nu(x, 'DurationFormat', 7);
       t.dur = Math.round(unpt(tx(x, 'Duration'))); if ([4, 6, 8, 10, 12, 36, 38, 40, 42, 44].includes(df)) t.el = true;
       if (tx(x, 'Milestone') === '1' && t.dur > 0) t.mile = true; if (tx(x, 'Active') === '0') t.off = true;
       t.type = TYP[nu(x, 'Type', 0)] || 'units'; t.eff = tx(x, 'EffortDriven') === '1'; t.prio = nu(x, 'Priority', 500); t.note = tx(x, 'Notes') || ''; t.fix = nu(x, 'FixedCost', 0) / 100 || undefined;
@@ -520,11 +597,29 @@ var PE = (function () {
       if (!sum) { t.pct = nu(x, 'PercentComplete', 0); const as = fromISO(tx(x, 'ActualStart')), af = fromISO(tx(x, 'ActualFinish')); if (t.pct > 0) t.as = as != null ? as : fromISO(tx(x, 'Start')); if (t.pct >= 100) t.af = af != null ? af : fromISO(tx(x, 'Finish')); if (tx(x, 'Manual') === '1') { t.manual = true; t.ms = fromISO(tx(x, 'Start')); } t.con = CON[nu(x, 'ConstraintType', 0)] || 'ASAP'; if (t.con !== 'ASAP' && t.con !== 'ALAP') t.cd = fromISO(tx(x, 'ConstraintDate')); const ld = nu(x, 'LevelingDelay', 0) / 10; if (ld) t.lvl = ld; }
       const dl = fromISO(tx(x, 'Deadline')); if (dl != null) t.dl = dl; const c = calMap.get(tx(x, 'CalendarUID')); if (c) t.cal = c;
       for (const b of ch(x, 'Baseline')) { const s = fromISO(tx(b, 'Start')), f = fromISO(tx(b, 'Finish')), k = nu(b, 'Number', 0); if (s != null && f != null) { (t.bl = t.bl || {})[k] = { s, f, d: unpt(tx(b, 'Duration')), w: unpt(tx(b, 'Work')), c: nu(b, 'Cost', 0) / 100 }; if (p.blDates[k] == null) p.blDates[k] = p.start; } }
+      if (tx(x, 'IgnoreResourceCalendar') === '1' && t.cal) t.ign = true;
       p.tasks.push(t);
     }
-    for (const t of p.tasks) { for (const l of ch(t._x, 'PredecessorLink')) { const q = tm.get(tx(l, 'PredecessorUID')); if (!q) continue; const lf = nu(l, 'LagFormat', 7), o = { id: q.id, t: LNK[nu(l, 'Type', 1)] || 'FS', lag: Math.round(nu(l, 'LinkLag', 0) / 10) }; if ([4, 6, 8, 10, 12].includes(lf)) o.el = true; if (lf === 19 || lf === 20) o.lag = Math.round(q.dur * nu(l, 'LinkLag', 0) / 100); t.preds.push(o); } delete t._x; }
-    for (const a of ch(ch(root, 'Assignments')[0], 'Assignment')) { const t = tm.get(tx(a, 'TaskUID')), r = rm.get(tx(a, 'ResourceUID')); if (!t || !r || t.asg.some(q => q.r === r.id)) continue; let u = nu(a, 'Units', 1); if (r.kind === 'cost') u = nu(a, 'Cost', 0) / 100; else if (r.kind === 'work' && t.dur > 0 && !t.el) { const w = unpt(tx(a, 'Work')); if (w > 0) u = Math.round(w / t.dur * 1e4) / 1e4; } t.asg.push({ r: r.id, u }); }
-    tree(p); return p;
+    p.nextId = mxu + 1; for (const t of p.tasks) if (t.id < 0) t.id = p.nextId++;
+    const info = new Map(); for (const t of p.tasks) { const x = t._x; info.set(t.id, { s: fromISO(tx(x, 'Start')), f: fromISO(tx(x, 'Finish')), ac: tx(x, 'ActualCost') == null ? null : nu(x, 'ActualCost', 0) / 100, aw: tx(x, 'ActualWork') == null ? null : unpt(tx(x, 'ActualWork')), c: tx(x, 'Cost') == null ? null : nu(x, 'Cost', 0) / 100 }); }
+    for (const t of p.tasks) { for (const l of ch(t._x, 'PredecessorLink')) { const q = tm.get(tx(l, 'PredecessorUID')); if (!q) { miss('外部プロジェクトへのつながり'); continue; } const lf = nu(l, 'LagFormat', 7), o = { id: q.id, t: LNK[nu(l, 'Type', 1)] || 'FS', lag: Math.round(nu(l, 'LinkLag', 0) / 10) }; if ([4, 6, 8, 10, 12].includes(lf)) o.el = true; if (lf === 19 || lf === 20) miss('％で指定した待ち時間（日数に換算）'); if (lf === 19 || lf === 20) o.lag = Math.round(q.dur * nu(l, 'LinkLag', 0) / 100); t.preds.push(o); } delete t._x; }
+    const phase = new Map(), summ = tree(p), at = new Map(p.tasks.map((t, i) => [t.id, i]));
+    for (const a of ch(ch(root, 'Assignments')[0], 'Assignment')) {
+      const t = tm.get(tx(a, 'TaskUID')), r = rm.get(tx(a, 'ResourceUID')); if (!t) continue; const tp = ch(a, 'TimephasedData');
+      for (const x of tp) { const ty = nu(x, 'Type', 0), v = unpt(tx(x, 'Value')), s = fromISO(tx(x, 'Start')), f = fromISO(tx(x, 'Finish')); if (v > 0 && s != null && f != null && (ty === 1 || ty === 2 || ty === 4)) { const k = t.id + (ty === 4 ? 'b' : ''); if (!phase.has(k)) phase.set(k, []); phase.get(k).push([s, f]); } }
+      if (nu(a, 'WorkContour', 0) > 0 && nu(a, 'WorkContour', 0) !== 8) miss('作業配分の形（均等として計算）'); if (nu(a, 'Delay', 0) > 0) miss('割り当てごとの遅延');
+      if (!r) continue; if (summ.kids[at.get(t.id)].length) { miss('まとめタスクへの割り当て'); continue; } if (t.asg.some(q => q.r === r.id)) continue; let u = nu(a, 'Units', 1); const ot = unpt(tx(a, 'OvertimeWork'));
+      if (r.kind === 'cost') u = nu(a, 'Cost', 0) / 100; else if (r.kind === 'work' && t.dur > 0 && !t.el) { const w = unpt(tx(a, 'Work')) - ot; if (w > 0) u = Math.round(w / t.dur * 1e4) / 1e4; } const n = { r: r.id, u }; if (ot) n.ot = ot; t.asg.push(n);
+    }
+    /* 日ごとの作業の切れ目から、中断を読み取る */
+    { const sc = schedule(p); for (const [k, l] of phase) { const b = /b$/.test(k), t = p.tasks[at.get(parseInt(k, 10))], i = at.get(t.id), c = sc.cals[i][0]; l.sort((x, y) => x[0] - y[0]); const g = []; for (const x of l) { const z = g[g.length - 1]; if (z && c.between(z[1], x[0]) < 1) z[1] = Math.max(z[1], x[1]); else g.push(x.slice()); } if (g.length < 2) continue; if (b) { if (t.bl && t.bl[0]) t.bl[0].g = g; continue; } let acc = 0; t.splits = []; for (let q = 0; q < g.length - 1; q++) { acc += c.between(g[q][0], g[q][1]); t.splits.push([Math.round(acc), Math.round(c.between(g[q][1], g[q + 1][0]))]); } t.splits = t.splits.filter(x => x[0] < t.dur); if (!t.splits.length) delete t.splits; } }
+    tree(p); let sc = schedule(p);
+    /* 手入力の実績（計算と違うときだけ残す） */
+    p.tasks.forEach((t, i) => { const x = info.get(t.id), o = sc.R[i]; if (o.sum) return; if (x.aw != null && Math.abs(x.aw - o.aw) > 6) t.hw = x.aw; }); sc = schedule(p);
+    p.tasks.forEach((t, i) => { const x = info.get(t.id), o = sc.R[i]; if (!o.sum && x.ac != null && Math.abs(x.ac - o.ac) > 1) t.ac = x.ac; }); sc = schedule(p);
+    rep.lost = Object.keys(lost).map(k => k + (lost[k] > 1 ? '：' + lost[k] + '件' : '')); rep.diff = []; rep.n = p.tasks.length;
+    p.tasks.forEach((t, i) => { const x = info.get(t.id), o = sc.R[i]; if (o.off || x.s == null || x.f == null) return; const same = (a, b) => Math.abs(a - b) < 1 || sc.pc.between(Math.min(a, b), Math.max(a, b)) < 1; if (!same(o.s, x.s) || !same(o.f, x.f)) rep.diff.push({ id: t.id, no: i + 1, name: t.name, s: x.s, f: x.f, s2: o.s, f2: o.f, sum: o.sum }); });
+    return p;
   }
 
   /* ---------- CSV ---------- */
@@ -533,23 +628,53 @@ var PE = (function () {
     for (let i = 0; i < s.length; i++) { const x = s[i]; if (q) { if (x === '"') { if (s[i + 1] === '"') { c += '"'; i++; } else q = false; } else c += x; } else if (x === '"' && c === '') q = true; else if (x === sep) { r.push(c); c = ''; } else if (x === '\n') { r.push(c.replace(/\r$/, '')); rows.push(r); r = []; c = ''; } else c += x; }
     if (c || r.length) { r.push(c.replace(/\r$/, '')); rows.push(r); } return rows.filter(x => x.some(y => y.trim()));
   }
-  function fromCSV(text, name, startDay) {
-    const rows = parseCSV(text); if (rows.length < 1) throw new Error('中身がありません');
-    const H = { no: /^(no\.?|id|番号|行)$/i, wbs: /^wbs/i, lv: /(階層|レベル|outline)/i, name: /(タスク|作業|名|name|title|項目|工程)/i, dur: /(期間|日数|duration)/i, s: /(開始|start)/i, f: /(終了|完了日|finish|end)/i, pred: /(先行|predecessor|依存)/i, pct: /(進捗|達成|%|％|complete)/i, res: /(担当|リソース|資源|resource|assignee)/i, note: /(メモ|備考|note)/i };
-    const hd = rows[0].map(x => x.trim()), col = {}; hd.forEach((h, i) => { for (const k in H) if (col[k] == null && H[k].test(h)) { col[k] = i; break; } });
+  function fromCSV(text, name, startDay) { return fromRows(parseCSV(text), name, startDay); }
+  /* 表から読み込む。rows=文字列の2次元配列、resRows=資源の表（あれば） */
+  function fromRows(rows, name, startDay, resRows) {
+    if (!rows.length) throw new Error('中身がありません');
+    const H = { no: /^(no\.?|id|番号|行)$/i, wbs: /^wbs/i, lv: /(階層|レベル|outline)/i, name: /^(タスク名|作業名|名前|名称|項目|工程|件名|task ?name|name|title)$/i, dur: /(^期間|日数|duration)/i, s: /^(開始日?|開始予定日?|start)$/i, f: /^(終了日?|完了日|終了予定日?|finish|end)$/i, pred: /(先行|predecessor|依存)/i, pct: /(進捗|達成|complete|^%|^％)/i, res: /(担当|リソース|資源|resource|assignee)/i, con: /^制約$/, cd: /^制約日/, dl: /^期限/, prio: /^優先度/, fix: /^固定費/, ac: /^実績費用/, note: /(メモ|備考|note)/i };
+    const hd = rows[0].map(x => String(x).trim()), col = {}; for (const k in H) { const i = hd.findIndex((h, j) => H[k].test(h) && !Object.values(col).includes(j)); if (i >= 0) col[k] = i; } if (col.name == null) { const i = hd.findIndex(h => /(タスク|作業|名)/.test(h) && !/時間|費/.test(h)); if (i >= 0) col.name = i; }
     if (col.name == null) throw new Error('1行目に「タスク名」の見出しが必要です');
-    const p = newProject(name, startDay), pc = makeCal(STD), get = (r, k) => col[k] == null ? '' : (r[col[k]] || '').trim(), recs = rows.slice(1).filter(r => get(r, 'name')), warns = []; let first = null;
-    recs.forEach((r, i) => {
-      const w = get(r, 'wbs'), raw = r[col.name] || '', t = newTask(p, { name: raw.trim() }); t.lv = get(r, 'lv') ? Math.max(0, parseInt(get(r, 'lv'), 10) - 1) || 0 : /^\d+(\.\d+)*$/.test(w) ? w.split('.').length - 1 : Math.floor((raw.match(/^[ 　]*/)[0].replace(/　/g, '  ').length) / 2);
-      const s = parseDay(get(r, 's')), f = parseDay(get(r, 'f')), d = get(r, 'dur') ? parseDur(get(r, 'dur'), 480) : null; if (s != null) { t.con = 'SNET'; t.cd = s * DAY + 480; first = first == null ? s : Math.min(first, s); }
-      if (d) { t.dur = d.m; if (d.el) t.el = true; } else if (s != null && f != null) t.dur = Math.max(0, pc.between(s * DAY, f * DAY + DAY)); t.note = get(r, 'note'); t._pct = parseFloat(get(r, 'pct')) || 0;
-      for (const q of get(r, 'res').split(/[,;、/]/)) { const m = q.trim().match(/^(.+?)(?:[\[［(](\d+(?:\.\d+)?)%[\]］)])?$/); if (!m) continue; let x = p.res.find(z => z.name === m[1]); if (!x) p.res.push(x = newRes({ name: m[1] })); if (!t.asg.some(a => a.r === x.id)) t.asg.push({ r: x.id, u: m[2] ? +m[2] / 100 : 1 }); }
+    const p = newProject(name, startDay), pc = makeCal(STD), get = (r, k) => col[k] == null ? '' : String(r[col[k]] == null ? '' : r[col[k]]).trim(), recs = rows.slice(1).filter(r => get(r, 'name')), warns = [], money = v => parseFloat(z2h(v).replace(/[¥,円\s]/g, '')); let first = null, noCost = false;
+    const day = v => { if (/^\d{5}(\.\d+)?$/.test(v)) return Math.floor(+v) - 36526; return parseDay(v); }; // Excel の日付番号にも対応
+    if (resRows && resRows.length) { const h = resRows[0].map(String), ix = q => h.findIndex(x => q.test(x)), c = { n: ix(/^名前/), k: ix(/^種類/), m: ix(/^上限/), r: ix(/^単価/), o: ix(/^残業/), u: ix(/^使用ごと/), t: ix(/^単位/), g: ix(/^グループ/) }, v = (r, i) => i < 0 || r[i] == null ? '' : String(r[i]).trim(); for (const r of resRows.slice(1)) if (v(r, c.n)) p.res.push(newRes({ name: v(r, c.n), kind: { 材料: 'mat', 費用: 'cost' }[v(r, c.k)] || 'work', max: v(r, c.m) ? parseFloat(v(r, c.m)) / (/%/.test(v(r, c.m)) || parseFloat(v(r, c.m)) > 10 ? 100 : 1) : 1, rate: money(v(r, c.r)) || 0, ot: v(r, c.o) ? money(v(r, c.o)) : null, use: money(v(r, c.u)) || 0, unit: v(r, c.t), group: v(r, c.g) })); }
+    const pcts = recs.map(r => get(r, 'pct')).filter(Boolean), frac = pcts.length > 0 && pcts.every(v => !/[%％]/.test(v) && +v <= 1) && pcts.some(v => /\./.test(v) || +v === 1);
+    recs.forEach(r => {
+      const w = get(r, 'wbs'), raw = String(r[col.name] || ''), t = newTask(p, { name: raw.trim() }); t.lv = get(r, 'lv') ? Math.max(0, parseInt(get(r, 'lv'), 10) - 1) || 0 : /^\d+(\.\d+)*$/.test(w) ? w.split('.').length - 1 : Math.floor((raw.match(/^[ 　]*/)[0].replace(/　/g, '  ').length) / 2);
+      const s = day(get(r, 's')), f = day(get(r, 'f')), ds = get(r, 'dur'), d = ds ? parseDur(ds, 480) : null, k = Object.keys(CONN).find(x => CONN[x] === get(r, 'con') || x === get(r, 'con')), cd = day(get(r, 'cd')); if (s != null) first = first == null ? s : Math.min(first, s); if (ds && !d) warns.push(t.name + '：期間「' + ds + '」を読めません');
+      if (k) { t.con = k; if (cd != null) t.cd = cd * DAY + (/^(MFO|FN)/.test(k) ? 1020 : 480); else if (k !== 'ALAP') t.con = 'ASAP'; } else if (s != null && !get(r, 'pred')) { t.con = 'SNET'; t.cd = s * DAY + 480; }
+      if (d) { t.dur = d.m; if (d.el) t.el = true; } else if (s != null && f != null) t.dur = Math.max(0, pc.between(s * DAY, f * DAY + DAY)); t.note = get(r, 'note'); const pv = parseFloat(z2h(get(r, 'pct'))); t._pct = isNaN(pv) ? 0 : frac ? pv * 100 : pv;
+      const dl = day(get(r, 'dl')); if (dl != null) t.dl = dl * DAY + 1020; if (get(r, 'prio')) { const q = parseInt(get(r, 'prio'), 10); if (!isNaN(q)) t.prio = q; } const fx = money(get(r, 'fix')); if (fx) t.fix = fx; t._ac = get(r, 'ac') ? money(get(r, 'ac')) : null;
+      for (const q of get(r, 'res').split(/[,;、](?![^\[]*\])/)) { const m = z2h(q).trim().match(/^(.+?)(?:[\[(]\s*([\d.,]+)\s*([^\])]*)[\])])?$/); if (!m) continue; const nm = m[1].trim(), un = (m[3] || '').trim(), v = m[2] ? parseFloat(m[2].replace(/,/g, '')) : null, kind = v == null || un === '%' ? 'work' : un === '円' ? 'cost' : 'mat'; let x = p.res.find(z => z.name === nm); if (!x) { p.res.push(x = newRes({ name: nm, kind, unit: kind === 'mat' ? un : '' })); noCost = true; } if (!t.asg.some(a => a.r === x.id)) t.asg.push({ r: x.id, u: v == null ? (x.kind === 'cost' ? 0 : 1) : x.kind === 'work' ? v / 100 : v }); }
       p.tasks.push(t);
     });
     const byNo = new Map(); recs.forEach((r, i) => byNo.set(col.no != null && +get(r, 'no') ? +get(r, 'no') : i + 1, p.tasks[i].id));
     recs.forEach((r, i) => { const q = parsePreds(get(r, 'pred'), k => byNo.get(k), 480); if (q.ok) p.tasks[i].preds = q.list.filter(l => l.id !== p.tasks[i].id); else warns.push(p.tasks[i].name + '：' + q.err); });
-    if (first != null) p.start = first; const tr = tree(p); p.tasks.forEach((t, i) => { if (tr.kids[i].length) { t.con = 'ASAP'; t.cd = null; t.asg = []; delete t._pct; } });
-    const sc = schedule(p); p.tasks.forEach((t, i) => { if (t._pct) setPct(t, sc.R[i], t._pct <= 1 && /\./.test(String(t._pct)) ? t._pct * 100 : t._pct); delete t._pct; }); return { p, warns };
+    if (first != null) p.start = first; const tr = tree(p); p.tasks.forEach((t, i) => { if (tr.kids[i].length) { t.con = 'ASAP'; t.cd = null; t.asg = []; delete t._pct; delete t._ac; } });
+    let sc = schedule(p); p.tasks.forEach((t, i) => { if (t._pct) setPct(t, sc.R[i], t._pct); delete t._pct; }); sc = schedule(p); if (!noCost) p.tasks.forEach((t, i) => { if (t._ac != null && !isNaN(t._ac) && Math.abs(t._ac - sc.R[i].ac) > 1) t.ac = t._ac; }); for (const t of p.tasks) delete t._ac;
+    const diff = []; sc = schedule(p); recs.forEach((r, i) => { const s = day(get(r, 's')), f = day(get(r, 'f')), o = sc.R[i]; if (s != null && f != null && (dayOf(o.s) !== s || dayOf(o.f) !== f)) diff.push({ id: p.tasks[i].id, no: i + 1, name: p.tasks[i].name, s: s * DAY + 480, f: f * DAY + 1020, s2: o.s, f2: o.f, sum: o.sum }); });
+    const lost = []; if (noCost && p.res.length) lost.push('資源の単価（この表には入っていないため、人と材料の費用は0円です）'); if (hd.some(x => /^基準/.test(x))) lost.push('基準計画'); return { p, warns, lost, diff };
+  }
+  /* 読み込んだ日付とずれるタスクを、元の日付に固定する */
+  function pin(p, diff) { for (const d of diff) { const t = p.tasks.find(x => x.id === d.id); if (!t || d.sum) continue; const sc = schedule(p), i = sc.idx.get(t.id), c = sc.cals[i][0]; delete t.splits; if (t.dur) { const m = c.between(d.s, d.f); if (m > 0) t.dur = Math.round(m); } if (t.as != null) { t.as = d.s; if (t.af != null) t.af = d.f; } else { t.manual = true; t.ms = d.s; } } }
+
+  /* ---------- 控えファイルの検査 ---------- */
+  function hash(s) { let a = 0x811c9dc5, b = 0x1b873593; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = Math.imul(b ^ c, 2246822519) + a | 0; } return (a >>> 0).toString(16).padStart(8, '0') + (b >>> 0).toString(16).padStart(8, '0'); }
+  const pack = p => { const data = JSON.stringify(p); return JSON.stringify({ app: 'project-planner', format: 2, at: new Date().toISOString(), tasks: p.tasks.length, sum: hash(data), data: p }); };
+  function unpack(text) {
+    let j; try { j = JSON.parse(text); } catch (e) { throw new Error('ファイルが途中で切れているか、壊れています'); } const notes = []; let p = j;
+    if (j && j.app === 'project-planner') { if (j.format > 2) throw new Error('新しい版で作られた控えです。アプリを更新してください'); p = j.data; if (!p || hash(JSON.stringify(p)) !== j.sum) throw new Error('控えの内容が保存した時と違います（壊れているか、書き換えられています）'); }
+    return { p: validate(p, notes), notes };
+  }
+  /* 形を確かめ、使えない値を直す。直せないものは例外にする */
+  function validate(p, notes) {
+    notes = notes || []; const say = m => { if (!notes.includes(m)) notes.push(m); }; if (!p || typeof p !== 'object' || !Array.isArray(p.tasks) || !Array.isArray(p.cals) || !Array.isArray(p.res)) throw new Error('このアプリの控えファイルではありません'); if (p.tasks.length > 20000) throw new Error('タスクが多すぎます（2万件まで）');
+    p = Object.assign(newProject('', 0), p); const fin = v => typeof v === 'number' && isFinite(v), T9 = NDAYS * DAY, tOK = v => fin(v) && v >= 0 && v < T9; if (!fin(p.start) || p.start < 0 || p.start >= NDAYS) { p.start = 0; say('開始日を直しました'); } p.name = String(p.name || '名前なし');
+    p.cals = p.cals.filter(c => c && c.id && Array.isArray(c.week) && c.week.length === 7 && c.week.some(Boolean) && Array.isArray(c.shifts) && c.shifts.length && c.shifts.every(s => Array.isArray(s) && fin(s[0]) && fin(s[1]) && s[1] > s[0] && s[0] >= 0 && s[1] <= 1440)); if (!p.cals.length) { p.cals = JSON.parse(JSON.stringify([STD, SAT, H24])); say('カレンダーを標準に戻しました'); } if (!p.cals.some(c => c.id === p.cal)) p.cal = p.cals[0].id;
+    const ids = new Set(), rid = new Set(); p.res = p.res.filter(r => r && r.id && !rid.has(r.id) && rid.add(r.id)).map(r => { r = newRes(r); r.name = String(r.name); if (!['work', 'mat', 'cost'].includes(r.kind)) r.kind = 'work'; for (const k of ['max', 'rate', 'use']) if (!fin(r[k]) || r[k] < 0) r[k] = k === 'max' ? 1 : 0; return r; }); let mx = 0;
+    p.tasks = p.tasks.filter(t => t && typeof t === 'object').map(t => { const df = { name: '', lv: 0, dur: 480, preds: [], asg: [], pct: 0, prio: 500, con: 'ASAP', cd: null, type: 'units', eff: false }; for (const k in df) if (t[k] === undefined || (Array.isArray(df[k]) && !Array.isArray(t[k]))) t[k] = df[k]; t.name = String(t.name); if (!Number.isInteger(t.id) || t.id <= 0 || ids.has(t.id)) { t.id = 0; say('番号の重なったタスクを直しました'); } else { ids.add(t.id); mx = Math.max(mx, t.id); } if (!fin(t.dur) || t.dur < 0 || t.dur > T9) { t.dur = 480; say('期間を直しました'); } if (!fin(t.pct)) t.pct = 0; t.pct = Math.max(0, Math.min(100, t.pct)); if (!fin(t.lv)) t.lv = 0; if (!fin(t.prio)) t.prio = 500; if (!CON.includes(t.con)) t.con = 'ASAP'; if (t.cd != null && !tOK(t.cd)) { t.cd = null; t.con = 'ASAP'; say('制約の日付を直しました'); } for (const k of ['as', 'af', 'dl', 'ms', 'rs']) if (t[k] != null && !tOK(t[k])) { delete t[k]; say('日付を直しました'); } if (t.splits) t.splits = Array.isArray(t.splits) ? t.splits.filter(s => Array.isArray(s) && fin(s[0]) && fin(s[1]) && s[0] > 0 && s[1] > 0) : []; return t; });
+    for (const t of p.tasks) if (!t.id) t.id = ++mx; p.nextId = Math.max(+p.nextId || 1, mx + 1); const all = new Set(p.tasks.map(t => t.id)); for (const t of p.tasks) { const n = t.preds.length + t.asg.length; t.preds = t.preds.filter(l => l && all.has(l.id) && l.id !== t.id && ['FS', 'SS', 'FF', 'SF'].includes(l.t)).map(l => { if (!fin(l.lag)) l.lag = 0; return l; }); t.asg = t.asg.filter(a => a && rid.has(a.r) && fin(a.u) && a.u >= 0); if (n !== t.preds.length + t.asg.length) say('相手のないつながりや割り当てを外しました'); }
+    if (!(p.v >= 2)) { for (const t of p.tasks) delete t.lvl; p.v = 2; } delete p.hist; if (!Array.isArray(p.fields)) p.fields = []; if (!p.blDates || typeof p.blDates !== 'object') p.blDates = {}; tree(p); schedule(p); return p;
   }
 
   /* ひな形：「字下げ 名前 | 期間 | 先行(行番号) | 担当」 */
@@ -560,6 +685,6 @@ var PE = (function () {
     return p;
   }
 
-  return { DAY, ymd, dayParts, dayISO, parseDay, dayOf, iso, fromISO, holidays, makeCal, STD, SAT, H24, uid, newProject, newTask, newRes, z2h, parseDur, fmtDur, parsePreds, fmtPreds, tree, schedule, segments, loads, level, setBaseline, clearBaseline, hasBL, evm, pvCurve, actualCurve, workRes, setDur, setWork, setUnits, assign, unassign, setPct, wouldCycle, reschedule, asPlanned, toXML, fromXML, parseCSV, fromCSV, fromLines, CON };
+  return { DAY, ymd, dayParts, dayISO, parseDay, dayOf, iso, fromISO, holidays, makeCal, STD, SAT, H24, uid, newProject, newTask, newRes, z2h, parseDur, fmtDur, parsePreds, fmtPreds, tree, schedule, segments, loads, level, setBaseline, clearBaseline, hasBL, evm, pvCurve, actualCurve, forecast, rateAt, both, plannedPct, workRes, fitActual, durTo, isW, setDur, setWork, setUnits, assign, unassign, setPct, wouldCycle, reschedule, asPlanned, toXML, fromXML, parseCSV, fromCSV, fromRows, fromLines, pin, hash, pack, unpack, validate, CON, CONN };
 })();
 if (typeof module !== 'undefined') module.exports = PE;

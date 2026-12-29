@@ -4,7 +4,7 @@ import re, pathlib
 R = pathlib.Path(__file__).parent; S = R / 'src'; rd = lambda n: (S / n).read_text('utf-8')
 app = rd('app.js'); ver = re.search(r"VERSION = '([\d.]+)'", app).group(1)
 h = rd('index.template.html')
-for k, v in (('/*STYLE*/', rd('style.css')), ('/*ENGINE*/', rd('engine.js')), ('/*APP*/', app)):
+for k, v in (('/*STYLE*/', rd('style.css')), ('/*ENGINE*/', rd('engine.js')), ('/*XLSX*/', rd('xlsx.js')), ('/*STORE*/', rd('store.js')), ('/*APP*/', app)):
     assert h.count(k) == 1 and '</script' not in v; h = h.replace(k, v)
 (R / 'index.html').write_text(h, 'utf-8')
 (R / 'sw.js').write_text("""const CACHE='project-planner-v%s';

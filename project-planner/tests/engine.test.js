@@ -55,14 +55,47 @@ eq(['5','２週','3時間','1ヶ月','3経過日','4ed','1.5d','x'].map(x=>{cons
 // CSV
 let c=E.fromCSV('番号,WBS,タスク名,期間,開始,先行,進捗,担当\n1,1,"設計,その他",,,,,\n2,1.1,基本設計,5日,2026/6/1,,100%,山田\n3,1.2,詳細設計,3日,,2,,"山田,佐藤[50%]"','c',0);
 eq([c.p.tasks[0].name,c.p.tasks[1].lv,c.p.tasks[1].pct,c.p.res.map(x=>x.name),c.p.tasks[2].asg[1].u,c.warns.length],['設計,その他',1,100,['山田','佐藤'],.5,0],'CSV');eq(sd(E.schedule(c.p),2),'2026-06-08T08:00','CSVの先行');
+
+// ===== 外部審査（ChatGPT・Gemini）で見つかった不具合の再発防止 =====
+const T=(d,m)=>D(d)*1440+m,near=(a,b,m)=>ok(Math.abs(a-b)<0.01,m+' '+a+' / '+b);
+{ // 1-1 組み直しても終了制約が残り、不足が分かる
+ let p=P('A|3d',{start:D('2027-01-18')});p.tasks[0].con='FNLT';p.tasks[0].cd=T('2027-01-27',1020);let s=E.schedule(p);E.reschedule(p,s,T('2027-01-26',1440));s=E.schedule(p);
+ eq([p.tasks[0].con,fd(s,0),s.R[0].slack/480],['FNLT','2027-01-29T17:00',-2],'1-1 制約を維持し2日不足');ok(s.R[0].warn.some(x=>/2日超えます/.test(x)),'1-1 警告');
+ p=P('A|4d');p.tasks[0].splits=[[960,960]];s=E.schedule(p);E.setPct(p.tasks[0],s.R[0],25);s=E.schedule(p);E.reschedule(p,s,T('2026-06-02',1440));eq(p.tasks[0].splits,[[480,480],[960,960]],'1-1 将来の中断を維持');}
+{ // 1-2 経過日と休日を含む逆算
+ const p=P('養生|1ed\n検査|1d|1',{from:'finish',finish:D('2027-01-25')}),s=E.schedule(p);eq([sd(s,0),fd(s,0),sd(s,1),fd(s,1)],['2027-01-24T08:00','2027-01-25T08:00','2027-01-25T08:00','2027-01-25T17:00'],'1-2 逆算');}
+{ // 1-3 FF+経過日
+ const p=P('A|1d\nB|1d|1FF+1ed',{start:D('2027-01-22')}),s=E.schedule(p);ok(s.R[1].f>=s.R[0].f+1440,'1-3 FF+1経過日');eq(fd(s,1),'2027-01-25T17:00','1-3 月曜に終了');}
+{ // 2-1 完了日を延ばさない平準化
+ const p=P('A|2d||田中\nB|1d||田中,佐藤\nC|3d',{start:D('2027-01-18')},[{name:'田中'},{name:'佐藤',vac:[{f:D('2027-01-19'),t:D('2027-01-19')}]}]);p.tasks[0].prio=800;const r=E.level(p,{slack:true}),s=E.schedule(p);eq([fd(s,1),r.left,r.delay],['2027-01-20T17:00',0,0],'2-1 平準化');}
+{ // 2-2 休みの日の割当と、同じ時間帯の重なり
+ let p=P('A|1d||甲',{},[{name:'甲',vac:[{f:D('2026-06-01'),t:D('2026-06-01')}]}]);p.tasks[0].cal='std';let s=E.schedule(p);eq(sd(s,0),'2026-06-02T08:00','2-2 タスク暦と担当の休みの両方を見る');p.tasks[0].ign=true;s=E.schedule(p);let l=[...E.loads(s).values()][0];eq([sd(s,0),l.over.size,l.off.size],['2026-06-01T08:00',1,1],'2-2 休みの日の割当を警告');
+ p=P('A|4h||甲\nB|4h||甲',{},[{name:'甲'}]);s=E.schedule(p);l=[...E.loads(s).values()][0];eq([l.over.size,l.pk.get(D('2026-06-01'))],[1,2],'2-2 午前の二重割当');const r=E.level(p);s=E.schedule(p);eq([r.left,sd(s,1)],[0,'2026-06-01T13:00'],'2-2 午後へ送る');
+ p=P('A|1d||甲\nB|1d||甲*0.5',{},[{name:'甲',max:1.5}]);eq([...E.loads(E.schedule(p)).values()][0].over.size,0,'上限150%なら超過なし');}
+{ // 2-3 分割した作業の計画値と負荷
+ const p=P('A|2d||甲',{start:D('2027-01-18')},[{name:'甲',rate:6250}]);p.tasks[0].splits=[[480,1440]];let s=E.schedule(p);E.setBaseline(p,s,0,0);eq(['18','19','20','21','22'].map(d=>Math.round(E.evm(s,T('2027-01-'+d,1440)).tot.pv)),[50000,50000,50000,50000,100000],'2-3 PV');E.setPct(p.tasks[0],s.R[0],100);s=E.schedule(p);eq([...[...E.loads(s).values()][0].day.keys()].map(E.dayISO),['2027-01-18','2027-01-22'],'2-3 完了しても負荷は動かない');}
+{ // 2-4 途中で増員、実績超過、親の固定費
+ let p=P('A|10d||甲',{},[{name:'甲',rate:1000},{name:'乙',rate:1000}]),s=E.schedule(p),t=p.tasks[0];t.eff=true;E.setPct(t,s.R[0],50);E.assign(p,t,p.res[1].id,1);s=E.schedule(p);near(t.dur/480,7.5,'2-4 残り5日が2.5日に');near(s.R[0].work/480,10,'2-4 総作業は不変');near(s.R[0].aw/480,5,'2-4 実績は不変');ok(Math.min(...E.loads(s).get(p.res[1].id).day.keys())>=D('2026-06-08'),'2-4 増員は残りだけ');
+ E.setUnits(p,t,t.asg[0],2);s=E.schedule(p);near(s.R[0].aw/480,5,'2-4 率を変えても実績は不変');near(s.R[0].work/480,10,'2-4 率を変えても総作業は不変');E.unassign(p,t,p.res[0].id);s=E.schedule(p);near(s.R[0].aw/480,5,'2-4 外しても実績は残る');
+ p=P('A|10d||甲',{},[{name:'甲',rate:1250}]);s=E.schedule(p);E.setBaseline(p,s,0,0);t=p.tasks[0];t.ac=120000;s=E.schedule(p);let e=E.evm(s,T('2026-06-01',0));eq([s.R[0].cost,e.tot.eac],[220000,220000],'2-4 進捗0%でも支出を予測に含める');E.setPct(t,s.R[0],100);s=E.schedule(p);eq([s.R[0].cost,s.R[0].cost-s.R[0].ac],[120000,0],'2-4 残りはマイナスにならない');
+ p=P('S\n  A|1d||甲',{},[{name:'甲',rate:11250}]);p.tasks[0].fix=10000;s=E.schedule(p);E.setBaseline(p,s,0,0);s=E.schedule(p);eq([E.evm(s,T('2026-06-01',1440)).tot.pv,E.pvCurve(s,[D('2026-06-01')])[0]],[100000,100000],'2-4 固定費込みでSカーブと一致');}
+{ // 単価の改定・残業
+ const p=P('A|4d||甲',{},[{name:'甲',rate:1000,ot:1500,rates:[{f:D('2026-06-03'),rate:2000}]}]);let s=E.schedule(p);eq(s.R[0].cost,48000,'6/3からの単価');p.tasks[0].asg[0].ot=120;s=E.schedule(p);eq([s.R[0].cost,s.R[0].work],[51000,2040],'残業2時間');eq([...E.loads(s).values()][0].cost,51000,'負荷側の費用も同じ');}
+{ // 曜日別の勤務時間
+ const p=P('A|16h',{start:D('2026-06-01')});p.cals[0].ws={2:[[480,720]]};const s=E.schedule(p);eq(fd(s,0),'2026-06-03T12:00','火曜は4時間');}
+{ // 線ごとの余裕、中断を残した終了日の変更、優先度
+ const p=P('A|5d\nB|1d|1\nC|1d|1,2'),s=E.schedule(p),t=p.tasks[2];eq([s.drives(t.preds[0],2),s.drives(t.preds[1],2)],[false,true],'日程を決めている線');
+ const q=P('A|4d');q.tasks[0].splits=[[960,960]];const z=E.schedule(q);eq(E.durTo(q.tasks[0],z.pc,z.R[0].s,z.pc.add(z.R[0].f,480))/480,5,'中断を残して1日延長');}
+{ // 見通し
+ const p=P('A|10d\nB|5d|1\nC|2d'),s=E.schedule(p);E.setBaseline(p,s,0,0);E.setPct(p.tasks[0],s.R[0],20);const z=E.schedule(p),f=E.forecast(z,0,T('2026-06-05',1440));eq([f.slip/480,f.hit/480],[3,3],'5日経過で2日分しか進んでいない');eq(E.forecast(z,2,T('2026-06-05',1440)).hit,0,'余裕があれば影響なし');}
 // ランダム：先行関係・余裕・総和の不変条件
 let seed=7;const rnd=k=>{seed=(seed*1103515245+12345)&0x7fffffff;return seed%k;};
 for(let q=0;q<150;q++){const N=5+rnd(40),ls=[];for(let i=0;i<N;i++){const pr=[];for(let k=rnd(3);k-->0&&i;)pr.push((1+rnd(i))+['FS','SS','FF','FS'][rnd(4)]+(rnd(3)?'':'+'+rnd(5)+'d'));ls.push('T|'+rnd(10)+'d|'+pr.join(',')+'|甲');}
  p=P(ls.join('\n'),{},[{name:'甲',rate:100,max:3}]);s=E.schedule(p);
- p.tasks.forEach((t,i)=>{const o=s.R[i];for(const l of t.preds){const x=s.R[s.idx.get(l.id)],a=l.t[0]=='F'?x.f:x.s,b=l.t[1]=='S'?o.s:o.f;ok(s.pc.between(a,b)>=l.lag,'依存を守る');}ok(o.slack>=0,'余裕は0以上');ok(o.free<=o.slack,'自由余裕<=総余裕');ok(s.pc.between(o.s,o.f)===t.dur,'期間');});
+ p.tasks.forEach((t,i)=>{const o=s.R[i];for(const l of t.preds){const x=s.R[s.idx.get(l.id)],a=l.t[0]=='F'?x.f:x.s,b=l.t[1]=='S'?o.s:o.f;ok(s.pc.between(a,b)>=l.lag,'依存を守る');ok(b>=s.pc.add(a,l.lag),'依存を実時刻でも守る');}ok(o.slack>=0,'余裕は0以上');ok(o.free<=o.slack,'自由余裕<=総余裕');ok(s.pc.between(o.s,o.f)===t.dur,'期間');});
  ok(s.R.some(o=>o.crit),'クリティカルがある');
  // 余裕ぶん遅らせても完了日は変わらない
- const i=rnd(N),f0=s.tot.f;if(s.R[i].slack){p.tasks[i].lvl=s.R[i].slack;const z=E.schedule(p);ok(s.pc.between(f0,z.tot.f)===0,'余裕の範囲');p.tasks[i].lvl+=480;ok(E.schedule(p).tot.f>f0,'余裕を超えると延びる');delete p.tasks[i].lvl;}
+ const i=rnd(N),f0=s.tot.f;if(s.R[i].slack&&p.tasks[i].dur){const S0=s.R[i].s,L0=s.R[i].ls;p.tasks[i].lvl=L0-S0;const z=E.schedule(p);ok(s.pc.between(f0,z.tot.f)===0,'余裕の範囲');p.tasks[i].lvl=s.pc.next(s.pc.add(L0,480))-S0;ok(E.schedule(p).tot.f>f0,'余裕を超えると延びる');delete p.tasks[i].lvl;}
  {const r=E.level(p);eq(r.left,0,'平準化で超過0 '+q);const z=E.schedule(p);p.tasks.forEach((t,i)=>t.preds.forEach(l=>{const x=z.R[z.idx.get(l.id)];ok(z.pc.between(l.t[0]=='F'?x.f:x.s,l.t[1]=='S'?z.R[i].s:z.R[i].f)>=l.lag,'平準化後も依存を守る');}));}
  const p2=P(ls.join('\n'),{from:'finish',finish:D('2027-06-30')},[{name:'甲'}]),z=E.schedule(p2);p2.tasks.forEach((t,i)=>{for(const l of t.preds){const x=z.R[z.idx.get(l.id)],a=l.t[0]=='F'?x.f:x.s,b=l.t[1]=='S'?z.R[i].s:z.R[i].f;ok(z.pc.between(a,b)>=l.lag,'逆算でも依存を守る');}ok(z.R[i].slack>=0,'逆算の余裕');});ok(z.pc.between(z.tot.f,D('2027-06-30')*1440+1440)===0,'逆算の終了日');
 }
