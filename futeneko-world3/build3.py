@@ -28,7 +28,7 @@ r('まおうが いなくなった あとの せかい。ふぶきの なかで 
   'まおうの こ、フテ猫。こんどは <b>よっつの くに</b>を めぐる たびに でる。<br>ライバルの <b>クロネコ</b>と きそいながら、こまって いる ひとを たすけ、<b>じぶんの くに</b>を そだてよう。<br>まおうの こは、<b>ゆうしゃに なれる</b>の？')
 r("ようこそ フテ猫ワールド だい2しょうへ！", "ようこそ フテ猫ワールド だい3しょうへ！")
 r("mk2('🎒 だい1しょうの キャラで あそぶ',()=>openCh1Pick())", "mk2('🎒 だい2しょうの つづきから あそぶ',()=>w3PickOpen())")
-r("/* ================= BOOT ================= */", "</script>\n<script src=\"/futeneko-world3/story3.js?v=" + VER + "\"></script>\n<script src=\"/futeneko-world3/story3_2.js?v=" + VER + "\"></script>\n<script src=\"/futeneko-world3/story3_3.js?v=" + VER + "\"></script>\n<script src=\"/futeneko-world3/story3_4.js?v=" + VER + "\"></script>\n<script src=\"/futeneko-world3/story3_5.js?v=" + VER + "\"></script>\n<script src=\"/futeneko-world3/story3_6.js?v=" + VER + "\"></script>\n<script>\n'use strict';\n/* ================= BOOT ================= */")
+r("/* ================= BOOT ================= */", "</script>\n<script src=\"/futeneko-world3/story3.js?v=" + VER + "\"></script>\n<script src=\"/futeneko-world3/story3_2.js?v=" + VER + "\"></script>\n<script src=\"/futeneko-world3/story3_3.js?v=" + VER + "\"></script>\n<script src=\"/futeneko-world3/story3_4.js?v=" + VER + "\"></script>\n<script src=\"/futeneko-world3/story3_5.js?v=" + VER + "\"></script>\n<script src=\"/futeneko-world3/story3_6.js?v=" + VER + "\"></script>\n<script src=\"/futeneko-world3/story3_e.js?v=" + VER + "\"></script>\n<script>\n'use strict';\n/* ================= BOOT ================= */")
 r('url(/futeneko-world2/ev/dawn.webp?v=1) center/cover', 'url(/futeneko-world3/img/spring.webp?v=1) center/cover')
 r('#charsel .cs-snow{', '#charsel .cs-snow{display:none;')
 
@@ -46,5 +46,6 @@ r("if(!G.kj&&!p.boat&&!G.dead&&!p.car&&!G.riding){c.save();c.globalAlpha=0.38;",
 r("const sp=p.boat?170:", "const sp=G.w3sled?(G.w3sledS>0?150:300):p.boat?(G.w3fast?270:170):")
 r("['#b48aff','#8ad8ff','#d8c0ff'][(tx+ty)%3]", "['#b48aff','#8ad8ff','#d8c0ff'][Math.abs(tx+ty)%3]") # ddd8ff
 r("(DIY.some(r=>r[1][d.drop[0][0]])?", "(!/^w3/.test(type)&&DIY.some(r=>r[1][d.drop[0][0]])?")
+r("let t=tiles[idx(x,y)];const px=x*TS,py=y*TS;const lakeSand", "let t=w3GT(x,y,tiles[idx(x,y)]);const px=x*TS,py=y*TS;const lakeSand")  # 石だたみの下ぬり
 open(DST, 'w', encoding='utf8').write(s)
 print('ok', VER, len(s))
