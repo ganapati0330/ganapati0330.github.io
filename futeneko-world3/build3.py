@@ -28,7 +28,7 @@ r('まおうが いなくなった あとの せかい。ふぶきの なかで 
   'まおうの こ、フテ猫。こんどは <b>よっつの くに</b>を めぐる たびに でる。<br>ライバルの <b>クロネコ</b>と きそいながら、こまって いる ひとを たすけ、<b>じぶんの くに</b>を そだてよう。<br>まおうの こは、<b>ゆうしゃに なれる</b>の？')
 r("ようこそ フテ猫ワールド だい2しょうへ！", "ようこそ フテ猫ワールド だい3しょうへ！")
 r("mk2('🎒 だい1しょうの キャラで あそぶ',()=>openCh1Pick())", "mk2('🎒 だい2しょうの つづきから あそぶ',()=>w3PickOpen())")
-r("/* ================= BOOT ================= */", "</script>\n<script src=\"/futeneko-world3/story3.js?v=" + VER + "\"></script>\n<script src=\"/futeneko-world3/story3_2.js?v=" + VER + "\"></script>\n<script src=\"/futeneko-world3/story3_3.js?v=" + VER + "\"></script>\n<script src=\"/futeneko-world3/story3_4.js?v=" + VER + "\"></script>\n<script src=\"/futeneko-world3/story3_5.js?v=" + VER + "\"></script>\n<script src=\"/futeneko-world3/story3_6.js?v=" + VER + "\"></script>\n<script src=\"/futeneko-world3/story3_e.js?v=" + VER + "\"></script>\n<script>\n'use strict';\n/* ================= BOOT ================= */")
+r("/* ================= BOOT ================= */", "</script>\n<script src=\"/futeneko-world3/story3.js?v=" + VER + "\"></script>\n<script src=\"/futeneko-world3/story3_2.js?v=" + VER + "\"></script>\n<script src=\"/futeneko-world3/story3_3.js?v=" + VER + "\"></script>\n<script src=\"/futeneko-world3/story3_4.js?v=" + VER + "\"></script>\n<script src=\"/futeneko-world3/story3_5.js?v=" + VER + "\"></script>\n<script src=\"/futeneko-world3/story3_6.js?v=" + VER + "\"></script>\n<script src=\"/futeneko-world3/story3_e.js?v=" + VER + "\"></script>\n<script src=\"/futeneko-world3/story3_f.js?v=" + VER + "\"></script>\n<script>\n'use strict';\n/* ================= BOOT ================= */")
 r('url(/futeneko-world2/ev/dawn.webp?v=1) center/cover', 'url(/futeneko-world3/img/spring.webp?v=1) center/cover')
 r('#charsel .cs-snow{', '#charsel .cs-snow{display:none;')
 
@@ -47,5 +47,11 @@ r("const sp=p.boat?170:", "const sp=G.w3sled?(G.w3sledS>0?150:300):p.boat?(G.w3f
 r("['#b48aff','#8ad8ff','#d8c0ff'][(tx+ty)%3]", "['#b48aff','#8ad8ff','#d8c0ff'][Math.abs(tx+ty)%3]") # ddd8ff
 r("(DIY.some(r=>r[1][d.drop[0][0]])?", "(!/^w3/.test(type)&&DIY.some(r=>r[1][d.drop[0][0]])?")
 r("let t=tiles[idx(x,y)];const px=x*TS,py=y*TS;const lakeSand", "let t=w3GT(x,y,tiles[idx(x,y)]);const px=x*TS,py=y*TS;const lakeSand")  # 石だたみの下ぬり
+r("c.drawImage(spr,tx*TS+16-sw/2+sh,ty*TS+TS+2-shh,sw,shh);if(snow){", "const w3a=(o===O.TREE||o===O.BIG)?w3TreeA(tx,ty):1;if(w3a<1)c.globalAlpha=w3a;c.drawImage(spr,tx*TS+16-sw/2+sh,ty*TS+TS+2-shh,sw,shh);if(w3a<1)c.globalAlpha=1;if(snow&&w3a===1){")
+r("const dist=Math.round(Math.hypot(n.x-G.player.x,n.y-G.player.y)/TS);\n  c.font=", "const dist=n.dd!=null?n.dd:Math.round(Math.hypot(n.x-G.player.x,n.y-G.player.y)/TS);\n  c.font=")
+r("c.strokeText(lab,0,ly);c.fillStyle='#fff';c.fillText(lab,0,ly);", "const lw=c.measureText(lab).width/2+6,lx=Math.max(lw-ex,Math.min(W-lw-ex,0));c.strokeText(lab,lx,ly);c.fillStyle='#fff';c.fillText(lab,lx,ly);")
+r("lbl(q.x,q.y-60,n.n,'#fff4c8');if(mk){", "if(mk||Math.hypot(q.x-p.x,q.y-p.y)<170)lbl(q.x,q.y-60,n.n,'#fff4c8');if(mk){")
+r("c.strokeText(n.n,n.x,n.y-58-b);c.fillStyle='#fff3b0';c.fillText(n.n,n.x,n.y-58-b);return;}", "if(Math.hypot(n.x-G.player.x,n.y-G.player.y)>170){c.strokeText(n.n,n.x,n.y-58-b);c.fillStyle='#fff3b0';c.fillText(n.n,n.x,n.y-58-b);}return;}")
+r("else{c.strokeStyle='rgba(255,255,255,.8)';c.lineWidth=2;c.strokeRect(ttx*TS+2", "else if(G.player.farm){c.strokeStyle='rgba(255,255,255,.8)';c.lineWidth=2;c.strokeRect(ttx*TS+2")
 open(DST, 'w', encoding='utf8').write(s)
 print('ok', VER, len(s))

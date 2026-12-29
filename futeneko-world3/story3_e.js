@@ -15,10 +15,18 @@ function w3Edge(k,x,y,m){const a=((x%8)+8)%8,b=((y%8)+8)%8,v=Math.abs(x*7+y*13)%
  for(let s=0;s<4;s++)if(m>>s&1)for(let i=0;i<=7;i++){const p=i/7*q,r=q*(.05+R()*.13);c.beginPath();if(s===0)c.arc(p,0,r,0,7);if(s===1)c.arc(q,p,r,0,7);if(s===2)c.arc(p,q,r,0,7);if(s===3)c.arc(0,p,r,0,7);c.fill();}
  for(const [s,t,X,Y] of [[0,1,q,0],[1,2,q,q],[2,3,0,q],[3,0,0,0]])if(m>>s&1&&m>>t&1){c.beginPath();c.arc(X,Y,q*.36,0,7);c.fill();}
  if(W3TXE.size>600)W3TXE.clear();W3TXE.set(key,cv);return cv;}
+/* きしべ：りくの がわを なみなみに けずる */
+function w3Shore(k,x,y,m,dg,dp){const a=((x%8)+8)%8,b=((y%8)+8)%8,v=(x*7+y*13)&3,key='s'+k+a+b+'_'+m+'_'+dg+'_'+dp+v;let cv=W3TXE.get(key);if(cv)return cv;const im=k[0]==='#'?null:w3Tx(k);if(k[0]!=='#'&&!im)return null;const q=64;cv=document.createElement('canvas');cv.width=cv.height=q;const c=cv.getContext('2d');if(im){const s=im.naturalWidth/8;c.drawImage(im,a*s,b*s,s,s,0,0,q,q);}else{c.fillStyle=k;c.fillRect(0,0,q,q);}c.globalCompositeOperation='destination-out';
+ const D=q*dp,wv=(t,o)=>Math.sin((t/q+o)*Math.PI*2)*3.2+Math.sin((t/q+o)*Math.PI*4+1)*1.6;
+ const side=s=>{c.beginPath();const A=s&1?b:a;for(let t=0;t<=q;t+=4){const d=D+wv(t,A*.5);const [X,Y]=s===0?[t,d]:s===1?[q-d,t]:s===2?[t,q-d]:[d,t];t?c.lineTo(X,Y):c.moveTo(X,Y);}if(s===0){c.lineTo(q,-2);c.lineTo(0,-2);}if(s===1){c.lineTo(q+2,q);c.lineTo(q+2,0);}if(s===2){c.lineTo(q,q+2);c.lineTo(0,q+2);}if(s===3){c.lineTo(-2,q);c.lineTo(-2,0);}c.fill();};
+ for(let s=0;s<4;s++)if(m>>s&1)side(s);
+ const CR=[[q,0,0,1],[q,q,1,2],[0,q,2,3],[0,0,3,0]];CR.forEach(([X,Y,s,t],i)=>{const S0=m>>s&1,S1=m>>t&1;if(S0&&S1){const R=D+20,ox=X?q-D-20:D+20,oy=Y?q-D-20:D+20;c.save();c.beginPath();c.rect(X?q-R:0,Y?q-R:0,R,R);c.clip();c.beginPath();c.rect(-9,-9,q+18,q+18);c.moveTo(ox+20,oy);c.arc(ox,oy,20,0,Math.PI*2,true);c.closePath();c.fill();c.restore();}else if(!S0&&!S1&&dg>>i&1){c.beginPath();c.arc(X,Y,D+1,0,7);c.fill();}});
+ if(W3TXE.size>900)W3TXE.clear();W3TXE.set(key,cv);return cv;}
+function w3Pad(c,i,px,py){const p=LAKE.pads&&LAKE.pads[i];if(!p||!AIM3)return;const d=ASSET3.d[p[1]];c.drawImage(AIM3,d[0],d[1],d[2],d[3],px+(16+p[2]-d[4]/2)*2,py+(16+p[3]-d[5]/2)*2,d[4]*2,d[5]*2);}
 /* その マスの 絵の 名前。土や 石は 草・雪の 上に のる（数が 大きいほど 上） */
-const W3RK={g_pier:-1,g_sea:9,g_grass:0,g_snow:1,g_sand:2,g_mori:3,g_path:4};
+const W3RK={g_pier:-1,g_sea:9,g_grass:0,g_shore:9,g_iwa:1.5,g_snow:1,g_sand:2,g_mori:3,g_path:4};
 const w3Sea=()=>{try{return winOn()||G.season==='autumn';}catch(e){return false;}};
-function w3Kd(x,y){if(!inMap(x,y))return null;const i=idx(x,y),t=tiles[i];if(t===T.SNOW)return 'g_snow';if(t===T.STONE)return w3PvK(x,y);if(t===T.BRIDGE)return 'g_pier';if(LAKE.w&&LAKE.w[i]===2&&LAKE.key[i]&&LAKE.key[i][0]==='3')return 'g_sea';if(LAKE.w&&(LAKE.w[i]||LAKE.s[i]))return null;
+function w3Kd(x,y){if(!inMap(x,y))return null;const i=idx(x,y),t=tiles[i];if(t===T.SNOW)return 'g_snow';if(t===T.STONE)return w3PvK(x,y);if(t===T.BRIDGE)return 'g_pier';if(LAKE.w&&(LAKE.w[i]===2||!w3Sea())&&LAKE.w[i]&&LAKE.key[i]&&LAKE.key[i][0]==='3')return 'g_sea';if(x>=69&&x<73&&y>=32&&y<35)return 'g_town';if(LAKE.w&&LAKE.w[i])return w3Sea()&&LAKE.w[i]===1?null:'g_shore';if(LAKE.s&&LAKE.s[i])return w3Sea()?null:'g_grass';if(t===T.ROCKY)return w3Sea()?null:'g_iwa';
   if(t===T.SAND)return 'g_sand';if(w3Sea())return null;if(t===T.GRASS)return 'g_grass';if(t===T.FGRASS||t===T.DARK)return 'g_mori';if(t===T.PATH)return 'g_path';return null;}
 const w3Rk=k=>k==null?9:W3RK[k]==null?5:W3RK[k];
 /* 16×16マスを 1まいに ためる（1マス64px。いま 見える ところだけ） */
@@ -29,7 +37,9 @@ function w3Chunk(cx,cy){const key=cx+','+cy;let cv=W3CK.get(key);if(cv&&!(cv.ms&
   for(let y=cy*W3CN;y<cy*W3CN+W3CN;y++)for(let x=cx*W3CN;x<cx*W3CN+W3CN;x++){if(!inMap(x,y))continue;const i=idx(x,y),t=tiles[i],px=(x-cx*W3CN)*64,py=(y-cy*W3CN)*64;
    let D=null,bd=1e9;for(const q of W3DGN){const r=q[0]();if(!w3in(x,y,{x:r.x-22,y:r.y-16,w:r.w+44,h:r.h+32}))continue;const d=Math.max(r.x-x,x-r.x-r.w+1,r.y-y,y-r.y-r.h+1,0);if(d<bd){bd=d;D=q;}}
    if(D){any=true;if(t===T.CAVE&&!objs[i])TQ(c,D[1],x,y);else{TQ(c,D[2],x,y);const f=d=>inMap(x,y+d)&&tiles[idx(x,y+d)]===T.CAVE&&!objs[idx(x,y+d)];const n=f(1)?.08:f(2)?.22:f(3)?.5:.8;c.fillStyle=`rgba(10,8,24,${n})`;c.fillRect(px,py,64,64);if(f(1)){c.fillStyle='rgba(10,8,24,.4)';c.fillRect(px,py+58,64,6);}}continue;}
-   const k=w3Kd(x,y);if(!k)continue;any=true;if(k==='g_sea'){TQ(c,k,x,y);continue;}
+   const k=w3Kd(x,y);if(!k)continue;any=true;if(k==='g_sea'){TQ(c,k,x,y);w3Pad(c,i,px,py);continue;}
+   if(k==='g_shore'){const ld=(a,b)=>inMap(x+a,y+b)&&tiles[idx(x+a,y+b)]!==T.WATER&&tiles[idx(x+a,y+b)]!==T.BRIDGE,m=(ld(0,-1)?1:0)|(ld(1,0)?2:0)|(ld(0,1)?4:0)|(ld(-1,0)?8:0),dg=(ld(1,-1)?1:0)|(ld(1,1)?2:0)|(ld(-1,1)?4:0)|(ld(-1,-1)?8:0);let un=null;for(const [a,b] of [[0,-1],[1,0],[0,1],[-1,0],[1,-1],[1,1],[-1,1],[-1,-1]])if(ld(a,b)){const kk=w3Kd(x+a,y+b);if(kk&&W3RK[kk]!==9){un=kk;break;}}
+    TQ(c,un||(LAKE.w[i]===2?'g_sand':'g_grass'),x,y);for(const [kk,dp] of [['g_sand',.1],['#c4ecf4',.24],['g_sea',.31]]){const e=w3Shore(kk,x,y,m,dg,dp);if(e)c.drawImage(e,px,py);else miss=true;}w3Pad(c,i,px,py);continue;}
    if(k==='g_pier'){const wt=(a,b)=>inMap(x+a,y+b)&&tiles[idx(x+a,y+b)]===T.WATER,N=wt(0,-1),B=wt(0,1),V=wt(-1,0)&&wt(1,0)||(!N&&!B&&(wt(-1,0)||wt(1,0)));
     if(V){const im=w3Tx(k);if(im){const q=im.naturalWidth/8;c.save();c.translate(px+32,py+32);c.rotate(Math.PI/2);c.drawImage(im,(((y%8)+8)%8)*q,(((x%8)+8)%8)*q,q,q,-32,-32,64,64);c.restore();}else miss=true;}else TQ(c,k,x,y);
     const bar=(X,Y,W,H)=>{c.fillStyle='#5a3a1e';c.fillRect(X,Y,W,H);c.fillStyle='rgba(255,220,160,.25)';c.fillRect(X,Y,W>H?W:3,W>H?3:H);};if(N)bar(px,py,64,8);if(B){bar(px,py+48,64,9);c.fillStyle='rgba(20,60,100,.45)';c.fillRect(px,py+57,64,7);}if(wt(-1,0))bar(px,py,8,64);if(wt(1,0))bar(px+56,py,8,64);
@@ -53,3 +63,10 @@ for(const k of ['g_sea','g_snow','g_town','g_grass','g_path','g_mori','g_sand'])
 /* ---------- 第三章の おんがく（作：フテ猫実行委員会・Suno） ----------
    c2＝タイトル・はじまりの まち・いえの なか・ほかの まち */
 MUS.tracks.c2={src:'/futeneko-world3/bgm_w3main.mp3?v=1',vol:.37};
+/* ばしょごとの きょく。k は もとの しくみが えらんだ きょく。ボスなど とくべつな きょくの ときは かえない */
+MUS.tracks.mura={src:'/futeneko-world3/bgm_w3mura.mp3?v=1',vol:.35};
+const W3MUS=[['mura',{x:-37,y:-61,w:54,h:23}]]; /* まぜこぜの むら・まきば・いちば・えき */
+let W3MUSk=null;
+function w3MusPick(k){if(!S||!S.ch3||!G.playing||(k!=='c2'&&k!=='field')||document.body.classList.contains('w3bt'))return W3MUSk=null,k;if(G.scene!=='out')return k;
+  const x=Math.floor(G.player.x/TS),y=Math.floor(G.player.y/TS);for(const [n,r] of W3MUS){const m=W3MUSk===n?5:0;if(inRect(x,y,{x:r.x-m,y:r.y-m,w:r.w+m*2,h:r.h+m*2}))return W3MUSk=n;}return W3MUSk=null,k;}
+{const f=musSet;musSet=function(k){f(w3MusPick(k));};}
