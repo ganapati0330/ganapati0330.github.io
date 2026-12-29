@@ -101,7 +101,7 @@ openCharSel=function(n){G.w3imp=null;_w3open(n);[...$('cards').children].forEach
 {const _sg=startGame;startGame=function(n,s,isNew){if(s&&s.ch3)w3Shift(s);return _sg(n,s,isNew);};}
 
 /* ---------- ひと ---------- */
-const W3SH={lulu:W3IMG+'lulu_sheet.webp'+W3V,sora:W3IMG+'sora_sheet.webp'+W3V};
+const W3SH={lulu:W3IMG+'lulu_sheet.webp'+W3V,sopapa:W3IMG+'sopapa_sheet.webp'+W3V,somama:W3IMG+'somama_sheet.webp'+W3V,rumama:W3IMG+'rumama_sheet.webp'+W3V,rupapa:W3IMG+'rupapa_sheet.webp'+W3V,kisensei:W3IMG+'kisensei_sheet.webp'+W3V,mura1:W3IMG+'mura1_sheet.webp'+W3V,mura2:W3IMG+'mura2_sheet.webp'+W3V,kitakazo:W3IMG+'kitakazo_sheet.webp'+W3V,funa:W3IMG+'funa_sheet.webp'+W3V,ryoshi:W3IMG+'ryoshi_sheet.webp'+W3V,okami:W3IMG+'okami_sheet.webp'+W3V,nawaya:W3IMG+'nawaya_sheet.webp'+W3V,nimotsu:W3IMG+'nimotsu_sheet.webp'+W3V,umisen:W3IMG+'umisen_sheet.webp'+W3V,machi:W3IMG+'machi_sheet.webp'+W3V,niage:W3IMG+'niage_sheet.webp'+W3V,pankoba:W3IMG+'pankoba_sheet.webp'+W3V,nunokoba:W3IMG+'nunokoba_sheet.webp'+W3V,teisen:W3IMG+'teisen_sheet.webp'+W3V,shima:W3IMG+'shima_sheet.webp'+W3V,sora:W3IMG+'sora_sheet.webp'+W3V};
 const w3ShI={};
 function w3Sheet(k){let im=w3ShI[k];if(!im){im=new Image();im.src=W3SH[k]||('/futeneko-world2/ev/'+k+'_sheet.webp?v=1');w3ShI[k]=im;}return im.complete&&im.naturalWidth?im:null;}
 const w3Face=k=>W3SH[k]?`<span style="display:inline-block;width:48px;height:64px;background:url(${W3SH[k]}) -48px 0/144px 256px no-repeat;vertical-align:middle"></span>`:npcFace(k);
@@ -133,14 +133,15 @@ const W3NPC=[
  {k:'king',sh:'king',h:72,x:77,y:30,n:'👑 おうさま',on:s=>s==='w3_plaza'},
  {k:'mina',sh:'mina',h:52,x:80,y:31,n:'👧 ミーナ',on:s=>s==='w3_plaza'},
  {k:'pan',sh:'baker',h:66,x:74,y:29,n:'🍞 パンやの おばさん',on:s=>s==='w3_plaza'},
- {k:'dm1',sh:'dmama',h:66,x:81,y:29,n:'',on:s=>s==='w3_plaza'},
- {k:'pp1',sh:'papa',h:68,x:83,y:31,n:'',on:s=>s==='w3_plaza'},
+ {k:'dm1',sh:'rumama',h:68,x:81,y:29,n:'',on:s=>s==='w3_plaza'},
+ {k:'pp1',sh:'sopapa',h:72,x:83,y:31,n:'',on:s=>s==='w3_plaza'},
  {k:'sora',sh:'sora',h:52,x:-22,y:-24,n:'🧒 ソラ',on:s=>s==='w3_base'},
  {k:'lulu',sh:'lulu',h:54,x:-20,y:-24,n:'👧 ルル',on:s=>s==='w3_base'},
  {k:'sora',sh:'sora',h:52,x:-25,y:-47,n:'🧒 ソラ',on:()=>w3VilOn()},
  {k:'lulu',sh:'lulu',h:54,x:-18,y:-47,n:'👧 ルル',on:()=>w3VilOn()},
- {k:'papa',sh:'papa',h:68,x:-29,y:-49,n:'👨 ソラの おとうさん',on:()=>w3VilOn()},
- {k:'dmama',sh:'dmama',h:66,x:-14,y:-49,n:'👩 ルルの おかあさん',on:()=>w3VilOn()}];
+ {k:'papa',sh:'sopapa',h:72,x:-29,y:-49,n:'👨 ソラの おとうさん',on:()=>w3VilOn()},
+ {k:'dmama',sh:'rumama',h:68,x:-14,y:-49,n:'👩 ルルの おかあさん',on:()=>w3VilOn()},
+ {k:'somama',sh:'somama',h:66,x:-31,y:-49,n:'👩 ソラの おかあさん',on:()=>w3VilOn()},{k:'rupapa',sh:'rupapa',h:72,x:-12,y:-49,n:'👨 ルルの おとうさん',on:()=>w3VilOn()}];
 function w3VilOn(){const s=mqStep();return !!W3F().w3base&&/^w3_(land|field|site|table|dinner|end)$/.test(s||'w3_end');}
 function w3NpcPos(n){return c2P('w3n_'+n.k+n.x+'_'+n.y,n.x,n.y);}
 
@@ -223,7 +224,7 @@ function w3Cry(){tone(620,.32,'sine',.05,-170);setTimeout(()=>tone(560,.42,'sine
 function w3Base(){const f=W3F();c2Pages([
   {t:'🌿 ひみつの ばしょ',ic:w3Face('sora'),pic:'w3:base',h:'もりの おくに、ちいさな こやが あった。<br>なかには、ちいさな テーブルが <b>ひとつ</b>。いすが <b>ふたつ</b>。<br><br>ソラ「ふたりで つくったんだ。ここなら、いっしょに おやつが たべられるから」'},
   {t:'🌿 ひとつの テーブル',ic:w3Face('lulu'),h:'フテ猫「……まちでは、たべないのか」<br>ルル「だって、おとなは、にんげんと まぞくで、<b>べつべつの テーブル</b>なんだもん」<br><br>クロネコは、なにか いいかけて、だまった。'},
-  {t:'👨‍👩‍👧 むかえに きた',ic:w3Face('papa'),h:'「ソラ！」「ルル！」<br>みちの むこうから、ふたつの かぞくが はしって きた。ミーナが つれて きたのだ。<br><br>ソラの おとうさん「あんたが、まもって くれたのか」<br>クロネコ「お、おれは べつに。からだが、かってに うごいただけだ」'},
+  {t:'👨‍👩‍👧 むかえに きた',ic:w3Face('sopapa'),h:'「ソラ！」「ルル！」<br>みちの むこうから、ふたつの かぞくが はしって きた。ミーナが つれて きたのだ。<br><br>ソラの おとうさん「あんたが、まもって くれたのか」<br>クロネコ「お、おれは べつに。からだが、かってに うごいただけだ」'},
   {t:'🛡️ ひとつめの かけら',ic:W3KU,pic:'w3:shard',h:'ルルの おかあさん「うちの くにの ひとに、きいて まわりました。みんな『この ひとこそ』って」<br><br>クロネコの てに、<b>ゆうしゃの たての かけら</b>が のった。うらに ことばが ほって ある。<br><b style="font-size:18px;color:#d0601a">「むかえに いく」</b><br><br>クロネコ「や……やった！ みたか、フテ猫！ ひとつめは おれだ！」<br>フテ猫「……みた。はやかった」'},
   {t:'👑 おうさまの たのみ',ic:w3Face('king'),h:'おうさま「フテ猫よ。この もりの むこうに、だれも つかって おらん <b>あれち</b>が ある。<br>そなたに まかせる。すきな ように、そだてて みよ」<br><br>フテ猫は、ふたつの いすを みた。<br>「……<b>ながい テーブル</b>が いる」',b:'▶ きたの あれちへ'}],()=>{f.w3base=1;gainGold(500);SFX.lvl&&SFX.lvl();w3Go();});}
 /* むらづくり */
@@ -237,7 +238,7 @@ document.addEventListener('click',ev=>{const b=ev.target&&ev.target.closest&&ev.
   setTimeout(()=>{SFX.lvl&&SFX.lvl();banner('🏡 さいしょの いえが たった！');toast('👨 ソラの おとうさん：「となりに、ルルの うちも たてよう」');},1300);setTimeout(w3Go,2600);});
 function w3Table(){const f=W3F();f.w3table=1;saveGame(true);const q=w3TablePos();burst(q.x,q.y-10,'#ffe28a',26);SFX.open&&SFX.open();setTimeout(()=>c2Pages([
   {t:'🍲 ながい テーブル',ic:W3FU,pic:'w3:table',h:'まんなかに、ながい ながい テーブルを ひとつ おいた。<br><br>ソラと ルルは、まんなかに ならんで すわった。<br>……でも、おとなたちは、<b>はしと はし</b>に わかれて すわった。'},
-  {t:'🍲 まぜこぜの むら',ic:w3Face('dmama'),h:'ルルの おかあさん「あの……しおを、とって いただけますか」<br>ソラの おとうさん「あ、ああ。どうぞ」<br><br>しおの つぼが、ながい テーブルの うえを、てから てへ はこばれて いった。<br><br>フテ猫「……いまは、それで いい」'},
+  {t:'🍲 まぜこぜの むら',ic:w3Face('rumama'),h:'ルルの おかあさん「あの……しおを、とって いただけますか」<br>ソラの おとうさん「あ、ああ。どうぞ」<br><br>しおの つぼが、ながい テーブルの うえを、てから てへ はこばれて いった。<br><br>フテ猫「……いまは、それで いい」'},
   {t:'🪧 むらの なまえ',ic:w3Face('sora'),h:'ソラ「この むら、なんて なまえ？」<br>ルル「にんげんも まぞくも、まぜこぜだから……」<br><br><b style="font-size:20px;color:#d0601a">「まぜこぜの むら」</b><br><br>フテ猫の くにの、さいしょの むらが できた！',b:'▶ おじいさんの いえに かえる'}],()=>{f.w3vil=1;gainExp(Math.round(needExp(S.lv|0)*.4));w3Go();}),700);}
 function w3Dinner(){const f=W3F();if(f.w3din)return;c2Pages([
   {t:'📜 ふるい てがみ',ic:'👴',pic:'w3:letter',h:'いえには、ゴブじいが きて いた。<br><br>ゴブじい「わかさま。おしろの <b>ゆかの した</b>から、こんな ものが でて きました。<br>むかしの まぞくの もじ。わしにも、もう よめませぬ」<br><br>フテ猫は、てがみを ひらいて みた。<b>ひとつも よめない。</b><br>でも、なぜか すてられなくて、かぶとの うちがわに しまった。'},
@@ -307,7 +308,7 @@ function w3Action(){if(!S||!S.mq||G.scene!=='out')return null;const f=W3F(),st=m
   if(st==='w3_table'&&!f.w3table&&w3d(w3TablePos(),90))return {l:'🍲 テーブルを おく',f:w3Table};
   if(w3VilOn())for(const n of W3NPC){if(!n.on(st)||!n.n)continue;const q=w3NpcPos(n);if(w3d(q,50))return {l:'💬 '+n.n.replace(/^\S+ /,''),f:()=>w3Vtalk(n)};}
   return null;}
-function w3Vtalk(n){const end=W3F().w3vil;const T0={sora:end?'「ルルと ならんで たべるの、もう ないしょじゃ ないんだ！」':'「てつだうよ！ ぼく、いしを はこべるよ」',lulu:end?'「おかあさんがね、ソラの おとうさんの パン、おいしいって いってた」':'「ここに、テーブル おくの？ ながいの？」',papa:end?'「……となりに すわるのは、まだ ちょっと てれくさくてな。あしたは、ひとつ ちかくに すわって みるよ」':'「ちからしごとなら まかせて くれ」',dmama:end?'「しおを とって もらった とき、てが ふれたんです。……あたたかい てでした」':'「まぞくの たねは、つきの ひかりでも よく そだつんですよ」'}[n.k];w3Say(n.n,w3Face(n.sh),T0||'……');}
+function w3Vtalk(n){const end=W3F().w3vil;const T0={sora:end?'「ルルと ならんで たべるの、もう ないしょじゃ ないんだ！」':'「てつだうよ！ ぼく、いしを はこべるよ」',lulu:end?'「おかあさんがね、ソラの おとうさんの パン、おいしいって いってた」':'「ここに、テーブル おくの？ ながいの？」',somama:end?'「ルルちゃんの おかあさんに、スープの つくりかたを おしえて もらったの」':'「ソラを みつけて くれて、ありがとうね」',rupapa:end?'「……ぼくらの つのを、こわがらずに みて くれる。それだけで、うれしいんだ」':'「ルルが、おせわに なりました。なにか、てつだわせて ください」',papa:end?'「……となりに すわるのは、まだ ちょっと てれくさくてな。あしたは、ひとつ ちかくに すわって みるよ」':'「ちからしごとなら まかせて くれ」',dmama:end?'「しおを とって もらった とき、てが ふれたんです。……あたたかい てでした」':'「まぞくの たねは、つきの ひかりでも よく そだつんですよ」'}[n.k];w3Say(n.n,w3Face(n.sh),T0||'……');}
 const _w3act=c2Action;
 c2Action=function(){const a=w3Action();if(a)return a;return _w3act();};
 
