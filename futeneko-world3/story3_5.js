@@ -137,7 +137,7 @@ function n5Dawn(){const f=W3F();n5Pg([
   {t:'🚪 あけて くれた て',ic:W3KU,h:'ながい、ながい あいだ。<br><br>クロネコ「……<b>あいつが、あけて くれたのか</b>」<br><br>グラシアは、だまって あたまを さげた。クロネコは、ゆるすとも、ゆるさないとも いわなかった。<br>ただ、かみを ていねいに たたんで、<b>グラシアに かえした</b>。<br><br>「……なくすなよ」',b:'▶ つづける'}],()=>{f.n5dawn=1;gainGold(800);w3Go();setTimeout(n5End,900);});}
 function n5End(){const f=W3F();if(f.n5end)return;n5Pg([
   {t:'⛵ しまへ',ic:w3Face('king'),h:'うみが しずまって、おうさまたちが かえって きた。<br><br>おうさま「<b>しまで、たてを ひとつに しよう。</b>よっつの くに、みんなで」<br><br>へいたいも、まちの ひとも、<b>べんとうを もって</b>、ふねに のった。きしゃに のった。'},
-  {t:'🌑 そらの うえ',ic:'🌑',pic:'w3:w_island',h:'でも、しまの そらに、<b>われずに のこった うわさ</b>が あつまって いた。いった ひとが、まだ なのりでて いない もの。<br><br>いちばん おおきな くちが、ひらいた。きいた ことの ある こえ。<br><br><b>「まおうの こに……」</b><br><br>クロネコの あしが、とまった。',b:'▶ つづく'}],()=>{f.n5end=1;n4Lv(.5);S.wv.w3vil=1;w3Go();SFX.lvl&&SFX.lvl();shiPop(c2Pic('w3:w_island')+'<div style="font-size:20px;color:#ffd23f">だい5わ「もんを あける よる」 おしまい</div><div style="font-size:14px;margin-top:6px;font-weight:normal;line-height:1.7">つぎは さいごの おはなし：だい6わ<br><b>うわさの まおう</b><br>よっつの こころが、ひとつに なる。<br><br><small>いまは ここまで。よっつの くにで、じゆうに あそべるよ</small></div>','#c89aff',14000);});}
+  {t:'🌑 そらの うえ',ic:'🌑',pic:'w3:w_island',h:'でも、しまの そらに、<b>われずに のこった うわさ</b>が あつまって いた。いった ひとが、まだ なのりでて いない もの。<br><br>いちばん おおきな くちが、ひらいた。きいた ことの ある こえ。<br><br><b>「まおうの こに……」</b><br><br>クロネコの あしが、とまった。',b:'▶ つづく'}],()=>{f.n5end=1;n4Lv(.5);S.wv.w3vil=1;w3Go();SFX.lvl&&SFX.lvl();shiPop(c2Pic('w3:w_island')+'<div style="font-size:20px;color:#ffd23f">だい5わ「もんを あける よる」 おしまい</div><div style="font-size:14px;margin-top:6px;font-weight:normal;line-height:1.7">つぎは さいごの おはなし：だい6わ<br><b>うわさの まおう</b><br>よっつの こころが、ひとつに なる。<br><br><small>かわの みなとの リクに はなしかけよう</small></div>','#c89aff',14000);});}
 
 /* ---------- ひと ---------- */
 const n5St=(...a)=>()=>a.includes((mqStep()||'').replace('n5_',''))&&/^n5_/.test(mqStep()||'');
@@ -162,7 +162,7 @@ MQ.push({n:'もんを あける よる',steps:[
  {id:'n5_bolt',t:()=>'えきに ついた ボルトの ところへ',h:'くろい れっしゃが えきに とまって いる',nav:()=>{const q=n4SP();return {x:q.x,y:q.y+44,n:'🎖️ ボルト'};},ok:()=>n5Do('bolt')},
  {id:'n5_table',t:()=>'ながい テーブルに すわろう',h:'みんなが まって いる',nav:()=>n5TP('🍲 ながい テーブル'),ok:()=>n5Do('table')},
  {id:'n5_dawn',t:()=>'もんの まえの クロネコの ところへ',h:'グラシアも、そこに いる',nav:()=>n5In(S5F)?n2N([344,-245],'🐾 クロネコ'):n2N(N5.vgate,'🚩 もんの とりでへ'),ok:()=>n5Do('dawn')&&n5Do('end')},
- {id:'n5_end',t:()=>'🎉 だい5わ おしまい！',h:'さいごの おはなし、だい6わ「うわさの まおう」は、いま つくって いるよ。よっつの くにで、じゆうに あそんでね',nav:()=>null,ok:()=>typeof W3_6!=='undefined'}]});
+ {id:'n5_end',t:()=>'🎉 だい5わ おしまい！',h:'つぎは さいごの おはなし、だい6わ「うわさの まおう」',nav:()=>null,ok:()=>typeof W3_6!=='undefined'}]});
 for(const s of MQ[MQ.length-1].steps)if(typeof s.h==='function'){const h=s.h;Object.defineProperty(s,'h',{get:h});}
 {const r=w3Resp;w3Resp=function(st){const e=st||'';if(!/^n5_/.test(e))return r(st);n5Purge();n4Purge();G.n5b=null;G.n4b=null;G.n3b=null;G.n2=null;G.w3sled=0;const f=W3F();
   return e==='n5_def'?[[343,-246],'ネクロの てあてで めが さめた…']:e==='n5_ice'?[[333,(f.n5iw|0)>=3?-161:-131+(-9*(f.n5iw|0))],'クロネコが ゆきの なかから ひっぱりだして くれた…']:e==='n5_ship'?G.n5st2?[[341,-104],'かんぱんの うえで めが さめた…']:[[299,14],'なみに ゆられて、さんばしで めが さめた…']:e==='n5_train'?[[354,-298],'れっしゃの やねで めが さめた…']:/^n5_(gate|dawn)$/.test(e)?[[343,-243],'もんの まえで めが さめた…']:[[-22,-46],'まぜこぜの みやこで めが さめた…'];};}
