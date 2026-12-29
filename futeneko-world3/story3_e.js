@@ -50,3 +50,6 @@ const W3DS=new Set();window.__w3ds=W3DS;for(const [k,x,y,w,r] of W3DC)if(r&&!(Ma
 for(const k of ['g_sea','g_snow','g_town','g_grass','g_path','g_mori','g_sand'])w3Tx(k);
 /* たたかいの あいだは「はなす」より「こうげき」を 先に */
 {const fa=findAction;findAction=function(){const a=fa();if(a&&S&&S.ch3&&/^💬/.test(a.l||'')&&document.body.classList.contains('w3bt')&&nearestMob(150))return {l:'こうげき',f:()=>{const m=nearestMob(90);if(m)faceTo(m.x,m.y);swing();}};return a;};window.__w3.findAction=()=>findAction();}
+/* ---------- 第三章の おんがく（作：フテ猫実行委員会・Suno） ----------
+   c2＝タイトル・はじまりの まち・いえの なか・ほかの まち */
+MUS.tracks.c2={src:'/futeneko-world3/bgm_w3main.mp3?v=1',vol:.37};
