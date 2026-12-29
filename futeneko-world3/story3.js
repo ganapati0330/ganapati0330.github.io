@@ -88,7 +88,7 @@ newState=function(name,ch){const imp=G.w3imp;if(imp){G.w3imp=null;const o=JSON.p
 /* 第二章の つづきから：第二章の セーブは 読むだけ */
 function w3Saves(){const L=[];for(let n=0;n<6;n++){let q=null;for(const e of ['','_bk']){try{const t=localStorage.getItem('futeworld2_slot'+n+e);if(t){q=JSON.parse(t);break;}}catch(x){}}if(q&&q.name&&q.ch)L.push({n,q});}return L;}
 function w3PickOpen(){const L=w3Saves(),free=[0,1,2].find(n=>!loadSlot(n)),T0='🎒 だい2しょうの つづきから あそぶ';
-  if(!L.length){openPanel(T0,()=>'<div class="msg">この ブラウザには、だい2しょうの セーブが みつからないよ。<br><small>「あたらしく はじめる」でも あそべるよ（レベル20・ほのおの ドラゴンつき）。</small></div>');return;}
+  if(!L.length){openPanel(T0,()=>'<div class="msg">この ブラウザには、だい2しょうの セーブが みつからないよ。<br>べつの スマホや パソコンで あそんで いた ときは、「🔑 なまえと パスワードで ログイン」から ひきつげるよ。<br><small>「あたらしく はじめる」でも あそべるよ（レベル20・ほのおの ドラゴンつき）。</small></div>');return;}
   if(free===undefined){openPanel(T0,()=>'<div class="msg">あいている セーブが ないよ。どれかを「けす」で あけてから えらんでね。</div>');return;}
   openPanel(T0,()=>'<div style="line-height:1.7;margin:4px 2px 8px">レベル・そうび・ドラゴン・もちもの・いえを ひきつぐよ。<br><small>だい2しょうの セーブは そのまま のこる。レベル20より ひくい ときは、20に なる。</small></div>'+L.map(({n,q})=>`<button class="big" style="width:100%;margin:4px 0;text-align:left" data-w3imp="${n}">🐱 ${esc(q.name)}（Lv${q.lv|0}${(q.pets||[]).length?'・🐉'+q.pets.length:''}）</button>`).join(''));}
 document.addEventListener('click',ev=>{const b=ev.target&&ev.target.closest&&ev.target.closest('[data-w3imp]');if(!b)return;const e=w3Saves().find(x=>x.n===+b.dataset.w3imp),free=[0,1,2].find(k=>!loadSlot(k));if(!e||free===undefined)return;closePanel();openCharSel(free);G.w3imp=e.q;$('nameIn').value=e.q.name;
@@ -455,3 +455,12 @@ body.w3hand #btns{left:0!important;right:0!important;justify-content:center!impo
  A.addEventListener('click',e=>{e.stopPropagation();big=!big;put(M,big);show();const b=$('pbody');if(b)b.dispatchEvent(new Event('scroll'));});
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});addEventListener('pagehide',()=>OK&&SS.cancel());if(OK){try{SS.getVoices();SS.onvoiceschanged=()=>{};}catch(e){}}
  show();window.__yomi={fix,lines,cur,get on(){return on;}};}
+/* ---------- v3.62 べつの きかいからも、だい2しょうの データを ひきつげる ---------- */
+{const nid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);
+ /* コードや ログインで はいった だい2しょうの セーブは、よみこむ ときに だい3しょうの はじまりに なおす */
+ const ls=loadSlot;loadSlot=function(n){const o=ls(n);if(!o||o.ch3||!o.ch2)return o;o.pid=nid();delete o.pw;delete o.pwk;w3Begin(o);o.saved=Date.now();try{localStorage.setItem(SKEY(n),JSON.stringify(o));localStorage.removeItem(SKEY(n)+'_bk');}catch(e){}return o;};
+ const ic=importCode;importCode=function(c){const o=ic(c);if(o&&!o.ch2&&!o.ch3){toast('だい1しょうの データは、さきに だい2しょうへ ひきついでね');return null;}return o;};
+ /* なまえと パスワード：だい2しょうの サーバーから さがす */
+ let w2=0;const pb=probeBase;probeBase=function(c){const b=pb(c);return w2?b.replace('/g0330/w3n/','/g0330/w2/'):b;};
+ const ol=openLogin;openLogin=function(){ol();const P=panelState;if(!P)return;const r=P.render;P.render=()=>r()+'<div style="border-top:1px dashed #d9c3a3;margin-top:10px;padding-top:8px;text-align:center"><button class="big gray" id="w2login" style="font-size:14px">🎒 だい2しょうの データを ひきつぐ</button><div style="font-size:12px;color:#8a6a4a;margin-top:5px">だい2しょうで つけた なまえと パスワードを うえに いれてから おしてね</div></div>';const a=$('lgName')&&$('lgName').value;refreshPanel();if(a)$('lgName').value=a;};
+ document.addEventListener('click',e=>{if(!e.target.closest||!e.target.closest('#w2login'))return;w2=1;try{doLogin();}finally{w2=0;}});}
