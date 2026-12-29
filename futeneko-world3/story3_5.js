@@ -41,7 +41,7 @@ function n5Flee(m){(G.n5fl=G.n5fl||[]).push({k:m.type,x:m.x,y:m.y,t:0,d:m.dir||-
 {const d0=dealDamage;dealDamage=function(m,dmg,ang,kb,o){if(!n5RE.test(m.type))return d0(m,dmg,ang,kb,o);const N=G.n5b;if(!N||N.end||N.kneel&&m.type==='w3boru'){if(N&&N.kneel&&m.type==='w3boru'){const now=performance.now();if(!m.bt||now-m.bt>1100){m.bt=now;floatText(m.x,m.y-96,'「まだだ！ まだ まけて おらん！」','#ffe28a',14);}}return;}
    if(m.at&&m.at.st==='air'){floatText(m.x,m.y-150,'そらの うえだ！','#bfe8ff',13);return;}return d0(m,dmg,ang,n5GRE.test(m.type)?0:kb,o);};
  const h=applyHit;applyHit=function(m,dmg,ang,kb,...a){if(!n5RE.test(m.type))return h(m,dmg,ang,kb,...a);const N=G.n5b;if(!N||N.end||m.hp<=0||N.kneel||m.at&&m.at.st==='air')return;
-   if(m.hp-dmg<=0){if(n5GRE.test(m.type)){m.hp=1;n5GenEnd(m);return;}m.hp=0;G.monsters=G.monsters.filter(o=>o!==m);n5Flee(m);SFX.crit&&SFX.crit();gainExp(Math.round(needExp(S.lv|0)*(/C$/.test(m.type)?.06:.012)));floatText(m.x,m.y-60,/tetu/.test(m.type)?'ていし しました':['「まいった！」','「にげろー！」','「つよい！」'][Math.floor(Math.random()*3)],'#fff',14);return;}
+   if(m.hp-dmg<=0){if(n5GRE.test(m.type)){m.hp=1;n5GenEnd(m);return;}m.hp=0;G.monsters=G.monsters.filter(o=>o!==m);n5Flee(m);SFX.crit&&SFX.crit();gainExp(Math.round(needExp(S.lv|0)*(/C$/.test(m.type)?.06:.012)));floatText(m.x,m.y-60,/tetu/.test(m.type)?'ていし しました':['「まいった！」','「めいれいだったんだ……」','「ほんとは、かえりたかった……」','「あれ？ まおうぐんは、どこ？」'][Math.floor(Math.random()*4)],'#fff',14);return;}
    h(m,dmg,ang,n5GRE.test(m.type)?0:kb,...a);
    if(m.type==='w3boru'&&N.ph<2&&m.hp<=m.maxHp*[.66,.33][N.ph]){N.ph++;m.at={st:'call',t:1.2,n:0};floatText(m.x,m.y-110,'「へいを だせ！ けいさんどおり！」','#ffe28a',15);n5Sp('w3tetu',m.x/TS-4,-298.6,3,.5);n5Sp('w3tetu',m.x/TS+4,-297.6,3,.5);}};}
 /* うごき */
