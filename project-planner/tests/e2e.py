@@ -1,5 +1,5 @@
 """画面の通し検査: python3 tests/e2e.py（要 playwright）"""
-import http.server, threading, pathlib, json, tempfile
+import http.server, threading, pathlib, json, tempfile, os, base64
 from playwright.sync_api import sync_playwright
 R=str(pathlib.Path(__file__).resolve().parent.parent)
 class Q(http.server.SimpleHTTPRequestHandler):
@@ -28,11 +28,24 @@ def run(g,sp):
     g.keyboard.press('Escape');ok(E("PP.P.tasks.filter(t=>t.name).map(t=>t.name)")==['親','甲','乙','丙'],'連続入力 '+str(names()))
     E("PP.commit(()=>{PP.P.tasks=PP.P.tasks.filter(t=>t.name)})")
     row=lambda k:g.locator('#glb .row').nth(k);cell=lambda k,c:row(k).locator(f'[data-c={c}]')
+    # スマホでは「その他」の中のボタンを押す
+    def tool(a):
+        if g.locator(f'#gtb [data-a={a}]').count(): g.click(f'#gtb [data-a={a}]')
+        else: g.click('#gtb [data-a=gmore]');g.click(f'#dlg [data-ma={a}]')
+        g.wait_for_timeout(30)
+    def pick(i,v):
+        if not g.locator(i).count(): g.click('#gtb [data-a=gmore]')
+        g.select_option(i,v)
+        if g.locator('#ov.on').count(): g.click('[data-close]')
+    def find(v):
+        if not g.locator('#sq').count(): g.click('#gtb [data-a=gmore]')
+        g.fill('#sq',v);g.wait_for_timeout(330)
+        if g.locator('#ov.on').count(): g.click('[data-close]')
     if sp: E("(()=>{PP.U.multi=true})()")
     cell(1,'name').click()
     for k in (2,3): cell(k,'name').click(modifiers=[] if sp else ['Control'])
-    E("PP.U.multi=false");g.click('#gtb [data-a=ind]');ok(names()==['親','  甲','  乙','  丙'],'字下げ')
-    g.click('#gtb [data-a=link]');ok(E("PP.P.tasks.map(t=>t.preds.length)")==[0,0,1,1],'リンク');ok(E("PP.SC.tot.dur/480")==3,'3日')
+    E("PP.U.multi=false");tool('ind');ok(names()==['親','  甲','  乙','  丙'],'字下げ')
+    tool('link');ok(E("PP.P.tasks.map(t=>t.preds.length)")==[0,0,1,1],'リンク');ok(E("PP.SC.tot.dur/480")==3,'3日')
     def ed(k,c,v):
         cell(k,c).scroll_into_view_if_needed();cell(k,c).click();g.wait_for_timeout(30)
         if not g.locator('#glb input').count(): cell(k,c).click()
@@ -59,6 +72,7 @@ def run(g,sp):
         if not sp: drag('bar',px*1);ok(E("PE.iso(PP.SC.R[2].s).slice(0,10)")=='2026-06-16','棒を引いて移動 '+E("PE.iso(PP.SC.R[2].s)"))
     cell(1,'name').click();g.wait_for_timeout(40)
     E("PP.commit(()=>{PP.P.tasks[3].preds=[]})");rh=E("document.querySelector('#glb .row').offsetHeight");drag('link',5,rh*2);ok(E("PP.P.tasks[3].preds.length")==1,'引いてつなぐ')
+    E('PP.act.cols()');g.fill('#fn','差額');g.select_option('#ft','calc');g.fill('#ff','[総費用]*2+[期間]');g.click('#fa');g.wait_for_timeout(60);ok(g.locator('#dlg').inner_text().count('= [総費用]')==1,'計算式の列');g.click('[data-close]');ok(E("PP.table()[2].slice(-1)[0]")==5,'計算式の値');E("PP.U.set='entry';PP.commit(()=>{PP.P.fields=[]})")
     # 編集中に別のボタンや行を押しても取りこぼさない
     ed(1,'name','甲');cell(1,'name').click()
     if not g.locator('#glb input').count(): cell(1,'name').click()
@@ -66,26 +80,26 @@ def run(g,sp):
     cell(3,'name').click();g.fill('#glb input','丙2');g.click('#gtb [data-a=info]');g.wait_for_timeout(120);ok(E("PP.P.tasks[3].name")=='丙2' and g.locator('#ov.on').count()==1,'編集中に詳細を押す')
     g.fill('#t_name','丙');g.click('#t_dur');g.wait_for_timeout(150);ok(E("[PP.P.tasks[3].name,document.activeElement.id]")==['丙','t_dur'],'次の欄に移っても焦点を保つ')
     g.fill('#t_dur','8日');g.click('[data-tab=adv]');g.wait_for_timeout(120);ok(E("PP.P.tasks[3].dur")==3840 and g.locator('#t_con').count()==1,'入力してすぐタブを押す');g.click('[data-close]');ed(1,'name','甲');cell(1,'name').click()
-    if sp: g.locator('#gtb [data-a=wide]').click()
+    if sp: g.click('[data-k=tab]')
     g.evaluate("document.querySelector('#gl').scrollLeft=200");g.wait_for_timeout(60);ok(cell(1,'name').bounding_box()['x']>=0,'名前の列が固定')
     g.evaluate("document.querySelector('#gl').scrollLeft=0")
-    if sp: g.locator('#gtb [data-a=wide]').click()
+    if sp: g.click('[data-k=both]')
     # 詳細
     g.click('#gtb [data-a=info]')
     for t in ['base','pred','res','act','adv','note']: g.click(f'[data-tab={t}]');ok(g.locator('#dlg .db').inner_text()!='',t)
     g.fill('#t_note','めも <b>x</b>');g.click('[data-tab=adv]');g.wait_for_timeout(120);ok(E("PP.P.tasks[1].note")=='めも <b>x</b>','メモ');g.fill('#sp1','2日');g.fill('#sp2','1日');g.click('#spa');ok(E("PP.P.tasks[1].splits.length")==1,'分割');g.select_option('#t_con','FNLT');g.wait_for_timeout(30);ok(E("PP.P.tasks[1].cd!=null"),'制約');g.click('[data-tab=pred]');g.click('[data-close]')
     print('   ',names()) if names()!=['親','  甲','  乙','  丙'] else 0
     # 上下移動・コピー・削除
-    cell(3,'name').click();g.click('#gtb [data-a=up]');ok(names()==['親','  甲','  丙','  乙'],'上へ');g.click('#gtb [data-a=down]');ok(names()==['親','  甲','  乙','  丙'],'下へ')
+    cell(3,'name').click();tool('up');ok(names()==['親','  甲','  丙','  乙'],'上へ');tool('down');ok(names()==['親','  甲','  乙','  丙'],'下へ')
     if not sp:
         g.keyboard.press('Control+c');g.keyboard.press('Control+a');g.keyboard.press('Escape');cell(3,'name').click()
         E("(()=>{const d=new DataTransfer();d.setData('text/plain','外壁\\t3日\\n内装\\t1週');document.dispatchEvent(new ClipboardEvent('paste',{clipboardData:d,bubbles:true}))})()");ok(E("PP.P.tasks.slice(-2).map(t=>[t.name,t.dur/480])")==[['外壁',3],['内装',5]],'Excelから貼り付け');g.keyboard.press('Delete');ok(len(names())==4,'削除')
     # 基準計画・進捗・平準化・絞り込み
     g.click('[data-a=menu]');g.click('[data-m=baseline]');g.click('[data-bs="0"]');g.click('[data-close]');ok(E("PP.P.tasks.every(t=>t.bl&&t.bl[0])"),'基準計画')
-    for k in ['track','vari','cost','slack','evm','mine','entry']: g.select_option('#sset',k);ok(g.locator('#glh .c').count()>4,k)
-    for k in ['open','late','crit','warn','all']: g.select_option('#sfil',k)
-    for k in ['res','state','prio','crit','start','finish','none']: g.select_option('#sgrp',k)
-    g.fill('#sq','乙');g.wait_for_timeout(260);ok(E("document.querySelectorAll('#glb .row').length")==2,'検索');g.fill('#sq','');g.wait_for_timeout(260)
+    for k in ['track','vari','cost','slack','evm','mine','entry']: pick('#sset',k);ok(g.locator('#glh .c').count()>4,k)
+    for k in ['open','late','crit','warn','all']: pick('#sfil',k)
+    for k in ['res','state','prio','crit','start','finish','none']: pick('#sgrp',k)
+    cell(1,'name').click();find('乙');ok(E('PP.U.sel.size')==0,'隠れたタスクは選択から外れる');ok(E("document.querySelectorAll('#glb .row').length")==2,'検索');find('')
     # 保存の復元
     s=E("JSON.stringify(PP.P.tasks)");E('PP.leave()');g.reload();g.wait_for_function('window.PP&&PP.P');g.wait_for_timeout(200);ok(E("JSON.stringify(PP.P.tasks)")==s,'再読み込みで復元')
     # 書き出し→読み込み
@@ -96,10 +110,14 @@ def run(g,sp):
     for p,q in zip(k0,k1): ok(p==q,f'XML往復 {p} {q}')
     ok(len(k0)==len(k1),'XML件数');ok(E("PP.P.tasks.every(t=>t.bl&&t.bl[0])"),'XMLの基準計画');ok(E("PP.P.tasks[2].note")=='a&b','XMLのメモ')
     g.wait_for_timeout(50);g.evaluate("document.querySelector('#ov').classList.contains('on')&&document.querySelector('[data-close]').click()");cost=E('Math.round(PP.SC.tot.cost)')
-    x=E("""async()=>{const b=XL.write([{name:'タスク',rows:PP.table()},{name:'資源',rows:PP.resTable()}]);const u=new Uint8Array(await b.arrayBuffer());let s='';for(const c of u)s+=String.fromCharCode(c);await PP.readFile(new File([b],'t.xlsx'));return btoa(s)}""");open('/tmp/pp.xlsx','wb').write(__import__('base64').b64decode(x));ok(E("PP.P.tasks.map(t=>[t.name,t.lv,t.preds.length])")==[[q[0],q[1],len(q[6])] for q in k0],'Excel往復');ok(abs(E('PP.SC.tot.cost')-cost)<cost*.02,f'Excelで費用も残る {E("PP.SC.tot.cost")} {cost}')
+    x=E("""async()=>{const b=XL.write([{name:'タスク',rows:PP.table()},{name:'資源',rows:PP.resTable()},{name:'割当',rows:PP.asgTable()}]);const u=new Uint8Array(await b.arrayBuffer());let s='';for(const c of u)s+=String.fromCharCode(c);await PP.readFile(new File([b],'t.xlsx'));return btoa(s)}""");open('/tmp/pp.xlsx','wb').write(__import__('base64').b64decode(x));ok(E("PP.P.tasks.map(t=>[t.name,t.lv,t.preds.length])")==[[q[0],q[1],len(q[6])] for q in k0],'Excel往復');ok(abs(E('PP.SC.tot.cost')-cost)<cost*.02,f'Excelで費用も残る {E("PP.SC.tot.cost")} {cost}')
     c=E("PP.toCSV()");E("async s=>{await PP.readFile(new File([s],'b.csv'))}",c);ok('単価' in g.locator('#dlg').inner_text(),'CSVで失うものを知らせる');k2=E("PP.P.tasks.map(t=>[t.name,t.lv,t.preds.length])");ok(k2==[[q[0],q[1],len(q[6])] for q in k0],'CSV往復')
     E("async s=>{await PP.readFile(new File([s],'m.xml'))}",MPP);ok(E("[PP.P.name,PP.P.tasks.map(t=>t.name),PE.iso(PP.SC.R[0].f),PE.iso(PP.SC.R[1].s),PE.iso(PP.SC.R[1].f),PP.SC.R[0].cost]")==['MSP出力',['設計','施工 & 検査'],'2026-06-04T17:00:00','2026-06-08T08:00:00','2026-06-09T17:00:00',120000],'MSPの形のXML')
-    E("async()=>{await PP.readFile(new File(['x'],'m.mpp'))}");ok('直接開けません' in g.locator('#dlg').inner_text(),'mppの案内');g.click('[data-close]')
+    E("async()=>{await PP.readFile(new File(['x'],'m.mpp'))}");g.wait_for_selector('#dlg h2:has-text("読み込めませんでした"), #dlg:has-text("読み込めませんでした")');ok('.mpp ファイルではない' in g.locator('#dlg').inner_text(),'壊れたmppを知らせる');g.click('[data-close]')
+    md=os.environ.get('MPP_DIR')  # 本物の .mpp（MPXJ の junit/data の場所を渡したときだけ）
+    if md:
+        b64=base64.b64encode(open(md+'/generated/task-links/task-links-project2019-mpp14.mpp','rb').read()).decode();E("async b=>{await PP.readFile(new File([Uint8Array.from(atob(b),c=>c.charCodeAt(0))],'links.mpp'))}",b64)
+        ok(E("PP.P.tasks.length")>5 and E("PP.P.tasks.some(t=>t.preds.length)"),'本物の.mppを開ける');E("document.querySelector('#ov').classList.contains('on')&&document.querySelector('[data-close]').click()")
     E("async()=>{await PP.readFile(new File(['<a/>'],'m.xml'))}");ok('読み込めませんでした' in g.locator('#dlg').inner_text(),'別のXML');g.click('[data-close]')
     # ひな形・繰り返し・差し込み・空
     E("document.querySelector('#ov').classList.contains('on')&&document.querySelector('[data-close]').click()")
@@ -117,8 +135,16 @@ def fails(b,o,sp):
     E("(()=>{IDBObjectStore.prototype.put=window._p})()");g.click('[data-a=retry]');g.wait_for_timeout(200);ok(g.locator('#ban.on').count()==0 and g.locator('#sv.ok').count()==1,'復旧すると消える')
     h=c.new_page();h.goto(URL);rdy(h);ok(h.evaluate("PP.P.tasks[1].name")=='失敗中の変更2','別タブで続きが開く')
     E("PP.commit(()=>{PP.P.tasks[1].name='タブA'})");g.wait_for_timeout(300);ok(h.evaluate("PP.P.tasks[1].name")=='タブA','変更のない別タブは自動で最新になる')
-    h.evaluate("PP.SV.run=true;PP.commit(()=>{PP.P.tasks[2].name='タブB'})");E("PP.commit(()=>{PP.P.tasks[1].name='タブA2'})");g.wait_for_timeout(200);h.evaluate("PP.SV.run=false;PP.flush()");h.wait_for_timeout(200);ok('別の画面でも変更' in h.locator('#dlg').inner_text(),'衝突を見つける');h.click('#cf1');h.wait_for_timeout(300);ok(h.evaluate("[PP.P.tasks[1].name,PP.P.tasks[2].name]")==['タブA2','現地調査'],'別の画面の内容を開く')
+    h.evaluate("PP.SV.run=true;PP.commit(()=>{PP.P.tasks[2].name='タブB'})");E("PP.commit(()=>{PP.P.tasks[1].name='タブA2'})");g.wait_for_timeout(200);h.evaluate("PP.SV.run=false;PP.flush()");h.wait_for_timeout(200);ok('別の画面でも変更' in h.locator('#dlg').inner_text(),'衝突を見つける');ok(h.locator('#cf0').count()==1,'合わせる選択肢');h.click('#cf1');h.wait_for_timeout(300);ok(h.evaluate("[PP.P.tasks[1].name,PP.P.tasks[2].name]")==['タブA2','現地調査'],'別の画面の内容を開く')
+    h.evaluate("PP.SV.run=true;PP.commit(()=>{PP.P.tasks[5].name='タブB3'})");E("PP.commit(()=>{PP.P.tasks[6].name='タブA3'})");g.wait_for_timeout(200);h.evaluate("PP.SV.run=false;PP.flush()");h.wait_for_timeout(200);h.click('#cf0');h.wait_for_timeout(300);ok(h.evaluate("[PP.P.tasks[5].name,PP.P.tasks[6].name,PP.SV.st]")==['タブB3','タブA3','ok'],'両方の変更を合わせる')
     n=h.evaluate("(async()=>(await ST.all()).map(x=>[x.name,JSON.parse(x.data).tasks[2].name]))()");ok(any('控え' in a and b=='タブB' for a,b in n),'こちらの変更も別に残る');h.close()
+    # 完了後に担当を外しても実績が残る・締切の制約が残る・つながりが外れる前に確かめる・未達のマイルストーン
+    g.click('[data-v=gantt]');E("PP.U.sel=new Set([PP.P.tasks[1].id]);PP.U.cur=PP.P.tasks[1].id;PP.act.info()");w0=E("[PP.SC.R[1].aw,PP.SC.R[1].ac]");g.click('[data-tab=res]');g.locator('[data-ad]').first.click();g.wait_for_timeout(80);ok(E("[PP.SC.R[1].aw,PP.SC.R[1].ac]")==w0 and w0[1]==480000,'完了後に担当を外しても実績が残る');g.click('[data-close]');g.click('[data-a=undo]')
+    E("PP.commit(()=>{const t=PP.P.tasks[18];t.con='FNLT';t.cd=PE.parseDay('2027-04-30')*1440+1020});PP.U.sel=new Set([PP.P.tasks[18].id]);PP.U.cur=PP.P.tasks[18].id;PP.act.info()");s0=E("PP.SC.R[18].s");g.click('[data-qs="1"]');g.wait_for_timeout(60);ok(E("PP.P.tasks[18].con")=='FNLT' and E("PP.SC.R[18].s")>s0,'＋1日でも締切の制約が残る');g.click('[data-close]');g.click('[data-a=undo]');g.click('[data-a=undo]')
+    E("PP.commit(()=>{for(const t of PP.P.tasks.slice(3,5)){}});PP.U.sel=new Set([PP.P.tasks[7].id]);PP.U.cur=PP.P.tasks[7].id;void PP.act.ind()");g.wait_for_selector('#ask.on');ok('のつながり' in g.locator('#askd').inner_text(),'つながりが外れることを知らせる');g.click('#askn')
+    E("PP.commit(()=>{PP.P.tasks.slice(0,-1).forEach((t,i)=>{if(!PP.SC.R[i].sum)PE.setPct(t,PP.SC.R[i],100)})})");g.click('[data-v=rep]');ok('未達のマイルストーンが1件' in g.locator('.lead').inner_text(),'未達なら完了と言わない '+g.locator('.lead').inner_text());g.click('[data-a=undo]');ok('最新の見込み完了日' in g.locator('.kp').inner_text(),'見込みを大きく');g.click('[data-v=gantt]')
+    # 保存が遅いときに別の案件へ移っても、直前の編集が残る
+    E("(()=>{window._q=ST.put;const f=ST.put;ST.put=async(...a)=>{await new Promise(r=>setTimeout(r,1800));return f(...a)}})()");pid=E('PP.P.id');E("PP.commit(()=>{PP.P.tasks[4].name='遅い保存'})");E("PP.act.projects()");g.wait_for_selector('[data-po]');g.locator(f'[data-po]:not([data-po="{pid}"])').first.click();g.wait_for_function(f"PP.P.id!=='{pid}'");E('void(ST.put=window._q)');ok(E(f"(async()=>JSON.parse((await ST.get('{pid}')).data).tasks[4].name)()")=='遅い保存','遅い保存でも残る');E('PP.act.projects()');g.wait_for_selector(f'[data-po="{pid}"]');g.click(f'[data-po="{pid}"]');g.wait_for_function(f"PP.P.id==='{pid}'");g.wait_for_timeout(200)
     # 選んだものだけ組み直す
     g.click('[data-v=gantt]');g.locator('#glb .row').nth(10).locator('[data-c=no]').click();g.click('[data-a=menu]');g.click('[data-m=progress]');g.check('#g_o');b0=E("PP.P.tasks.map(t=>JSON.stringify(t))");g.click('#g_b');ok('直接変わるタスク（1）' in g.locator('#dlg').inner_text(),'組み直しの確認画面');g.click('#pvok');b1=E("PP.P.tasks.map(t=>JSON.stringify(t))");ok([i for i,(x,y) in enumerate(zip(b0,b1)) if x!=y]==[10],'選んだタスクだけ変わる')
     # 履歴から戻す

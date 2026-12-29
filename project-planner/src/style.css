@@ -117,3 +117,8 @@ h3{font-size:15px;margin:20px 0 8px}h3:first-child{margin-top:0}
 .dlg ul{margin:0;padding-left:20px}
 @media(max-width:899px){#sv{padding:0 4px!important;min-width:0!important;font-size:11px;white-space:normal;width:52px;line-height:1.25}#top button{padding:0 8px;min-width:40px}}
 @media(max-width:430px){#kpi span:nth-child(4){display:block}#nav button{font-size:10px}}
+
+.seg{display:inline-flex;flex:none;border:1px solid var(--line);border-radius:8px;overflow:hidden}.seg button{border-radius:0;min-width:42px;padding:0 9px}
+.mg{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}.mg .btn{padding:0 6px;font-size:14px}
+.kp .big b{font-size:30px}.meet .kp .big b{font-size:44px}@media(max-width:600px){.kp .big{grid-column:1/-1;border-right:0}}
+#mb button{flex:1}

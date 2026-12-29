@@ -9,7 +9,7 @@ public class Mspdi {
       LocalDateTime s=p.getProjectProperties().getStartDate();
       try { new MicrosoftScheduler().schedule(p,s); } catch(Exception e){ skip++; System.out.println("計算できない "+f.getName()+" "+e); continue; }
       int bad=0; for(Task t:p.getTasks()){ Object[] o=old.get(t.getUniqueID()); if(o==null)continue; n++; boolean q=o[0].equals(t.getStart())&&o[1].equals(t.getFinish()); if(!q){ng++; if(bad++<3) System.out.println("NG "+f.getName()+" #"+t.getID()+" "+t.getName()+" dur="+t.getDuration()+" "+t.getConstraintType()+" "+t.getConstraintDate()+" pred="+t.getPredecessors()+"\n   こちら "+o[0]+" → "+o[1]+"\n   MPXJ   "+t.getStart()+" → "+t.getFinish());}
-        if(q&&!t.getSummary()){ if(!Objects.equals(o[2],t.getCritical())) {sl++; if(sl<4)System.out.println("  クリティカルの差 "+f.getName()+" #"+t.getID()+" "+o[2]+" / "+t.getCritical()+" slack "+t.getTotalSlack());} } }
+        if(q&&!t.getSummary()){ if(!Objects.equals(o[2],t.getCritical())) {sl++; if(sl<9)System.out.println("  クリティカルの差 "+f.getName()+" #"+t.getID()+" "+o[2]+" / "+t.getCritical()+" slack "+t.getTotalSlack());} } }
     }
     System.out.println(files+"本 "+n+"タスク 日程の不一致 "+ng+" クリティカルの不一致 "+sl+" 計算不可 "+skip); System.exit(ng>0?1:0);
   }

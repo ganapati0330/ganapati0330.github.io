@@ -1,0 +1,2 @@
+import java.io.*;import java.nio.file.*;import java.util.*;import org.mpxj.*;import org.mpxj.reader.*;import org.mpxj.mspdi.*;
+public class Conv{public static void main(String[] a)throws Exception{int n=0,b=0;for(String l:Files.readAllLines(Paths.get(a[0]))){try{ProjectFile p=new UniversalProjectReader().read(l);if(p==null)continue;new MSPDIWriter().write(p,a[1]+"/"+new File(l).getParentFile().getName()+"__"+new File(l).getName()+".xml");n++;}catch(Throwable t){b++;}}System.out.println(n+" ok "+b+" ng");}}
