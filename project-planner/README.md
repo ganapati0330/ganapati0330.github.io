@@ -6,11 +6,18 @@ Microsoft Project の主な機能を、ブラウザだけで使えるように�
 
 - `src/` を直して `python3 build.py` を実行すると、`index.html` と `sw.js` ができます
 - 修正のたびに `src/app.js` の `VERSION` を上げます（`sw.js` のキャッシュ名は自動でそろいます）
-- 検査：`node tests/engine.test.js`（日程計算）、`node tests/io.test.js`（読み書き）、`node tests/review3.test.js`（審査の再発防止）、`python3 tests/e2e.py`（画面）、`sh tests/mpxj.sh`（Microsoft Project の計算を再現した独立ライブラリ MPXJ との突き合わせ）、`sh tests/mpp_check.sh <MPXJのソース>/junit`（Microsoft Project が保存した本物のファイルとの照合）
+- 検査：`node tests/engine.test.js`（日程計算）、`node tests/io.test.js`（読み書き）、`node tests/review3.test.js`・`node tests/review4.test.js`（審査の再発防止）、`python3 tests/e2e.py`（画面）、`sh tests/mpxj.sh`（Microsoft Project の計算を再現した独立ライブラリ MPXJ との突き合わせ）、`sh tests/mpp_check.sh <MPXJのソース>/junit`（Microsoft Project が保存した本物のファイルとの照合）
 - `mpp.js`（.mpp の読み取り）だけは、MPXJ の Java ソースから形式の知識を得て書いたため、LGPL 2.1 以降です。.mpp を開くときだけ読み込みます
 
 ## 変更履歴
 
+- v3.3.0 4回目の審査の指摘を修正（再発防止と、8手続けて編集する検査は `tests/review4.test.js`）
+  - 実績：終わった分の作業時間や費用が動く編集は、表・詳細・貼り付けなどどの操作でも、変わる量を示して先に聞く。材料・残業・固定費・配分の形・使うたびの費用も、使った分は動かない
+  - 日程：始まった作業の FF・SF の不足、逆算で目標日を過ぎること、作業ごとの稼働日での再開
+  - 読み書き：XML と Excel に復元用の控えを入れ、書き出したままなら休み・勤務時間・実績の内訳まで元どおり。Excel は直した項目だけを反映。元のファイルと作業時間・費用が合わないタスクを知らせる。.mpp の欠けた基準計画も知らせる
+  - 保存：一覧を開いている間に別の画面で保存した内容を、ごみ箱・複製で消さない。ファイルへの控えの停止を常に表示
+  - 画面：影響が未計算の作業を「影響なし」と言わない、材料を数量で表示、スマホの表の横位置を保つ、稼働日と暦の差を併記
+  - 照合：暦上の日時をそのまま比べる `tests/abs_compare.js` と、違いの一覧 `tests/chigai.md` を追加
 - v3.2.0 3回目の審査で見つかった不具合を修正（再発防止の検査は `tests/review3.test.js`）
   - 保存：衝突の確認中に相手がまた保存しても消えない。合わせた結果が循環や親子のつながりになるときは合わせない。ファイルへの控えは案件を移る前に書き終える
   - 実績：担当の付け外し、率・期間・工数の変更で、終わった分の作業時間と費用が動かない。終わった作業に担当を足すときは先に確かめる

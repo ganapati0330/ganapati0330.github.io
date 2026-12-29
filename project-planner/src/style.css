@@ -120,7 +120,7 @@ h3{font-size:15px;margin:20px 0 8px}h3:first-child{margin-top:0}
 
 .seg{display:inline-flex;flex:none;border:1px solid var(--line);border-radius:8px;overflow:hidden}.seg button{border-radius:0;min-width:42px;padding:0 9px}
 .mg{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}.mg .btn{padding:0 6px;font-size:14px}
-.kp .big b{font-size:30px}.meet .kp .big b{font-size:44px}@media(max-width:600px){.kp .big{grid-column:1/-1;border-right:0}}
+.kp{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}@media(min-width:900px){.kp{grid-template-columns:repeat(4,1fr)}}.kp b{white-space:nowrap}.kp .big b{font-size:30px}.meet .kp .big b{font-size:44px}@media(max-width:600px){.kp .big{grid-column:1/-1;border-right:0}}
 #mb button{flex:1}
 
 @media(min-width:900px){.rg{grid-auto-flow:dense}.rg .w2{grid-column:span 2}}

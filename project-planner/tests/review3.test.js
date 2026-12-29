@@ -1,8 +1,9 @@
 // 3回目の審査で見つかった不具合の再発防止。NODE_PATH に @xmldom/xmldom が必要
 const {DOMParser}=require('@xmldom/xmldom'),E=require('../src/engine.js');let n=0,ng=0;
+const plain=p=>E.toXML(p).replace(/<!--[^>]*-->/,''); // 復元用の控えを除き、ふつうの読み取りを検査する
 const eq=(a,b,m)=>{n++;const x=JSON.stringify(a),y=JSON.stringify(b);if(x!==y){ng++;console.log('NG',m,'\n  結果',x,'\n  期待',y);}},ok=(c,m)=>eq(!!c,true,m),near=(a,b,m,e)=>{n++;if(!(Math.abs(a-b)<=(e||0.5))){ng++;console.log('NG',m,a,'/',b);}};
 const D=s=>E.parseDay(s),T=s=>E.fromISO(s),I=x=>E.iso(x).slice(0,16),P=(l,o,res)=>E.fromLines(Object.assign(E.newProject('t',D('2026-06-01')),o),l,res);
-const xml=(p,r)=>E.fromXML(new DOMParser().parseFromString(E.toXML(p),'text/xml').documentElement,r||{});let p,s,r;
+const xml=(p,r)=>E.fromXML(new DOMParser().parseFromString(plain(p),'text/xml').documentElement,r||{});let p,s,r;
 // 【1】① 担当の休みと FF / SF
 for(const t of ['FF','SF']){p=P('養生|2ed\n判定|1d|1'+t+'|甲',{start:D('2027-01-25')},[{name:'甲'}]);p.res[0].vac=[{f:D('2027-01-26'),t:D('2027-01-26')}];s=E.schedule(p);const at=t==='FF'?s.R[0].f:s.R[0].s;ok(s.R[1].f>=at,t+' 休みをまたいで先行より前に終わらない '+I(s.R[1].f)+' '+I(at));}
 // 境目の総当たり：実時刻でも満たす（稼働日の先行は、前日の終わりと翌朝の始まりを同じとみなす）
@@ -34,7 +35,7 @@ p=P('点検|2d||甲',{},[{name:'甲',rate:1000}]);E.pin(p,[{id:1,s:T('2026-06-01
 // 【5】③ 単価の改定・配分形の PV が往復で変わらない
 for(const [ct,rates,work] of [[0,[{f:D('2026-06-02'),rate:2000}],0],[2,null,1],[2,null,0],[1,[{f:D('2026-06-04'),rate:3000}],0]]){p=P('設計|10d||甲\n確認|3d|1|甲\n待ち|2d|2',{},[{name:'甲',rate:1000}]);if(ct)p.tasks[0].asg[0].ct=ct;if(rates)p.res[0].rates=rates;if(work)p.evb='work';E.setBaseline(p,E.schedule(p),0,p.start);const q=xml(p);if(work)q.evb='work';const a=E.schedule(p),b=E.schedule(q);for(let d=0;d<22;d++){const x=(D('2026-06-01')+d)*1440+1440;near(E.evm(b,x).tot.pv,E.evm(a,x).tot.pv,'PV 形'+ct+' '+d+'日目',work?3:60);}}
 // 【5】④⑤ 書き方の違いと、そろわない基準計画
-{const x=E.toXML(P('A|1d|')).replace('</Task>','<Baseline><Number>0</Number><Start>2026-06-01T08:00:00</Start></Baseline></Task>').replace(/(<Task>.*?<Finish>)2026-06-01T17:00:00/s,'$12026-06-02T08:00:00');r={};E.fromXML(new DOMParser().parseFromString(x,'text/xml').documentElement,r);eq([r.diff.length,r.near.length],[0,1],'書き方だけの違いも数える');ok(r.lost.some(z=>/基準計画/.test(z)),'欠けた基準計画を知らせる '+r.lost);}
+{const x=plain(P('A|1d|')).replace('</Task>','<Baseline><Number>0</Number><Start>2026-06-01T08:00:00</Start></Baseline></Task>').replace(/(<Task>.*?<Finish>)2026-06-01T17:00:00/s,'$12026-06-02T08:00:00');r={};E.fromXML(new DOMParser().parseFromString(x,'text/xml').documentElement,r);eq([r.diff.length,r.near.length],[0,1],'書き方だけの違いも数える');ok(r.lost.some(z=>/基準計画/.test(z)),'欠けた基準計画を知らせる '+r.lost);}
 // 【6】② 合わせた結果の検査
 {const b=P('A|1d|\nB|1d|\nC|1d|'),m=JSON.parse(JSON.stringify(b)),t=JSON.parse(JSON.stringify(b));m.tasks[1].preds=[{id:1,t:'FS',lag:0}];t.tasks[0].preds=[{id:2,t:'FS',lag:0}];r=E.merge(b,m,t);ok(!r.p&&/循環/.test(r.clash.join()),'循環になる合わせ方をしない');t.tasks[0].preds=[];t.tasks[0].name='A2';ok(E.merge(b,m,t).p,'ふつうは合わせられる');
  const t2=JSON.parse(JSON.stringify(b)),m2=JSON.parse(JSON.stringify(b));t2.tasks[1].lv=1;m2.tasks[1].preds=[{id:1,t:'FS',lag:0}];r=E.merge(b,m2,t2);ok(!r.p&&/親子/.test(r.clash.join()),'親子のつながりになる合わせ方をしない');}
