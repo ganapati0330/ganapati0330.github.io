@@ -6,11 +6,17 @@ Microsoft Project の主な機能を、ブラウザだけで使えるように�
 
 - `src/` を直して `python3 build.py` を実行すると、`index.html` と `sw.js` ができます
 - 修正のたびに `src/app.js` の `VERSION` を上げます（`sw.js` のキャッシュ名は自動でそろいます）
-- 検査：`node tests/engine.test.js`（日程計算）、`node tests/io.test.js`（読み書き）、`python3 tests/e2e.py`（画面）、`sh tests/mpxj.sh`（Microsoft Project の計算を再現した独立ライブラリ MPXJ との突き合わせ）、`sh tests/mpp_check.sh <MPXJのソース>/junit`（Microsoft Project が保存した本物のファイルとの照合）
+- 検査：`node tests/engine.test.js`（日程計算）、`node tests/io.test.js`（読み書き）、`node tests/review3.test.js`（審査の再発防止）、`python3 tests/e2e.py`（画面）、`sh tests/mpxj.sh`（Microsoft Project の計算を再現した独立ライブラリ MPXJ との突き合わせ）、`sh tests/mpp_check.sh <MPXJのソース>/junit`（Microsoft Project が保存した本物のファイルとの照合）
 - `mpp.js`（.mpp の読み取り）だけは、MPXJ の Java ソースから形式の知識を得て書いたため、LGPL 2.1 以降です。.mpp を開くときだけ読み込みます
 
 ## 変更履歴
 
+- v3.2.0 3回目の審査で見つかった不具合を修正（再発防止の検査は `tests/review3.test.js`）
+  - 保存：衝突の確認中に相手がまた保存しても消えない。合わせた結果が循環や親子のつながりになるときは合わせない。ファイルへの控えは案件を移る前に書き終える
+  - 実績：担当の付け外し、率・期間・工数の変更で、終わった分の作業時間と費用が動かない。終わった作業に担当を足すときは先に確かめる
+  - 日程：担当の休みをまたぐ FF・SF、始めてから止めた作業の余裕と再開日、優先度の高い作業の前にある準備を考えた平準化
+  - 読み書き：途中増員・単価の改定・日別の基準計画が XML と Excel の往復で残る。元の日付に固定しても工数と費用は変わらない。欠けた基準計画と、書き方だけの日時の違いも知らせる
+  - 画面：遅れの原因を全件から探す、稼働日と暦の日数の両方を表示、マイルストーンに基準・現計画・見込みを並べる、平準化で動かせない理由
 - v3.1.0 2回目の審査と、Microsoft Project の本物のファイルとの照合をもとに修正
   - .mpp（Project 2010以降）を直接開けるように。中断・基準計画・カレンダーの例外・単価の改定・メモも読む
   - Microsoft Project が保存した XML 134本・2,481タスクで照合：日付の違い 3件、費用 2件、作業時間 1件、クリティカル（自動の1,343タスク）0件

@@ -12,7 +12,8 @@ var ST = (function () {
   async function all() { if (mode === 'idb') return rq(db.transaction('p').objectStore('p').getAll()); return mode === 'ls' ? lsAll() : []; }
   async function get(id) { const r = mode === 'idb' ? await rq(db.transaction('p').objectStore('p').get(id)) : mode === 'ls' ? JSON.parse(localStorage.getItem(L + 'p:' + id) || 'null') : null; if (r) REV.set(id, r.rev); return r; }
   /* 書き込み。ほかの画面が先に保存していたら {conflict} を返し、何も書かない */
-  async function put(rec, force) {
+  const put = (rec, force) => mode === 'ls' && navigator.locks ? navigator.locks.request('project-planner:' + rec.id, () => put1(rec, force)) : put1(rec, force); // 代わりの保存先でも、比べて書くまでをほかの画面と重ねない
+  async function put1(rec, force) {
     const base = REV.get(rec.id) || 0; if (mode === 'none') throw new Error('このブラウザでは保存できません');
     if (mode === 'ls') { const c = JSON.parse(localStorage.getItem(L + 'p:' + rec.id) || 'null'); if (c && c.rev !== base && !force) return { conflict: c }; rec.rev = Math.max(base, c ? c.rev : 0) + 1; const v = JSON.stringify(rec); localStorage.setItem(L + 'p:' + rec.id, v); if (localStorage.getItem(L + 'p:' + rec.id) !== v) throw new Error('書き込みを確認できません'); REV.set(rec.id, rec.rev); return { rev: rec.rev }; }
     const t = db.transaction('p', 'readwrite'), fin = done(t), s = t.objectStore('p'), c = await rq(s.get(rec.id)); if (c && c.rev !== base && !force) { fin.catch(() => {}); return { conflict: c }; } rec.rev = Math.max(base, c ? c.rev : 0) + 1; s.put(rec); await fin; REV.set(rec.id, rec.rev); return { rev: rec.rev };
