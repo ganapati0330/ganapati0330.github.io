@@ -218,7 +218,7 @@ function n4Tick(dt){if(!S||!S.mq||!G.playing)return;const f=W3F(),st=mqStep(),p=
   if(G.scene!=='out'||G.dead||G.c2pg)return;S.wv=S.wv||{};if(f.n4train&&!S.wv.w3iron)S.wv.w3iron=1;const N=G.n4b;
   if(N&&!N.end){if(N.k==='train'){if(!n4All('w3tori').length){if(N.w===1){N.w=2;n4Birds(4);toast('🦅 まだ くるぞ！');}else if(N.w===2){N.w=3;setTimeout(()=>{if(G.n4b===N&&!G.dead)n4Washi();},1200);}}}
       else if(N.k==='washi'){if(!w3Mob('w3washi'))G.n4b=null;}
-      else if(N.k==='hei'){if(!n4All('w3hei').length){N.end=1;setTimeout(n4HeiWin,700);}else if(!n4Pin(S4C)){n4Purge();G.n4b=null;}}
+      else if(N.k==='hei'){if(!n4All('w3hei').length){N.end=1;setTimeout(n4HeiWin,700);}else if(!n4Pin(S4C)){const a=w3p(S4C.x,S4C.y),b=w3p(S4C.x+S4C.w,S4C.y+S4C.h),x=clamp(p.x,a.x+34,b.x-34),y=clamp(p.y,a.y+34,b.y-34);if(Math.hypot(x-p.x,y-p.y)<150){p.x=x;p.y=y;if(!G.n4wT||G.t>G.n4wT){G.n4wT=G.t+3;toast('🤖 へいたいを とめないと、いけない！');}}else{n4Purge();G.n4b=null;}}}
       else if(N.k==='golem'){if(!w3Mob('w3golem'))G.n4b=null;else{const q=S4F;p.y=Math.min(p.y,-368*TS+20);}}}
   const again=(k,cond,fn)=>{if(!G.n4b&&cond&&!w3JustWon()&&!G.n4rt){G.n4rt=1;setTimeout(()=>{G.n4rt=0;if(mqStep()===k&&!G.n4b&&!G.c2pg&&!G.dead)fn();},800);}};
   if(st==='n4_train')again(st,n4Pin(S4TA),n4Train);if(st==='n4_golem')again(st,n4InF()&&p.y/TS<-369,n4Golem);
