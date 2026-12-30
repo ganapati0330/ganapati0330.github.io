@@ -85,9 +85,18 @@ MUS.tracks.saigo={src:'/futeneko-world3/bgm_w3saigo.mp3?v=1',vol:.37};
 /* うわさの まおう：第6話の 島と 空の たたかい */
 const w3MusLast=()=>!!(G.n6b&&/^(big|sky)$/.test(G.n6b.k))||/^n6_(big|sky)$/.test(mqStep()||'');
 const w3MusFight=()=>w3MusLast()?'saigo':w3MusWar()?'ikusa':'boss';
+MUS.tracks.kokoro={src:'/futeneko-world3/bgm_w3kokoro.mp3?v=1',vol:.38};
+/* こころの ばめん：この えが 出たら、その はなしが おわるまで */
+const W3HEART=new Set(['night','letter','teach','bow','foot','s_night','s_bento','e_letter','e_sorry','e_promise','w_help','w_admit','w_memory','u_admit','u_hand','u_tiny','u_letter','u_door'].map(k=>'w3:'+k));
+let W3HTg=null,W3HTt=-9e9;
+function w3MusHeart(){const g=G.c2pg,now=performance.now(),o=g&&g.L&&g.L[g.i];
+  if(o){if(o.pic==='w3:u_end'||o.pic==='w3:e_shadow'){W3HTg=null;W3HTt=-9e9;return false;}if(W3HEART.has(o.pic))W3HTg=g.L;if(W3HTg===g.L){W3HTt=now;return true;}return false;}
+  if(G.n6ln&&!$('cutsc')&&mqStep()==='n6_home'){W3HTt=now;return true;} /* とうちゃんの てがみ */
+  return now-W3HTt<1200;}
 /* クロネコの テーマ：第2話の けっとうと、第6話で クロネコを うごかす あいだ */
 const w3MusKuro=()=>!!G.n6ku||mqStep()==='n2_duel'&&!!(w3Mob('w3kuro')||G.n2kT);
 function w3MusPick(k){if(!S||!S.ch3||!G.playing||!['c2','field','res','maou'].includes(k))return W3MUSk=null,k;
+  if(w3MusHeart()){W3MUSb=0;return W3MUSk=null,'kokoro';}
   if(w3MusKuro()){W3MUSb=0;G.w3kuT=performance.now();return W3MUSk=null,'kuro';}if(performance.now()-(G.w3kuT||-9e9)<3500)return 'kuro';
   if(document.body.classList.contains('w3bt')){W3MUSb=performance.now();return W3MUSk=null,W3MUSn=w3MusFight();}if(W3MUSb&&performance.now()-W3MUSb<2500)return W3MUSn;W3MUSb=0;if(k==='res')return W3MUSk=null,W3MUSn=w3MusFight();if(k==='maou')return W3MUSk=null,k; /* ボスの たいりょくが 出て いる あいだ */
   if(G.scene!=='out')return k;
