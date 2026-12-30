@@ -6,11 +6,18 @@ Microsoft Project の主な機能を、ブラウザだけで使えるように�
 
 - `src/` を直して `python3 build.py` を実行すると、`index.html` と `sw.js` ができます
 - 修正のたびに `src/app.js` の `VERSION` を上げます（`sw.js` のキャッシュ名は自動でそろいます）
-- 検査：`node tests/engine.test.js`（日程計算）、`node tests/io.test.js`（読み書き）、`node tests/review3.test.js`・`node tests/review4.test.js`・`node tests/review5.test.js`・`node tests/review6.test.js`・`node tests/review7.test.js`・`node tests/review8.test.js`・`node tests/review9.test.js`・`node tests/review10.test.js`（審査の再発防止）、`python3 tests/e2e.py`（画面）、`sh tests/mpxj.sh`（Microsoft Project の計算を再現した独立ライブラリ MPXJ との突き合わせ）、`sh tests/mpp_check.sh <MPXJのソース>/junit`（Microsoft Project が保存した本物のファイルとの照合）
+- 検査：`node tests/engine.test.js`（日程計算）、`node tests/io.test.js`（読み書き）、`node tests/review3.test.js`・`node tests/review4.test.js`・`node tests/review5.test.js`・`node tests/review6.test.js`・`node tests/review7.test.js`・`node tests/review8.test.js`・`node tests/review9.test.js`・`node tests/review10.test.js`・`node tests/review11.test.js`（審査の再発防止）、`python3 tests/e2e.py`（画面）、`sh tests/mpxj.sh`（Microsoft Project の計算を再現した独立ライブラリ MPXJ との突き合わせ）、`sh tests/mpp_check.sh <MPXJのソース>/junit`（Microsoft Project が保存した本物のファイルとの照合）
 - `mpp.js`（.mpp の読み取り）だけは、MPXJ の Java ソースから形式の知識を得て書いたため、LGPL 2.1 以降です。.mpp を開くときだけ読み込みます
 
 ## 変更履歴
 
+- v3.9.1 11回目の審査の指摘のうち、内容が失われるおそれのあるものと、表示の誤りを修正（`tests/review11.test.js` と `tests/e2e.py`）
+  - 保存：外で変わって止めた控えは、利用者が再開するまで書かない。ファイルを読めないとき、空になったときも書かない
+  - Excel：列を足しても消しても、ほかの内容は変わらない。計算結果が空の数式では元の値を残す
+  - 日程：重ねる先行（マイナスの待ち）の最遅の開始を直した。「完了日は延びません」は、実際に計算して確かめたときだけ出す
+  - 操作：単位の違う材料は、別の資源として貼り付ける
+  - 画面：経過時間の作業の8時間以上の遅れ、詳細画面の差
+- 残っている指摘（11回目の審査）：手で直した配分・残業・使用料のある進行中の作業は、期間を変えると実績が動く（先に聞く）。配分の形を変えた標準 XML は、担当ごとの実績の内訳が変わることがある。逆算の工程では、進捗の更新の回数で日付が動くことがまれにある（9,600工程のうち1工程）。手動で日付を固定した後続は、逆算の先行に反映しない
 - v3.9.0 10回目の審査の指摘を修正（`tests/review10.test.js` と `tests/e2e.py`）
   - 画面：v3.8.0 で入れた「最遅の開始日」の表示の誤りを直した。遅れの日数を、どの画面でも同じ数え方で示す。経過時間の作業の遅れも出す
   - 保存：案件を開いただけでは、控えのファイルに書かない。アプリの外で変わったファイルは上書きしないで止める。別の案件へ移ったあとに、古い予約で書かない
