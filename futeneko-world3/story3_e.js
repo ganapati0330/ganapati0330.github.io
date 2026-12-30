@@ -68,6 +68,7 @@ MUS.tracks.mura={src:'/futeneko-world3/bgm_w3mura.mp3?v=1',vol:.35};
 MUS.tracks.yuki={src:'/futeneko-world3/bgm_w3yuki.mp3?v=1',vol:.35};
 MUS.tracks.umi={src:'/futeneko-world3/bgm_w3umi.mp3?v=1',vol:.35};
 MUS.tracks.teikoku={src:'/futeneko-world3/bgm_w3teikoku.mp3?v=1',vol:.35};
+MUS.tracks.boss={src:'/futeneko-world3/bgm_w3boss.mp3?v=1',vol:.36};
 MUS.tracks.fushigi={src:'/futeneko-world3/bgm_w3fushigi.mp3?v=1',vol:.35};
 const W3MUS=[['fushigi',W3WOOD],['fushigi',NU],['fushigi',S3IN],['fushigi',S6I], /* ささやきの もり／しろの ちか／しずんだ きんの しろ／よつかど島 */
  ['teikoku',{x:200,y:-268,w:98,h:80}],['teikoku',S4TA],['teikoku',S4F], /* ていこくの みなと・みやこ／きしゃ／だいこうじょう */
@@ -75,6 +76,9 @@ const W3MUS=[['fushigi',W3WOOD],['fushigi',NU],['fushigi',S3IN],['fushigi',S6I],
  ['yuki',{x:-195,y:-392,w:277,h:199}], /* ゆきの みやこ・むら・やまみち */
  ['umi',{x:276,y:-40,w:128,h:112}],['umi',{x:174,y:-60,w:230,h:124}]]; /* うみの くに・かいぞくせん・きんの やね／むらの みなとからの ふなたび */
 let W3MUSk=null;
-function w3MusPick(k){if(!S||!S.ch3||!G.playing||(k!=='c2'&&k!=='field')||document.body.classList.contains('w3bt'))return W3MUSk=null,k;if(G.scene!=='out')return k;
+let W3MUSb=0;
+function w3MusPick(k){if(!S||!S.ch3||!G.playing||!['c2','field','res','maou'].includes(k))return W3MUSk=null,k;
+  if(document.body.classList.contains('w3bt')){W3MUSb=performance.now();return W3MUSk=null,'boss';}if(W3MUSb&&performance.now()-W3MUSb<2500)return 'boss';W3MUSb=0;if(k==='res')return W3MUSk=null,'boss';if(k==='maou')return W3MUSk=null,k; /* ボスの たいりょくが 出て いる あいだ */
+  if(G.scene!=='out')return k;
   const x=Math.floor(G.player.x/TS),y=Math.floor(G.player.y/TS);for(const [n,r] of W3MUS){const m=W3MUSk===n?5:0;if(inRect(x,y,{x:r.x-m,y:r.y-m,w:r.w+m*2,h:r.h+m*2}))return W3MUSk=n;}return W3MUSk=null,k;}
 {const f=musSet;musSet=function(k){f(w3MusPick(k));};}
