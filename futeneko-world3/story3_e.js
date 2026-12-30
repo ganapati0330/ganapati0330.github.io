@@ -65,7 +65,9 @@ for(const k of ['g_sea','g_snow','g_town','g_grass','g_path','g_mori','g_sand'])
 MUS.tracks.c2={src:'/futeneko-world3/bgm_w3main.mp3?v=1',vol:.37};
 /* ばしょごとの きょく。k は もとの しくみが えらんだ きょく。ボスなど とくべつな きょくの ときは かえない */
 MUS.tracks.mura={src:'/futeneko-world3/bgm_w3mura.mp3?v=1',vol:.35};
-const W3MUS=[['mura',{x:-37,y:-61,w:54,h:23}]]; /* まぜこぜの むら・まきば・いちば・えき */
+MUS.tracks.yuki={src:'/futeneko-world3/bgm_w3yuki.mp3?v=1',vol:.35};
+const W3MUS=[['mura',{x:-37,y:-61,w:54,h:23}], /* まぜこぜの むら・まきば・いちば・えき */
+ ['yuki',{x:-195,y:-392,w:277,h:199}]]; /* ゆきの みやこ・むら・やまみち・しろの ちか */
 let W3MUSk=null;
 function w3MusPick(k){if(!S||!S.ch3||!G.playing||(k!=='c2'&&k!=='field')||document.body.classList.contains('w3bt'))return W3MUSk=null,k;if(G.scene!=='out')return k;
   const x=Math.floor(G.player.x/TS),y=Math.floor(G.player.y/TS);for(const [n,r] of W3MUS){const m=W3MUSk===n?5:0;if(inRect(x,y,{x:r.x-m,y:r.y-m,w:r.w+m*2,h:r.h+m*2}))return W3MUSk=n;}return W3MUSk=null,k;}
