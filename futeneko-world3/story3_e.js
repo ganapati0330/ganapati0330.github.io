@@ -88,9 +88,14 @@ const w3MusFight=()=>w3MusLast()?'saigo':w3MusWar()?'ikusa':'boss';
 MUS.tracks.kokoro={src:'/futeneko-world3/bgm_w3kokoro.mp3?v=1',vol:.38};
 /* こころの ばめん：この えが 出たら、その はなしが おわるまで */
 const W3HEART=new Set(['night','letter','teach','bow','foot','s_night','s_bento','e_letter','e_sorry','e_promise','w_help','w_admit','w_memory','u_admit','u_hand','u_tiny','u_letter','u_door'].map(k=>'w3:'+k));
+/* エンディングの うた：ゆうめしの ばめんから はじまり、エンドロールの さいごまで。エンドロールは うたの ながさに あわせる */
+MUS.tracks.ending={src:'/futeneko-world3/bgm_w3end.mp3?v=1',vol:.42};
+function w3EndSong(){G.endMus=1;const a=MUS.el.ending;try{if(a)a.currentTime=0;}catch(e){}}
+{const c=n6Credits;n6Credits=function(){const a=MUS.el.ending;if(!G.endMus||!a||a.currentTime>45)w3EndSong();G.n6es=0;G.n6cd=0;c();
+  let n=0;const iv=setInterval(()=>{const a=MUS.el.ending;if(!$('cutsc')||++n>20)return clearInterval(iv);if(a&&!a.paused&&a.currentTime>0&&isFinite(a.duration)&&MUS.cur==='ending'){G.n6cd=Math.max(80,a.duration-a.currentTime-6);clearInterval(iv);}},300);};}
 let W3HTg=null,W3HTt=-9e9;
 function w3MusHeart(){const g=G.c2pg,now=performance.now(),o=g&&g.L&&g.L[g.i];
-  if(o){if(o.pic==='w3:u_end'||o.pic==='w3:e_shadow'){W3HTg=null;W3HTt=-9e9;return false;}if(W3HEART.has(o.pic))W3HTg=g.L;if(W3HTg===g.L){W3HTt=now;return true;}return false;}
+  if(o){if(o.pic==='w3:u_end'&&!G.endMus&&!G.n6es){G.n6es=1;w3EndSong();}if(o.pic==='w3:u_end'||o.pic==='w3:e_shadow'){W3HTg=null;W3HTt=-9e9;return false;}if(W3HEART.has(o.pic))W3HTg=g.L;if(W3HTg===g.L){W3HTt=now;return true;}return false;}
   if(G.n6ln&&!$('cutsc')&&mqStep()==='n6_home'){W3HTt=now;return true;} /* とうちゃんの てがみ */
   return now-W3HTt<1200;}
 /* クロネコの テーマ：第2話の けっとうと、第6話で クロネコを うごかす あいだ */
@@ -102,4 +107,4 @@ function w3MusPick(k){if(!S||!S.ch3||!G.playing||!['c2','field','res','maou'].in
   if(G.scene!=='out')return k;
   const x=Math.floor(G.player.x/TS),y=Math.floor(G.player.y/TS);if(/^n5_(def|ice|ship|train)$/.test(mqStep()||'')&&[S5F,S5I,S5D,S4TA].some(r=>inRect(x,y,r)))return W3MUSk=null,'ikusa'; /* たたかいの あいまも つづける */
   for(const [n,r] of W3MUS){const m=W3MUSk===n?5:0;if(inRect(x,y,{x:r.x-m,y:r.y-m,w:r.w+m*2,h:r.h+m*2}))return W3MUSk=n;}return W3MUSk=null,k;}
-{const f=musSet;musSet=function(k){f(w3MusPick(k));};}
+{const f=musSet;musSet=function(k){k=w3MusPick(k);const a=k==='ending'&&S&&S.ch3&&$('cutsc')&&MUS.el.ending,t=a&&a.paused?a.currentTime:0;f(k);if(t>1&&a.currentTime<1)a.currentTime=t;};} /* がめんを はなれても、うたは つづきから */

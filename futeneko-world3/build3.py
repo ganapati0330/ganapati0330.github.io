@@ -53,5 +53,6 @@ r("c.strokeText(lab,0,ly);c.fillStyle='#fff';c.fillText(lab,0,ly);", "const lw=c
 r("lbl(q.x,q.y-60,n.n,'#fff4c8');if(mk){", "if(mk||Math.hypot(q.x-p.x,q.y-p.y)<170)lbl(q.x,q.y-60,n.n,'#fff4c8');if(mk){")
 r("c.strokeText(n.n,n.x,n.y-58-b);c.fillStyle='#fff3b0';c.fillText(n.n,n.x,n.y-58-b);return;}", "if(Math.hypot(n.x-G.player.x,n.y-G.player.y)>170){c.strokeText(n.n,n.x,n.y-58-b);c.fillStyle='#fff3b0';c.fillText(n.n,n.x,n.y-58-b);}return;}")
 r("else{c.strokeStyle='rgba(255,255,255,.8)';c.lineWidth=2;c.strokeRect(ttx*TS+2", "else if(G.player.farm){c.strokeStyle='rgba(255,255,255,.8)';c.lineWidth=2;c.strokeRect(ttx*TS+2")
+r("if(a&&(a.paused||(a.ended&&c!=='ending'))){", "if(a&&!(a.ended&&c==='ending')&&(a.paused||a.ended)){")  # うたが おわったら 鳴らし直さない
 open(DST, 'w', encoding='utf8').write(s)
 print('ok', VER, len(s))
