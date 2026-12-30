@@ -67,7 +67,9 @@ MUS.tracks.c2={src:'/futeneko-world3/bgm_w3main.mp3?v=1',vol:.37};
 MUS.tracks.mura={src:'/futeneko-world3/bgm_w3mura.mp3?v=1',vol:.35};
 MUS.tracks.yuki={src:'/futeneko-world3/bgm_w3yuki.mp3?v=1',vol:.35};
 MUS.tracks.umi={src:'/futeneko-world3/bgm_w3umi.mp3?v=1',vol:.35};
-const W3MUS=[['mura',{x:-37,y:-61,w:54,h:23}], /* まぜこぜの むら・まきば・いちば・えき */
+MUS.tracks.teikoku={src:'/futeneko-world3/bgm_w3teikoku.mp3?v=1',vol:.35};
+const W3MUS=[['teikoku',{x:200,y:-268,w:98,h:80}],['teikoku',S4TA],['teikoku',S4F], /* ていこくの みなと・みやこ／きしゃ／だいこうじょう */
+ ['mura',{x:-37,y:-61,w:54,h:23}], /* まぜこぜの むら・まきば・いちば・えき */
  ['yuki',{x:-195,y:-392,w:277,h:199}], /* ゆきの みやこ・むら・やまみち・しろの ちか */
  ['umi',{x:276,y:-40,w:128,h:112}],['umi',{x:174,y:-60,w:230,h:124}]]; /* うみの くに・かいぞくせん・きんの やね／むらの みなとからの ふなたび */
 let W3MUSk=null;
