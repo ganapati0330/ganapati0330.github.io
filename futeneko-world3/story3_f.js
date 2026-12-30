@@ -132,3 +132,37 @@ N3T.P=[52,182];N3T.C=[17,166,150];N3T.bx=470;
  document.addEventListener('pointermove',ev=>{if(on===ev.pointerId)mv(ev);});for(const k of ['pointerup','pointercancel'])document.addEventListener(k,ev=>{if(on===ev.pointerId){on=null;clr();}});
  document.addEventListener('click',ev=>{const b=ev.target&&ev.target.closest&&ev.target.closest('[data-n3h],[data-n3a]');if(!b||!G.n3q)return;if(b.dataset.n3h){N3T.to=clamp(N3T.to+ +b.dataset.n3h,0,24);clr();return;}
   const K=G.n3q;if(K.kind!=='tide'&&K.kind!=='when')return;const ok=K.kind==='when'?'9じ':N3TQ[K.i][2],n=parseInt(b.dataset.n3a);if(b.dataset.n3a!==ok)N3T.to=isNaN(n)?9:n;},true);}
+
+/* ---------- v3.78 たたかいの かさなり（ChatGPTの いけんを もとに） ----------
+   てきは てまえで とまり、「！」の あとに 1ぴきずつ とびかかる。ちかよるだけでは いたくない */
+const W3BT={near:2,warn:.75,gap:.6,go:.3,nx:0};
+const w3Nm=m=>{const d=MOB[m.type];return m.hp>0&&!d.boss&&!d.raid&&!d.npc&&m.minion!=='kjm'&&!(m.jumpH>9);};
+const w3Stop=m=>MOB[m.type].r+31;
+function w3Push(m,dx,dy){if(!(MOB[m.type].spd>0))return;const r=MOB[m.type].r*.6;seaMove(m,dx,dy,r);}
+function w3Fight(dt){const p=G.player;if(G.scene!=='out'||G.dead)return;const L=G.monsters.filter(m=>m.hp>0&&Math.hypot(m.x-p.x,m.y-p.y)<620),N=L.filter(w3Nm);W3BT.nx-=dt;
+  // てきどうしを はなす
+  for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){const a=L[i],b=L[j],da=MOB[a.type],db=MOB[b.type];if(da.npc||db.npc)continue;const A=w3Nm(a),B=w3Nm(b);if(!A&&!B)continue;let dx=b.x-a.x,dy=(b.y-a.y)*1.25,d=Math.hypot(dx,dy);const R=A&&B?Math.max(40,(da.r+db.r)*1.45):da.r+db.r+10;if(d>=R)continue;if(d<.5){const q=(i*2.4+j)%6.28;dx=Math.cos(q);dy=Math.sin(q);d=1;}
+    const k=Math.min(R-d,170*dt)/(A&&B?2:1),ux=dx/d*k,uy=dy/d*k*.8;if(A&&!(a.w3a&&a.w3a.k==='go'))w3Push(a,-ux,-uy);if(B&&!(b.w3a&&b.w3a.k==='go'))w3Push(b,ux,uy);}
+  // フテ猫の てまえで とまる・じゅんばんに こうげき
+  const C=N.filter(m=>m.state==='chase'&&!c2Friend(m,p)).sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y));let act=C.some(m=>m.w3a&&m.w3a.k!=='back');
+  C.forEach((m,i)=>{const d=MOB[m.type];let dx=m.x-p.x,dy=m.y-p.y,D=Math.hypot(dx,dy)||1;dx/=D;dy/=D;const st=w3Stop(m),a=m.w3a;
+    if(m.stun>0||m.castT>0){if(a&&m.stun>0)m.w3a=null;}
+    if(a){a.t-=dt;
+      if(a.k==='wind'){if(D<st)w3Push(m,dx*Math.min(st-D,160*dt),dy*Math.min(st-D,160*dt));if(D>st+60){m.w3a=null;}else if(a.t<=0){m.w3a={k:'go',t:W3BT.go,vx:-dx*230,vy:-dy*230};m.cc=0;}return;}
+      if(a.k==='go'){w3Push(m,a.vx*dt,a.vy*dt);if(a.t<=0||m.cc>0){m.w3a={k:'back',t:.35};W3BT.nx=W3BT.gap;}return;}
+      if(D<st)w3Push(m,dx*200*dt,dy*200*dt);if(a.t<=0)m.w3a=null;return;}
+    const far=i>=W3BT.near?95:0,R=st+far;if(D<R){const k=Math.min(R-D,(far?120:210)*dt);w3Push(m,dx*k,dy*k);if(far)w3Push(m,-dy*30*dt*(i%2?1:-1),dx*30*dt*(i%2?1:-1));}
+    if(!act&&!d.caster&&!d.shy&&d.atk>0&&W3BT.nx<=0&&i<W3BT.near&&D<st+16&&p.inv<=0&&!G.riding&&!p.boat){act=true;m.w3a={k:'wind',t:W3BT.warn};m.dir=dx<0?1:-1;}});
+  // ドラゴンは ななめ うしろ。てきと フテ猫に かさならない
+  for(const E of [G.petE,G.petE2]){if(!E||G.riding||G.toy||E.stay)continue;let dx=E.x-p.x,dy=E.y-p.y,D=Math.hypot(dx,dy);if(D<42){if(D<1){dx=-1;dy=-.3;D=1;}const k=Math.min(42-D,190*dt);E.x+=dx/D*k;E.y+=dy/D*k;}
+    for(const m of L){if(MOB[m.type].npc)continue;const R=(MOB[m.type].r||14)+24;let x=E.x-m.x,y=E.y-m.y,q=Math.hypot(x,y);if(q<R){if(q<1){x=1;q=1;}const k=Math.min(R-q,190*dt);E.x+=x/q*k;E.y+=y/q*k;}}}}
+{const w=worldSim;worldSim=function(dt){w(dt);if(S&&S.ch3&&!coopActive())w3Fight(dt);};
+ const c=contactDamage;contactDamage=function(){if(S&&S.ch3&&!coopActive()&&!G.player.boat)for(const m of G.monsters)if(w3Nm(m)&&!(m.w3a&&m.w3a.k==='go'))m.cc=Math.max(m.cc||0,.001);c();};
+ // すうじ・おとの ことばを へらす
+ const f=floatText;floatText=function(x,y,t,...a){if(S&&S.ch3&&typeof t==='string'){if(/^(ガブッ|ガリッ|ドスッ)！$/.test(t))return;if(/^-\d/.test(t)&&G.player&&Math.abs(x-G.player.x)<4)x-=24;}return f(x,y,t,...a);};
+ // フテ猫に かぶる てきと ドラゴンは うすく。こうげきの まえぶれは「！」
+ const ov=(x,y,h)=>{const p=G.player;return y>p.y&&y-h<p.y-6&&Math.abs(x-p.x)<26;};
+ const dm=drawMob;drawMob=function(c,m){if(!S||!S.ch3)return dm(c,m);const d=MOB[m.type],a=m.w3a,wd=a&&a.k==='wind',al=!wd&&!(a&&a.k==='go')&&ov(m.x,m.y,d.r*(d.sc||1)*2.4);c.save();if(al)c.globalAlpha*=d.boss?.6:.45;if(wd&&a.t<.5)c.translate(Math.sin(G.t*55)*1.6,0);dm(c,m);c.restore();
+  if(wd){const y=m.y-d.r*2.6-14-Math.abs(Math.sin(G.t*9))*4;c.save();c.font='900 26px sans-serif';c.textAlign='center';c.lineWidth=6;c.strokeStyle='#fff';c.strokeText('！',m.x,y);c.fillStyle='#e8301a';c.fillText('！',m.x,y);c.strokeStyle='rgba(255,70,40,.75)';c.lineWidth=3;c.beginPath();c.ellipse(m.x,m.y,d.r+7,(d.r+7)*.42,0,-1.57,-1.57+6.28*(1-a.t/W3BT.warn));c.stroke();c.restore();}};
+ const dp=drawPet;drawPet=function(c){const E=G.petE;if(!S||!S.ch3||!E||G.riding||!ov(E.x,E.y,60))return dp(c);c.save();c.globalAlpha*=.45;dp(c);c.restore();};}
+const w3InF=()=>!!(S&&S.ch3&&G.playing&&G.scene==='out'&&(G.bossNear||G.monsters.some(m=>m.state==='chase'&&m.hp>0&&Math.hypot(m.x-G.player.x,m.y-G.player.y)<220)));

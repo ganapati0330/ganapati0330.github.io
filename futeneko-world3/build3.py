@@ -63,5 +63,8 @@ r("const X=(x-MV.x)*K,Y=(y-MV.y)*K;c.strokeText(t,X,Y);c.fillText(t,X,Y);c.resto
 r("  c.setTransform(1,0,0,1,0,0);G.mapBase=c.getImageData(", "  {const z=mapMode==='world'?1.6:1,fs=mapMode==='world'?22:11,mx=(G.player.x/TS-MV.x)*K,my=(G.player.y/TS-MV.y)*K;c.font='bold '+fs+'px sans-serif';w3Lab.flush(c,cv.width,cv.height,fs,[mx-36*z,my-31*z,mx+36*z,my+10*z]);}\n  c.setTransform(1,0,0,1,0,0);G.mapBase=c.getImageData(")
 r("background:${S.tv[t[0]]?'#ffe08a':'#eee'};color:${S.tv[t[0]]?'#5a3a10':'#999'}", "background:${S.tv[t[0]]?'#ffe08a':'#efe6d6'};color:${S.tv[t[0]]?'#5a3a10':'#6b5a48'}")
 r("floatText(p.x,p.y-55,'-'+dmg,'#ff5050',16);", "dmg<=1?floatText(p.x,p.y-55,'🛡️カキン！','#cfe8ff',14):floatText(p.x,p.y-55,'-'+dmg,'#ff5050',16);")
+# ---- v3.78 たたかいの あいだは なまえを けす ----
+r("if(!G.kj&&!G.n6ride){const nm=G.n6ku", "if(!G.kj&&!G.n6ride&&!w3InF()){const nm=G.n6ku")
+r("if(!riding&&(st<2||!me)){const ty=E.y-(h||30)-4+dy;", "if(!riding&&(st<2||!me)&&!w3InF()){const ty=E.y-(h||30)-4+dy;")
 open(DST, 'w', encoding='utf8').write(s)
 print('ok', VER, len(s))
