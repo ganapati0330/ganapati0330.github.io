@@ -6,11 +6,19 @@ Microsoft Project の主な機能を、ブラウザだけで使えるように�
 
 - `src/` を直して `python3 build.py` を実行すると、`index.html` と `sw.js` ができます
 - 修正のたびに `src/app.js` の `VERSION` を上げます（`sw.js` のキャッシュ名は自動でそろいます）
-- 検査：`node tests/engine.test.js`（日程計算）、`node tests/io.test.js`（読み書き）、`node tests/review3.test.js`・`node tests/review4.test.js`・`node tests/review5.test.js`・`node tests/review6.test.js`・`node tests/review7.test.js`・`node tests/review8.test.js`（審査の再発防止）、`python3 tests/e2e.py`（画面）、`sh tests/mpxj.sh`（Microsoft Project の計算を再現した独立ライブラリ MPXJ との突き合わせ）、`sh tests/mpp_check.sh <MPXJのソース>/junit`（Microsoft Project が保存した本物のファイルとの照合）
+- 検査：`node tests/engine.test.js`（日程計算）、`node tests/io.test.js`（読み書き）、`node tests/review3.test.js`・`node tests/review4.test.js`・`node tests/review5.test.js`・`node tests/review6.test.js`・`node tests/review7.test.js`・`node tests/review8.test.js`・`node tests/review9.test.js`（審査の再発防止）、`python3 tests/e2e.py`（画面）、`sh tests/mpxj.sh`（Microsoft Project の計算を再現した独立ライブラリ MPXJ との突き合わせ）、`sh tests/mpp_check.sh <MPXJのソース>/junit`（Microsoft Project が保存した本物のファイルとの照合）
 - `mpp.js`（.mpp の読み取り）だけは、MPXJ の Java ソースから形式の知識を得て書いたため、LGPL 2.1 以降です。.mpp を開くときだけ読み込みます
 
 ## 変更履歴
 
+- v3.8.0 9回目の審査の指摘を修正（`tests/review9.test.js` と `tests/e2e.py`）
+  - 進捗：担当ごとに休みが違う作業は、担当ごとの日別の予定を報告日まで積み上げて実績にする。担当を書く順番で結果が変わらない
+  - 日程：途中参加の担当の休みを含めて逆算する。先行の条件を満たす前に始めた作業を知らせる。余裕に、最遅の開始日を添える
+  - 実績：残りの作業を入れられない長さへの期間の変更は受け付けない。途中参加の担当の残業と使用料は、参加してから出る
+  - 操作：数字と読めない入力では元の値を残す（「30万」は 300,000 と読む）。同じ名前で単価や稼働日の違う担当がいる案件へ貼り付けるときは、先に聞く
+  - レポート：土曜などの休日の中の遅れも、その作業の稼働時間で示す
+  - Excel：新しい行も、直した行と同じ読み方をする。進捗・参加日・残業・単価の改定で、読めない値では元の値を残す。基準が0の XML は、読み直しても0のまま
+  - 保存：控え先を変えたら、前の予約では書かない。アプリ内の保存の失敗を最優先で示す
 - v3.7.0 8回目の審査の指摘を修正（`tests/review8.test.js` と `tests/e2e.py`）
   - 日程：担当ごとに休みが違う逆算でも、守れる先行関係は必ず守る（乱数の1,500工程で違反0）。案件の休日だけに動ける作業の余裕は、その作業の稼働日で数える。制約の日より早い着手を知らせる
   - 実績：終わった作業の手入力の実績は、総工数の欄からは変わらない。未着手の作業の更新や貼り付けで、途中からの参加が消えない。途中参加がいても、入れたとおりの総工数になる
