@@ -6,11 +6,19 @@ Microsoft Project の主な機能を、ブラウザだけで使えるように�
 
 - `src/` を直して `python3 build.py` を実行すると、`index.html` と `sw.js` ができます
 - 修正のたびに `src/app.js` の `VERSION` を上げます（`sw.js` のキャッシュ名は自動でそろいます）
-- 検査：`node tests/engine.test.js`（日程計算）、`node tests/io.test.js`（読み書き）、`node tests/review3.test.js`・`node tests/review4.test.js`・`node tests/review5.test.js`・`node tests/review6.test.js`（審査の再発防止）、`python3 tests/e2e.py`（画面）、`sh tests/mpxj.sh`（Microsoft Project の計算を再現した独立ライブラリ MPXJ との突き合わせ）、`sh tests/mpp_check.sh <MPXJのソース>/junit`（Microsoft Project が保存した本物のファイルとの照合）
+- 検査：`node tests/engine.test.js`（日程計算）、`node tests/io.test.js`（読み書き）、`node tests/review3.test.js`・`node tests/review4.test.js`・`node tests/review5.test.js`・`node tests/review6.test.js`・`node tests/review7.test.js`（審査の再発防止）、`python3 tests/e2e.py`（画面）、`sh tests/mpxj.sh`（Microsoft Project の計算を再現した独立ライブラリ MPXJ との突き合わせ）、`sh tests/mpp_check.sh <MPXJのソース>/junit`（Microsoft Project が保存した本物のファイルとの照合）
 - `mpp.js`（.mpp の読み取り）だけは、MPXJ の Java ソースから形式の知識を得て書いたため、LGPL 2.1 以降です。.mpp を開くときだけ読み込みます
 
 ## 変更履歴
 
+- v3.6.0 7回目の審査の指摘を修正（`tests/review7.test.js` と `tests/e2e.py`）
+  - 進捗：つながりのために空いた期間は、報告日までに過ぎた分だけを実績にする。毎日更新しても、一度にまとめて更新しても、日程・時間・費用が同じになる（乱数の600工程で検査。順算は違い0、逆算は96工程のうち1工程で日付が動く）
+  - 日程：逆算の工程で「今の日程から後ろへ動かせる日数」を総余裕と分けて示す。制約の超過は、その作業の稼働日と暦の日数で判定
+  - 実績：0%でも手入力の実績がある作業は、費用が動く前に聞く。担当を外して戻しても、2人以上の作業の総工数が変わらない
+  - 操作：別の案件へ貼り付けるとき、範囲の外のつながりを持ち込まない。担当は名前で合わせる。元に戻したら切り取りをやめる
+  - レポート：期限に間に合わない作業、指定した日を守れない作業を、一文の最初に出す。制約と休日の中だけの遅れも原因に出す
+  - 入出力：基準計画に担当ごとの日別の作業と費用を持ち、XML に書く。Excel の「参加（日）」の変更に対応し、反映の一覧に最後の値を示す。.mpp の進行中の空きと割り当ての遅れを読む
+  - 保存：ファイルへの控えは、アプリに保存できた内容だけを書く。競合中は書かない。別の画面での設定にも合わせる
 - v3.5.0 6回目の審査の指摘を修正（`tests/review6.test.js` と `tests/e2e.py`）
   - 日程：始まった作業でも「指定日以後に終了」を守る位置まで残りを送る。開始だけ入れた0%の作業と、逆算の工程でも FF・SF を守る。守れない制約はレポートの最初に出す
   - 実績：つながりで空いた期間は、完了しても実績の日付と単価に残す。進捗の自動入力は分の単位で持つ。0%でも手入力の実績が総工数の下限。使うたびの費用は時間に比例させない。配分つきの担当を外して戻すと元の配分に戻る。平準化は、外した担当の終わった分も数える

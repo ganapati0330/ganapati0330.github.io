@@ -60,7 +60,7 @@ eq([c.p.tasks[0].name,c.p.tasks[1].lv,c.p.tasks[1].pct,c.p.res.map(x=>x.name),c.
 const T=(d,m)=>D(d)*1440+m,near=(a,b,m)=>ok(Math.abs(a-b)<0.01,m+' '+a+' / '+b);
 { // 1-1 組み直しても終了制約が残り、不足が分かる
  let p=P('A|3d',{start:D('2027-01-18')});p.tasks[0].con='FNLT';p.tasks[0].cd=T('2027-01-27',1020);let s=E.schedule(p);E.reschedule(p,s,T('2027-01-26',1440));s=E.schedule(p);
- eq([p.tasks[0].con,fd(s,0),s.R[0].slack/480],['FNLT','2027-01-29T17:00',-2],'1-1 制約を維持し2日不足');ok(s.R[0].warn.some(x=>/2日超えます/.test(x)),'1-1 警告');
+ eq([p.tasks[0].con,fd(s,0),s.R[0].slack/480],['FNLT','2027-01-29T17:00',-2],'1-1 制約を維持し2日不足');ok(s.R[0].warn.some(x=>/2日（暦で2日）超えます/.test(x)),'1-1 警告');
  p=P('A|4d');p.tasks[0].splits=[[960,960]];s=E.schedule(p);E.setPct(p.tasks[0],s.R[0],25);s=E.schedule(p);E.reschedule(p,s,T('2026-06-02',1440));eq(p.tasks[0].splits,[[480,480],[960,960]],'1-1 将来の中断を維持');}
 { // 1-2 経過日と休日を含む逆算
  const p=P('養生|1ed\n検査|1d|1',{from:'finish',finish:D('2027-01-25')}),s=E.schedule(p);eq([sd(s,0),fd(s,0),sd(s,1),fd(s,1)],['2027-01-24T08:00','2027-01-25T08:00','2027-01-25T08:00','2027-01-25T17:00'],'1-2 逆算');}
