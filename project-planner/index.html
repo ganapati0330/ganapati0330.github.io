@@ -1181,7 +1181,7 @@ var ST = (function () {
 <script>/* 工程プランナー 画面 */
 (function () {
   'use strict';
-  const VERSION = '3.9.1', BUILD = 'af7f3a80', DAY = 1440, $ = id => document.getElementById(id);
+  const VERSION = '3.9.2', BUILD = '28141d44', DAY = 1440, $ = id => document.getElementById(id);
   const h = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
   const WD = '日月火水木金土', cl = (v, a, b) => Math.max(a, Math.min(b, v)), clone = o => JSON.parse(JSON.stringify(o));
   const coarse = matchMedia('(pointer:coarse)').matches, narrow = () => innerWidth < 900;
@@ -1392,7 +1392,7 @@ var ST = (function () {
     if (!U.scrolled) { U.scrolled = true; $('gr').scrollLeft = Math.max(0, dx(cl(statusDay(), a, b)) - $('gr').clientWidth * 0.45); }
     if (!keep && G.back) { G.back = false; $('gl').scrollLeft = G.ls || 0; if (G.slD != null) $('gr').scrollLeft = (G.sl || 0) + (G.slD - D0) * U.px; }
     draw(true);
-    let e = $('empty'); if (e) e.remove(); if (!rows.length) { e = document.createElement('div'); e.id = 'empty'; e.textContent = P.tasks.length ? '条件に合うタスクがありません' : '左上の「追加」でタスクを作ります。Excelの表を貼り付けることもできます。'; $('main').appendChild(e); }
+    let e = $('empty'); if (e) e.remove(); if (!rows.length) { e = document.createElement('div'); e.id = 'empty'; e.textContent = P.tasks.length ? '条件に合うタスクがありません' : '左上の「追加」でタスクを作ります。Excelの表を貼り付けることもできます。'; $('main').appendChild(e); e.style.top = $('gs').getBoundingClientRect().top - $('main').getBoundingClientRect().top + 170 + 'px'; /* 見出しと「タスクを追加」の行の下に置く */ }
   }
   /* 番号と名前の列は固定。表の幅が狭くて他の列が見えなくなるときは固定しない */
   const stick = () => $('gl').classList.toggle('nst', Math.min(G.tw, $('gl').clientWidth || splitW()) < 40 + G.w[1] + 80);
