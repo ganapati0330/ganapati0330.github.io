@@ -6,13 +6,22 @@ Microsoft Project の主な機能を、ブラウザだけで使えるように�
 
 - `src/` を直して `python3 build.py` を実行すると、`index.html` と `sw.js` ができます
 - 修正のたびに `src/app.js` の `VERSION` を上げます（`sw.js` のキャッシュ名は自動でそろいます）
-- 検査：`node tests/engine.test.js`（日程計算）、`node tests/io.test.js`（読み書き）、`node tests/review3.test.js`・`node tests/review4.test.js`・`node tests/review5.test.js`・`node tests/review6.test.js`・`node tests/review7.test.js`（審査の再発防止）、`python3 tests/e2e.py`（画面）、`sh tests/mpxj.sh`（Microsoft Project の計算を再現した独立ライブラリ MPXJ との突き合わせ）、`sh tests/mpp_check.sh <MPXJのソース>/junit`（Microsoft Project が保存した本物のファイルとの照合）
+- 検査：`node tests/engine.test.js`（日程計算）、`node tests/io.test.js`（読み書き）、`node tests/review3.test.js`・`node tests/review4.test.js`・`node tests/review5.test.js`・`node tests/review6.test.js`・`node tests/review7.test.js`・`node tests/review8.test.js`（審査の再発防止）、`python3 tests/e2e.py`（画面）、`sh tests/mpxj.sh`（Microsoft Project の計算を再現した独立ライブラリ MPXJ との突き合わせ）、`sh tests/mpp_check.sh <MPXJのソース>/junit`（Microsoft Project が保存した本物のファイルとの照合）
 - `mpp.js`（.mpp の読み取り）だけは、MPXJ の Java ソースから形式の知識を得て書いたため、LGPL 2.1 以降です。.mpp を開くときだけ読み込みます
 
 ## 変更履歴
 
+- v3.7.0 8回目の審査の指摘を修正（`tests/review8.test.js` と `tests/e2e.py`）
+  - 日程：担当ごとに休みが違う逆算でも、守れる先行関係は必ず守る（乱数の1,500工程で違反0）。案件の休日だけに動ける作業の余裕は、その作業の稼働日で数える。制約の日より早い着手を知らせる
+  - 実績：終わった作業の手入力の実績は、総工数の欄からは変わらない。未着手の作業の更新や貼り付けで、途中からの参加が消えない。途中参加がいても、入れたとおりの総工数になる
+  - 更新の回数の検査に、途中参加と手入力の実績を加えた（600工程、順算・逆算とも違い0）
+  - 操作：別の案件へ貼り付けるとき、独自の稼働日も写し、違いを知らせる
+  - レポート：まとめタスクの期限の超過も最初に出す。1日未満の遅れは時間で示す
+  - Excel：先行は全部の行を直してから循環を確かめる。読めない値では元の値を残し、セルの番地を示す。参加（日）は案件の1日の長さで数える
+  - XML：0%で手入力の実績があるとき、作業全体と担当の合計を合わせる
+  - 保存：自動の控えを止めたら、予約していた書き込みも捨てる。書かなかったときは、控えの日時を更新しない
 - v3.6.0 7回目の審査の指摘を修正（`tests/review7.test.js` と `tests/e2e.py`）
-  - 進捗：つながりのために空いた期間は、報告日までに過ぎた分だけを実績にする。毎日更新しても、一度にまとめて更新しても、日程・時間・費用が同じになる（乱数の600工程で検査。順算は違い0、逆算は96工程のうち1工程で日付が動く）
+  - 進捗：つながりのために空いた期間は、報告日までに過ぎた分だけを実績にする。毎日更新しても、一度にまとめて更新しても、日程・時間・費用が同じになる（乱数の600工程で検査。逆算の1工程に残った違いは v3.7.0 で解消）
   - 日程：逆算の工程で「今の日程から後ろへ動かせる日数」を総余裕と分けて示す。制約の超過は、その作業の稼働日と暦の日数で判定
   - 実績：0%でも手入力の実績がある作業は、費用が動く前に聞く。担当を外して戻しても、2人以上の作業の総工数が変わらない
   - 操作：別の案件へ貼り付けるとき、範囲の外のつながりを持ち込まない。担当は名前で合わせる。元に戻したら切り取りをやめる
