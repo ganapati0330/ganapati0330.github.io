@@ -30,7 +30,7 @@ for(let c=0;c<1500;c++){p=P('作業|'+(4+rnd(12))+'d||甲',{},[{name:'甲',rate:
   else if(op===1&&g){const w=p.res.find(x=>x.id===g.r).kind==='work',u=w?[.5,1,2][rnd(3)]:g.u*(1+rnd(2));if(!(w||u))continue;E.setUnits(p,t,g,u);log.push('units'+u);}
   else if(op===2){E.setDur(p,t,t.dur+480*(rnd(5)-1));log.push('dur');}
   else if(op===3){E.setWork(p,t,b[2]*(1+rnd(3)*.3));log.push('work');}
-  else if(op===4){const x=p.res[rnd(5)];E.assign(p,t,x.id,x.kind==='work'?1:x.kind==='mat'?10:4000);cov.join++;log.push('assign '+x.name);}
+  else if(op===4){const x=p.res[rnd(5)];if(E.assign(p,t,x.id,x.kind==='work'?1:x.kind==='mat'?10:4000)!==false)cov.join++;log.push('assign '+x.name);}
   else if(op===5&&g&&lv.length>1){E.unassign(p,t,g);log.push('un '+p.res.find(x=>x.id===g.r).name);}
   else if(op===6&&g&&p.res.find(x=>x.id===g.r).kind==='work'){E.setCT(t,g,rnd(8));log.push('ct');}
   else if(op===7&&g&&p.res.find(x=>x.id===g.r).kind==='work'){E.setOT(t,g,60*(1+rnd(5)));log.push('ot');}
