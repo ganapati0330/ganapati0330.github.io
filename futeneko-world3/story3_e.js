@@ -70,7 +70,7 @@ MUS.tracks.umi={src:'/futeneko-world3/bgm_w3umi.mp3?v=1',vol:.35};
 MUS.tracks.teikoku={src:'/futeneko-world3/bgm_w3teikoku.mp3?v=1',vol:.35};
 MUS.tracks.boss={src:'/futeneko-world3/bgm_w3boss.mp3?v=1',vol:.36};
 MUS.tracks.fushigi={src:'/futeneko-world3/bgm_w3fushigi.mp3?v=1',vol:.35};
-const W3MUS=[['fushigi',W3WOOD],['fushigi',NU],['fushigi',S3IN],['fushigi',S6I], /* ささやきの もり／しろの ちか／しずんだ きんの しろ／よつかど島 */
+const W3MUS=[['saigo',S6S],['fushigi',W3WOOD],['fushigi',NU],['fushigi',S3IN],['fushigi',S6I], /* ささやきの もり／しろの ちか／しずんだ きんの しろ／よつかど島 */
  ['teikoku',{x:200,y:-268,w:98,h:80}],['teikoku',S4TA],['teikoku',S4F], /* ていこくの みなと・みやこ／きしゃ／だいこうじょう */
  ['mura',{x:-37,y:-61,w:54,h:23}], /* まぜこぜの むら・まきば・いちば・えき */
  ['yuki',{x:-195,y:-392,w:277,h:199}], /* ゆきの みやこ・むら・やまみち */
@@ -81,11 +81,15 @@ let W3MUSb=0,W3MUSn='boss';
 MUS.tracks.ikusa={src:'/futeneko-world3/bgm_w3ikusa.mp3?v=1',vol:.36};
 /* 四カ国の たたかい：第5話の たたかい ぜんぶと、第6話の だいがっせん */
 const w3MusWar=()=>/^n5_/.test(mqStep()||'')||!!(G.n6b&&G.n6b.k==='army')||mqStep()==='n6_army';
+MUS.tracks.saigo={src:'/futeneko-world3/bgm_w3saigo.mp3?v=1',vol:.37};
+/* うわさの まおう：第6話の 島と 空の たたかい */
+const w3MusLast=()=>!!(G.n6b&&/^(big|sky)$/.test(G.n6b.k))||/^n6_(big|sky)$/.test(mqStep()||'');
+const w3MusFight=()=>w3MusLast()?'saigo':w3MusWar()?'ikusa':'boss';
 /* クロネコの テーマ：第2話の けっとうと、第6話で クロネコを うごかす あいだ */
 const w3MusKuro=()=>!!G.n6ku||mqStep()==='n2_duel'&&!!(w3Mob('w3kuro')||G.n2kT);
 function w3MusPick(k){if(!S||!S.ch3||!G.playing||!['c2','field','res','maou'].includes(k))return W3MUSk=null,k;
   if(w3MusKuro()){W3MUSb=0;G.w3kuT=performance.now();return W3MUSk=null,'kuro';}if(performance.now()-(G.w3kuT||-9e9)<3500)return 'kuro';
-  if(document.body.classList.contains('w3bt')){W3MUSb=performance.now();return W3MUSk=null,W3MUSn=w3MusWar()?'ikusa':'boss';}if(W3MUSb&&performance.now()-W3MUSb<2500)return W3MUSn;W3MUSb=0;if(k==='res')return W3MUSk=null,W3MUSn=w3MusWar()?'ikusa':'boss';if(k==='maou')return W3MUSk=null,k; /* ボスの たいりょくが 出て いる あいだ */
+  if(document.body.classList.contains('w3bt')){W3MUSb=performance.now();return W3MUSk=null,W3MUSn=w3MusFight();}if(W3MUSb&&performance.now()-W3MUSb<2500)return W3MUSn;W3MUSb=0;if(k==='res')return W3MUSk=null,W3MUSn=w3MusFight();if(k==='maou')return W3MUSk=null,k; /* ボスの たいりょくが 出て いる あいだ */
   if(G.scene!=='out')return k;
   const x=Math.floor(G.player.x/TS),y=Math.floor(G.player.y/TS);if(/^n5_(def|ice|ship|train)$/.test(mqStep()||'')&&[S5F,S5I,S5D,S4TA].some(r=>inRect(x,y,r)))return W3MUSk=null,'ikusa'; /* たたかいの あいまも つづける */
   for(const [n,r] of W3MUS){const m=W3MUSk===n?5:0;if(inRect(x,y,{x:r.x-m,y:r.y-m,w:r.w+m*2,h:r.h+m*2}))return W3MUSk=n;}return W3MUSk=null,k;}
