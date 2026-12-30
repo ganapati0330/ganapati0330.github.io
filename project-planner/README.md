@@ -6,11 +6,17 @@ Microsoft Project の主な機能を、ブラウザだけで使えるように�
 
 - `src/` を直して `python3 build.py` を実行すると、`index.html` と `sw.js` ができます
 - 修正のたびに `src/app.js` の `VERSION` を上げます（`sw.js` のキャッシュ名は自動でそろいます）
-- 検査：`node tests/engine.test.js`（日程計算）、`node tests/io.test.js`（読み書き）、`node tests/review3.test.js`・`node tests/review4.test.js`（審査の再発防止）、`python3 tests/e2e.py`（画面）、`sh tests/mpxj.sh`（Microsoft Project の計算を再現した独立ライブラリ MPXJ との突き合わせ）、`sh tests/mpp_check.sh <MPXJのソース>/junit`（Microsoft Project が保存した本物のファイルとの照合）
+- 検査：`node tests/engine.test.js`（日程計算）、`node tests/io.test.js`（読み書き）、`node tests/review3.test.js`・`node tests/review4.test.js`・`node tests/review5.test.js`（審査の再発防止）、`python3 tests/e2e.py`（画面）、`sh tests/mpxj.sh`（Microsoft Project の計算を再現した独立ライブラリ MPXJ との突き合わせ）、`sh tests/mpp_check.sh <MPXJのソース>/junit`（Microsoft Project が保存した本物のファイルとの照合）
 - `mpp.js`（.mpp の読み取り）だけは、MPXJ の Java ソースから形式の知識を得て書いたため、LGPL 2.1 以降です。.mpp を開くときだけ読み込みます
 
 ## 変更履歴
 
+- v3.4.0 5回目の審査の指摘を修正（`tests/review5.test.js`。連続操作の検査は乱数の偏りを直し、条件ごとの最低件数を合格の条件に加えた）
+  - 日程：始まった作業の残りを FF・SF の条件まで後ろへ送り、後続と完了日に反映。期限などの影響は、つながっている作業の余裕だけに及ぶ
+  - 実績：終わった作業の期間の変更でも先に聞く。手入力の実績を総工数の下限にする。配分の形を変えても総工数は同じ。残業は担当ごとの合計。貼り付けは計画だけ
+  - Excel：直したセルだけを画面と同じ編集として反映。控えなしの XML は、終わった分・使用料・固定費の内訳まで合わせる。XML の作業全体と担当の実績をそろえる
+  - 保存：別の画面で戻された案件は完全に削除できない。ファイルへの控えは、書く直前の最新の内容を書く
+  - 画面：休日の中だけで動く遅れの原因、目標日を過ぎるときの一文
 - v3.3.0 4回目の審査の指摘を修正（再発防止と、8手続けて編集する検査は `tests/review4.test.js`）
   - 実績：終わった分の作業時間や費用が動く編集は、表・詳細・貼り付けなどどの操作でも、変わる量を示して先に聞く。材料・残業・固定費・配分の形・使うたびの費用も、使った分は動かない
   - 日程：始まった作業の FF・SF の不足、逆算で目標日を過ぎること、作業ごとの稼働日での再開
