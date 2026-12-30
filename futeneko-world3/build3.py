@@ -54,5 +54,14 @@ r("lbl(q.x,q.y-60,n.n,'#fff4c8');if(mk){", "if(mk||Math.hypot(q.x-p.x,q.y-p.y)<1
 r("c.strokeText(n.n,n.x,n.y-58-b);c.fillStyle='#fff3b0';c.fillText(n.n,n.x,n.y-58-b);return;}", "if(Math.hypot(n.x-G.player.x,n.y-G.player.y)>170){c.strokeText(n.n,n.x,n.y-58-b);c.fillStyle='#fff3b0';c.fillText(n.n,n.x,n.y-58-b);}return;}")
 r("else{c.strokeStyle='rgba(255,255,255,.8)';c.lineWidth=2;c.strokeRect(ttx*TS+2", "else if(G.player.farm){c.strokeStyle='rgba(255,255,255,.8)';c.lineWidth=2;c.strokeRect(ttx*TS+2")
 r("if(a&&(a.paused||(a.ended&&c!=='ending'))){", "if(a&&!(a.ended&&c==='ending')&&(a.paused||a.ended)){")  # うたが おわったら 鳴らし直さない
+# ---- v3.76 もちもの・ちず・ダメージの ひょうじ ----
+r("const keys=Object.keys(S.inv).sort((a,b)=>{const ca=ITEMS[baseOf(a)].cat,cb=ITEMS[baseOf(b)].cat;return ca<cb?-1:ca>cb?1:a<b?-1:1;});\n      if(!keys.length)h+='<div class=\"msg\">なにももっていないよ。</div>';",
+  "const keys=Object.keys(S.inv).sort(w3ItSort);w3ItHd.c='';\n      if(!keys.length)h+='<div class=\"msg\">なにももっていないよ。</div>';")
+r("""        h+=`<div class="row"><span class="ic">${icH(it)}</span><span class="nm">${esc(itemName(k))}<small>${CATN[it.cat]}${['w','a','s','x'].includes(it.cat)?'　'+gearStat(k):''}</small></span><b>×${S.inv[k]}</b>${b}</div>`;});""",
+  """        h+=w3ItHd(k)+`<div class="row"><span class="ic">${icH(it)}</span><span class="nm">${esc(itemName(k))}<small>${['w','a','s','x'].includes(it.cat)?gearStat(k):it.cat==='heal'||it.cat==='food'?itemEff(it):it.cat==='furn'?'もようがえで おけるよ':''}</small></span><b>×${S.inv[k]}</b>${b}</div>`;});""")
+r("const X=(x-MV.x)*K,Y=(y-MV.y)*K;c.strokeText(t,X,Y);c.fillText(t,X,Y);c.restore();};", "const X=(x-MV.x)*K,Y=(y-MV.y)*K;w3Lab.add(t,X,Y,t.startsWith('🧭')?'#ffd23f':'#fff');c.restore();};")
+r("  c.setTransform(1,0,0,1,0,0);G.mapBase=c.getImageData(", "  {const z=mapMode==='world'?1.6:1,fs=mapMode==='world'?22:11,mx=(G.player.x/TS-MV.x)*K,my=(G.player.y/TS-MV.y)*K;c.font='bold '+fs+'px sans-serif';w3Lab.flush(c,cv.width,cv.height,fs,[mx-36*z,my-31*z,mx+36*z,my+10*z]);}\n  c.setTransform(1,0,0,1,0,0);G.mapBase=c.getImageData(")
+r("background:${S.tv[t[0]]?'#ffe08a':'#eee'};color:${S.tv[t[0]]?'#5a3a10':'#999'}", "background:${S.tv[t[0]]?'#ffe08a':'#efe6d6'};color:${S.tv[t[0]]?'#5a3a10':'#6b5a48'}")
+r("floatText(p.x,p.y-55,'-'+dmg,'#ff5050',16);", "dmg<=1?floatText(p.x,p.y-55,'🛡️カキン！','#cfe8ff',14):floatText(p.x,p.y-55,'-'+dmg,'#ff5050',16);")
 open(DST, 'w', encoding='utf8').write(s)
 print('ok', VER, len(s))

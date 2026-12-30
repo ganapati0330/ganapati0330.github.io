@@ -55,3 +55,34 @@ for(const q of C2HOME_DEF.room.items){if(q.id==='clock')q.x=4;if(q.id==='wood_sh
 {const f=c2InPos;c2InPos=function(){const r=f();if(S&&S.ch3)r.tub={x:-9999,y:-9999};return r;};}
 /* ささやきの もり：いちどに でる まものを へらす */
 ZONES.w3wood.max=4;
+
+/* ---------- v3.76 プレイテストの のこり ---------- */
+/* 9. もちもの：しゅるいごとに まとめて みだし。くすりは ききめを かく */
+CATN.iro='いどう';ITEMS.kaeri_hane.cat='heal';
+const W3CATO=['heal','iro','food','seed','egg','w','a','s','x','crop','fruit','flower','mat','drop','treasure','goods','toy','furn','garden'];
+const w3Cat=k=>{const it=ITEMS[baseOf(k)];return it.warp?'iro':it.cat;},w3CatI=k=>{const i=W3CATO.indexOf(w3Cat(k));return i<0?99:i;};
+const w3ItSort=(a,b)=>w3CatI(a)-w3CatI(b)||(ITEMS[baseOf(a)].heal||0)-(ITEMS[baseOf(b)].heal||0)||(a<b?-1:1);
+const W3CIC={heal:'🧪',iro:'🪶',food:'🍱',seed:'🌱',egg:'🥚',w:'⚔️',a:'👕',s:'🛡️',x:'💍',crop:'🥕',fruit:'🍎',flower:'🌷',mat:'🪵',drop:'🐾',treasure:'💎',goods:'📦',toy:'🧸',furn:'🛋️',garden:'🏡'};
+function w3ItHd(k){const c=w3Cat(k);if(w3ItHd.c===c)return '';w3ItHd.c=c;return `<div class="shd">${W3CIC[c]||''} ${CATN[c]||'そのた'}</div>`;}
+/* かぐの しるしは、ほんとうの えに */
+for(const k in FURNPIC)if(ITEMS[k])ITEMS[k].img='/futeneko-world2/ev/furn/'+FURNPIC[k].f+'.webp?v=1';
+/* 10. ちず：もじが かさならないように おく。めあてを いちばんに */
+const w3Lab={L:[],add(t,X,Y,col){if(!this.L.some(q=>q.t===t))this.L.push({t,X,Y,col});},
+  flush(c,W,H,fs,me){const R=[me],hit=r=>R.some(q=>r[0]<q[2]&&r[2]>q[0]&&r[1]<q[3]&&r[3]>q[1]);const pr=q=>q.t.startsWith('🧭')?0:/[ぁ-んァ-ヶ一-龠]/.test(q.t)?1:2;
+    c.save();c.setTransform(1,0,0,1,0,0);c.textAlign='center';c.lineWidth=fs/3.6;c.strokeStyle='#000';c.lineJoin='round';
+    this.L.sort((a,b)=>pr(a)-pr(b)).forEach(q=>{const w=c.measureText(q.t).width/2+3,p=pr(q);if(q.X<-w||q.X>W+w||q.Y<-fs||q.Y>H+fs)if(p)return;
+      const X=clamp(q.X,w+2,W-w-2);for(const k of p===2?[0]:[0,-1,1,-2,2,-3,3]){const Y=clamp(q.Y+k*fs*1.15,fs+2,H-4),r=[X-w,Y-fs,X+w,Y+fs*.25];if(hit(r))continue;R.push(r);c.fillStyle=q.col||'#fff';c.strokeText(q.t,X,Y);c.fillText(q.t,X,Y);break;}});
+    c.restore();this.L=[];}};
+/* 11. かんばん：ちかづくと、かいて ある ことが うえに でる */
+function w3SignTx(c){if(!S||!S.ch3||G.scene!=='out'||document.body.classList.contains('w3bt'))return;const p=G.player,px=Math.floor(p.x/TS),py=Math.floor((p.y-4)/TS);let b=null,bd=9;
+  for(let y=py-3;y<=py+3;y++)for(let x=px-3;x<=px+3;x++){if(!inMap(x,y)||objs[idx(x,y)]!==O.SIGN||!SIGNS[idx(x,y)])continue;const d=Math.hypot(x-px,y-py);if(d<bd&&d<3.3){bd=d;b=[x,y];}}
+  if(!b)return;const T=String(SIGNS[idx(...b)]).replace(/　/g,' ').replace(/([←→↑↓]) /g,'$1\u00a0').split(' '),L=[''];c.save();c.font='bold 12px sans-serif';for(const w of T){const q=L[L.length-1],n=q?q+' '+w:w;if(q&&c.measureText(n).width>190)L.push(w);else L[L.length-1]=n;}
+  const W=Math.max(...L.map(l=>c.measureText(l).width))+18,H=L.length*16+10,X=clamp(b[0]*TS+16,G.cam.x+W/2+4,G.cam.x+G.vw-W/2-4),Y=b[1]*TS-14-H;
+  c.globalAlpha=.95;c.fillStyle='#fff6dc';c.strokeStyle='#7a4a22';c.lineWidth=2.5;c.beginPath();c.roundRect(X-W/2,Y,W,H,8);c.fill();c.stroke();c.fillStyle='#4a2c10';c.textAlign='center';L.forEach((l,i)=>c.fillText(l,X,Y+17+i*16));c.restore();}
+{const w=w3Layer;w3Layer=function(c,L){w(c,L);if(S&&S.ch3)L.push({y:9e8,f:()=>w3SignTx(c)});};}
+/* 12. テントの なか：ぬのの かべと さぎょうだいを えに */
+const W3TENT={wall:new Image(),bench:new Image()};W3TENT.wall.src=W3IMG+'r_tent.webp'+W3V;W3TENT.bench.src=W3IMG+'r_bench.webp'+W3V;
+ITEMS.workbench&&(ITEMS.workbench.img=W3IMG+'r_bench.webp'+W3V);
+{const d=drawTentWall;drawTentWall=function(c,w,rw,W){const im=W3TENT.wall;if(!S||!S.ch3||!imgOk(im)||(w&&w!=='plain'))return d(c,w,rw,W);const h=2*TS+6,iw=im.naturalWidth,ih=im.naturalHeight,sw=Math.min(iw,ih*rw/h),sh=sw*h/rw;c.drawImage(im,(iw-sw)/2,0,sw,sh,0,-2*TS,rw,h);
+  c.fillStyle='#7a4a22';for(const x of [-4,rw-3])c.fillRect(x,-2*TS,7,h);const g=c.createLinearGradient(0,-4,0,14);g.addColorStop(0,'rgba(60,35,15,.35)');g.addColorStop(1,'rgba(60,35,15,0)');c.fillStyle=g;c.fillRect(0,0,rw,14);};}
+{const d=drawFurnRm;drawFurnRm=function(c,id,r,X,Y,W,D){const im=W3TENT.bench;if(id!=='workbench'||!S||!S.ch3||!imgOk(im)||r%2)return d(c,id,r,X,Y,W,D);const w=W*1.08,h=w*im.naturalHeight/im.naturalWidth;c.fillStyle='rgba(40,20,8,.22)';c.beginPath();c.ellipse(X+W/2,Y+D-1,W*.52,6,0,0,7);c.fill();c.drawImage(im,X+W/2-w/2,Y+D-h+2,w,h);return true;};}

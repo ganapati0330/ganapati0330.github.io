@@ -82,9 +82,9 @@ document.addEventListener('click',ev=>{const K=G.n5q,b=ev.target&&ev.target.clos
 const n5Pg=(L,cb)=>c2Pages(L,cb),n5Heal=()=>{S.hp=maxHp();S.mp=maxMp();},n5T=(x,y,d)=>{G.player.boat=false;n2Tele(x,y,d);setTimeout(w3Go,700);};
 function n5Start(){const f=W3F();n5Pg([
   {t:'🌊 あれる しま',ic:w3Face('king'),pic:'w3:w_king',h:'よっつの くにの おうさまたちは、<b>よつかど島</b>で はなしあって いた。<br><br>ところが、はるの <b>おおしお</b>で うみが あれて、<b>3にちの あいだ、ふねも しらせも とどかない</b>。<br><br>その あいだに、ひとつの まちがいが、うごきだした。'},
-  {t:'① みはりの しらせ',ic:w3Face('bolt'),h:'みはり「<b>まおうぐんが、こっちへ くる！</b>」<br><br>ボルトは、<b>たしかめずに</b>、きたと うみへ しらせを おくった。<br>「わしの けいさんは、いつも ただしい！」'},
-  {t:'② きたと うみ',ic:w3Face('fubuki'),h:'きたの フブキ「とうとう、しかえしか。<b>あの きしゃに、へいを のせる つもりだ。</b>えきを おさえろ！」<br>（だれかに そうだん すれば、とまれたのに）<br><br>うみの トビウオ「きたの ぐんまで うごいた！ <b>みなとを とめろ！</b>」<br>（じぶんでは、みに いかなかった）'},
-  {t:'③ いまさら……',ic:w3Face('bolt'),h:'よくあさ、ボルトは きづいた。<b>きの かげだった。</b><br><br>ぶか「しょうぐん！ きたも うみも、われらの れっしゃを まって います！ しゅっぱつを とめますか？」<br><br>ボルトの ひたいを、あせが ながれた。<br>「……<b>いまさら、まちがえたとは いえん。……だせ</b>」'},
+  {t:'① みはりの しらせ',ic:w3Face('bolt'),pic:'w3:w_wire',h:'みはり「<b>まおうぐんが、こっちへ くる！</b>」<br><br>へいし「しょうぐん、ちかくで たしかめませんか？」<br>ボルトは、<b>たしかめずに</b>、きたと うみへ しらせを おくった。<br>「わしの けいさんは、いつも ただしい！」'},
+  {t:'② きたと うみ',ic:w3Face('fubuki'),pic:'w3:w_kitaumi',h:'きたの フブキ「とうとう、しかえしか。<b>あの きしゃに、へいを のせる つもりだ。</b>えきを おさえろ！」<br>（だれかに そうだん すれば、とまれたのに）<br><br>うみの トビウオ「きたの ぐんまで うごいた！ <b>みなとを とめろ！</b>」<br>（じぶんでは、みに いかなかった）'},
+  {t:'③ いまさら……',ic:w3Face('bolt'),pic:'w3:w_trees',h:'よくあさ、ボルトは きづいた。<b>きの かげだった。</b><br><br>ぶか「しょうぐん！ きたも うみも、われらの れっしゃを まって います！ しゅっぱつを とめますか？」<br>ボルトの ひたいを、あせが ながれた。<br>「……<b>いまさら、まちがえたとは いえん。……だせ</b>」'},
   {t:'👀 だれか、みた？',ic:'🗺️',h:(()=>{const F=(s,t,u)=>`<div style="display:flex;align-items:center;gap:10px;margin:5px 0"><span style="flex:0 0 46px;text-align:center;font-size:30px">${s}</span><div style="line-height:1.5"><b>${t}</b><br>${u}</div></div>`;return F('🌳','みはり','きの かげを、まおうぐんと <b>みまちがえた</b>')+F(w3Face('bolt'),'ボルト（ていこく）','<b>たしかめずに</b> しらせた')+F(w3Face('fubuki'),'フブキ（こおりの くに）','しかえしだと <b>おもいこんだ</b>')+F(w3Face('tobiuo'),'トビウオ（うみの れんごう）','じぶんで <b>みに いかなかった</b>')+'<div style="background:#fff0c8;border-radius:10px;padding:8px;margin-top:8px;text-align:center"><b>ほんものの まおうぐんを みた ひとは、ひとりも いない。</b></div>';})()},
   {t:'🐾 くるぞ！',ic:W3KU,h:'クロネコ「フテ猫！ さんごくの ぐんが、こっちへ くるって！ <b>もんの とりで</b>だ！」<br><br>フテ猫「……なんで」<br>クロネコ「しらねえ！ でも、うしろには <b>みんなの いえ</b>が ある！」<br><br>みんな、<b>じぶんの くにを まもって いる つもり</b>だった。',b:'▶ もんの とりでへ'}],()=>{f.n5start=1;S.wv=S.wv||{};S.wv.w3fort=1;S.wv.w3vil=1;n5Heal();n5T(...N5.def,'up');});}
 function n5DefIn(){n5Pg([
