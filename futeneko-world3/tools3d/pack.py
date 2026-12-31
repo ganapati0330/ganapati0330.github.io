@@ -2,7 +2,7 @@
 import sys,os,json,numpy as np
 from PIL import Image,ImageFilter,ImageEnhance
 D,O,J,H,G,Q=sys.argv[1:7];FL=sys.argv[7] if len(sys.argv)>7 else '';H=float(H);G=float(G)
-SAT=1.08 if D[0]=='F' else 1.05;SZ=400;SPAN=1.75;import math
+SAT=1.08 if D[0]=='F' else 1.22 if D[0]=='N' else 1.05;SZ=400;SPAN=1.75;import math
 hk=1.0 if D[0]=='F' else 1.10
 names=sorted(os.listdir(D));ref=np.array(Image.open(D+'/idle_u_0.png'))[...,3]>128
 ys=np.where(ref.any(1))[0];stand=ys[-1]-ys[0]+1;foot=ys[-1]
@@ -12,7 +12,11 @@ it=[]
 for n in names:
     tl=n.split('_')[0] not in('idle','walk','atk')
     if (FL=='tool')!=tl: continue
-    im=Image.open(f'{D}/{n}').convert('RGBA');a=np.array(im).astype(float);rgb=a[...,:3]/255;al=a[...,3:]/255
+    im=Image.open(f'{D}/{n}').convert('RGBA');a=np.array(im).astype(float);
+    if D[0]=='N':
+        from scipy import ndimage as nd
+        lb,c=nd.label(a[...,3]>20,np.ones((3,3)));sz=np.bincount(lb.ravel());a[(sz[lb]<14)&(lb>0)]=0
+    rgb=a[...,:3]/255;al=a[...,3:]/255
     rgb=np.clip(rgb,0,1)**(1/1.12)*G; mx=rgb.max(2,keepdims=True); rgb=rgb*np.where(mx>.8,(.8+.2*np.tanh((mx-.8)/.2*.9))/np.maximum(mx,1e-4),1); m=rgb.mean(2,keepdims=True); rgb=np.clip(m+(rgb-m)*SAT,0,1)
     p=np.concatenate([rgb*al,al],2);w=int(round(SZ*k))
     ch=[np.array(Image.fromarray(p[...,i].astype('float32')).resize((w,w),Image.LANCZOS)) for i in range(4)]

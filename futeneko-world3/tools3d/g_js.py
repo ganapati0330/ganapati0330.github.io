@@ -1,6 +1,6 @@
 import json
 A={}
-for k,c in(('fute','F'),('chappy','C'),('kuro','K')):
+for k,c in(('fute','F'),('chappy','C'),('chappy_nohat','N'),('kuro','K')):
     j=json.load(open(f'/home/claude/m3d/a3_{k}.json'));s=json.load(open(f'/home/claude/m3d/seg_{c}.json'));m=json.load(open(f'/home/claude/m3d/meta_{c}.json'))
     j['g']={d:[round((v[0]-m['fx'])/m['stand'],3),round((v[1]-m['fy'])/m['stand'],3),round((v[2]-m['fx'])/m['stand'],3),round((v[3]-m['fy'])/m['stand'],3)] for d,v in s.items()}
     j['src']=f'/futeneko-world3/img/a3_{k}.webp?v={m["bytes"]}';A[k]=j
@@ -17,11 +17,13 @@ const W3A3='''+json.dumps(A,separators=(',',':'))+''';
   if(l>.25){m.x=p.x;m.y=p.y;if(p.moving&&l<40){let a=Math.atan2(dy,dx)/(Math.PI/4),n=(Math.round(a)+8)%8;const c=D8.indexOf(m.d);let df=Math.abs(a-(c>4?c-8:c));df=Math.min(df,8-df);if(df>.62)m.d=D8[n];}else m.d=b;m.b=b;}
   else if(b!==m.b){m.b=b;m.d=b;}
   if(!m.d.includes(b))m.d=b;return m.d;};
- const use=(ch,p)=>{if(!W3A3[ch])return 0;const cos=p&&p.cos!==undefined?p.cos:(S&&S.cos);if(ch!=='kuro'&&cos)return 0;if(ch==='chappy'&&(p&&p!==G.player&&p.nh!==undefined?p.nh:S&&S.nohat))return 0;return ok(ch);};
+ const use=(ch,p)=>{if(!W3A3[ch])return 0;const cos=p&&p.cos!==undefined?p.cos:(S&&S.cos);if(ch!=='kuro'&&cos)return 0;return ok(ch);};
+ /* ヘルメットを ぬいだ チャッピーちゃんは べつの え */
+ const rs=(ch,p)=>ch==='chappy'&&(p&&p!==G.player&&p.nh!==undefined?p.nh:S&&S.nohat)?'chappy_nohat':ch;
  const ai=animImg;animImg=function(k){if(W3A3[k]){const s=ok(k);if(s===2)return W3A3[k].im;if(s===1)return null;}return ai(k);};
  const ha=hasAnim;hasAnim=function(ch){return W3A3[ch]&&ok(ch)===2?true:ha(ch);};
- const o=drawAvatar0;drawAvatar0=function(c,ch,x,y,p){const u=use(ch,p);if(!u)return o(c,ch,x,y,p);
-  const A=W3A3[ch];if(p.inv>0&&Math.floor(p.inv*20)%2===0)c.globalAlpha=.45;c.fillStyle='rgba(0,0,0,.24)';c.beginPath();c.ellipse(x,y,14,5,0,0,7);c.fill();
+ const o=drawAvatar0;drawAvatar0=function(c,ch,x,y,p){const r3=rs(ch,p),u=use(r3,p);if(!u)return o(c,ch,x,y,p);
+  const A=W3A3[r3];if(p.inv>0&&Math.floor(p.inv*20)%2===0)c.globalAlpha=.45;c.fillStyle='rgba(0,0,0,.24)';c.beginPath();c.ellipse(x,y,14,5,0,0,7);c.fill();
   if(u===2){const t=(p.farm||(p.toolT||0)>0)&&tl(A),e=d8(p),b=D4[p.dir||'down'],tool=(p.toolT||0)>0?p.tool:null,T=performance.now();let k;c.save();c.translate(x,y);
    if(tool==='sword'||(!tool&&(p.atkT||0)>0)){const pr=tool?1-p.toolT/(p.toolMax||.32):1-p.atkT/.25;k='atk_'+b+'_'+clamp(Math.floor(pr*5),0,4);}
    else if(t&&tool&&TOOLANIM[tool])k=TOOLANIM[tool]+'_'+b+'_'+clamp(Math.floor((1-p.toolT/(p.toolMax||.48))*4),0,3);
@@ -31,7 +33,7 @@ const W3A3='''+json.dumps(A,separators=(',',':'))+''';
    const sh=A.f[k]?A:t&&t.f[k]?t:A,f=sh.f[k]||A.f['idle_'+b+'_0'],q=57/A.h;c.drawImage(sh.im,f[0],f[1],f[2],f[3],-f[4]*q,-f[5]*q,f[2]*q,f[3]*q);c.restore();}
   c.globalAlpha=1;};
  /* けんの ほのお・ひかりの ばしょも あたらしい けんに あわせる */
- const fb=drawFireBlade;drawFireBlade=function(c,ch,x,y,p,kind){if(use(ch,p)!==2)return fb(c,ch,x,y,p,kind);const n=BLADE_SEG.n;BLADE_SEG.n=Object.assign({},n,{[p.dir||'down']:W3A3[ch].g[d8(p)]});try{return fb(c,ch,x,y,p,kind);}finally{BLADE_SEG.n=n;}};
+ const fb=drawFireBlade;drawFireBlade=function(c,ch,x,y,p,kind){const r3=rs(ch,p);if(use(r3,p)!==2)return fb(c,ch,x,y,p,kind);const n=BLADE_SEG.n;BLADE_SEG.n=Object.assign({},n,{[p.dir||'down']:W3A3[r3].g[d8(p)]});try{return fb(c,ch,x,y,p,kind);}finally{BLADE_SEG.n=n;}};
  
 }
 '''
