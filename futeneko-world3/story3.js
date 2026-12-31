@@ -437,7 +437,7 @@ body.w3hand #btns{left:0!important;right:0!important;justify-content:center!impo
  const show=()=>{Y.innerHTML='🔊<span> よむ</span>';Y.classList.toggle('on',on);Y.setAttribute('aria-label','よみあげ '+(on?'オン':'オフ'));A.classList.toggle('on',big);A.setAttribute('aria-label','もじを おおきく '+(big?'オン':'オフ'));document.body.classList.toggle('mojiL',big);};
  const ja=()=>{const v=SS.getVoices().filter(q=>/^ja/i.test(q.lang));return v.find(q=>/Siri|Enhanced|Premium|Natural|Google|拡張/i.test(q.name))||v.find(q=>q.default)||v[0]||null;};
  const vol=d=>{try{const k=MUS.cur;if(k&&bgmOn&&soundOn&&(d||ducked)){ducked=d;musVol(k,MUS.tracks[k].vol*(d?.3:1),.35);}}catch(e){}};
- const SEL='[data-n2les],[data-n3a],[data-n4a],[data-n2star],[data-n3o],[data-n6y],[data-n6l],[data-n6pt],[data-w3site]';
+ const SEL='[data-n2les],[data-n3a],[data-n4a],[data-n2star],[data-n3o],[data-n6y],[data-n6l],[data-n6pt],[data-w3site],[data-w3k]';
  /* にほんごの たすけことば（は・へ）を ただしく よませる。絵文字と きごうは よまない */
  const txt=n=>{let s='';const go=e=>{for(const c of e.childNodes){if(c.nodeType===3)s+=c.textContent;else if(c.nodeType===1){if(c.tagName==='BUTTON'&&c.matches(SEL)){s+='\n'+c.textContent+'。\n';continue;}if(/^(BUTTON|SVG|IMG|STYLE)$/i.test(c.tagName)||c.classList.contains('who')||(!c.querySelector('.msg')&&c.querySelectorAll('svg').length>4))continue;if(c.tagName==='BR'){s+='\n';continue;}const b=/^(DIV|P|LI|TR)$/.test(c.tagName);if(b)s+='\n';go(c);if(b)s+='\n';}}};go(n);return s;};
  const fix=s=>s.replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu,'').replace(/※/g,'').replace(/[①②③④]/g,c=>({'①':'いち、','②':'に、','③':'さん、','④':'よん、'})[c]).replace(/フテ猫/g,'フテねこ').replace(/(?!は)([ぁ-んァ-ヶー一-龠0-9])は(?=[ 　、。！？「」…\n]|$)/g,'$1わ').replace(/([ぁ-んァ-ヶー一-龠0-9])へ(?=[ 　、。！？「」…\n]|$)/g,'$1え').replace(/へ(?=の[ 　])/g,'え').replace(/……+|――+|—+/g,'、').replace(/[「」『』（）()【】〔〕▶◀▼→←]/g,'、').replace(/[ 　]+/g,' ').replace(/[、 ]*、[、 ]*/g,'、').replace(/^[、 。]+/,'').trim();
@@ -445,7 +445,7 @@ body.w3hand #btns{left:0!important;right:0!important;justify-content:center!impo
  const stop=()=>{run++;keep=[];if(OK){try{SS.cancel();}catch(e){}}vol(0);};
  const speak=s=>{if(!OK)return;stop();const L=lines(s),id=++run;if(!L.length)return;const v=ja();if(!v&&SS.getVoices().length){on=false;put(K,0);show();toast('🔇 この きかいには、にほんごの こえが はいって いないみたい');return;}
   vol(1);let i=0;const nx=()=>{if(id!==run)return;if(i>=L.length){vol(0);return;}const q=L[i++],u=new SpeechSynthesisUtterance(q.t);u.lang='ja-JP';if(v)u.voice=v;u.rate=.95;u.pitch=q.w===1?.85:q.w===2?1.25:1.05;let d=0;const e=()=>{if(d)return;d=1;clearTimeout(T);nx();};u.onend=u.onerror=e;const T=setTimeout(e,3500+q.t.length*420);keep=[u];try{SS.resume();SS.speak(u);}catch(z){e();}};nx();};
- const can=()=>{const b=$('pbody');return !!(panelState&&b&&(G.c2pg||G.ySay||/data-n[2-6]|data-w3site|w3let/.test(b.innerHTML))&&b.querySelector('.msg,.w3let'));};
+ const can=()=>{const b=$('pbody');return !!(panelState&&b&&(G.c2pg||G.ySay||/data-n[2-6]|data-w3site|data-w3k|w3let/.test(b.innerHTML))&&b.querySelector('.msg,.w3let'));};
  const cur=()=>{const b=$('pbody');return b?txt(b):'';};
  const chk=f=>{const c=can();Y.style.display=c&&OK?'':'none';A.style.display=c?'':'none';if(!c)return;const s=cur();if(on&&(f||s!==last)){last=s;speak(s);}else last=s;};
  const tick=()=>{clearTimeout(tick.t);tick.t=setTimeout(()=>chk(0),0);};
