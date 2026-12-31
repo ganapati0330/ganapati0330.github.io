@@ -188,3 +188,18 @@ document.addEventListener('click',ev=>{const b=ev.target&&ev.target.closest&&ev.
  if(v==='ok')return fin();
  if(K.k==='re'){K.i=Math.min(3,K.i+1);SFX.harvest&&SFX.harvest();noise(.25,.12,200+K.i*120);refreshPanel();return;}
  if(K.k==='news'){const i=+v;if(K.on[i])return;K.on[i]=1;K.last=i;K.at=Date.now();for(let k=0;k<4;k++)tone(880,.05,'square',.04,0);SFX.harvest&&SFX.harvest();refreshPanel();setTimeout(()=>{if(G.w3k===K)refreshPanel();},1120);}});
+
+/* ---------- v3.80 がめんを すっきり（ChatGPTと Geminiの さいてんで、いちばんの じゃくてんだった ところ） ---------- */
+/* 13. うえの ならび：あそんで いる ときは おかね・❓・ちず・メニューだけ。たたかいの ときは ちずと メニューだけ */
+{const st=document.createElement('style');st.textContent=`body.w3s #hTime,body.w3s #fsBtn,body.w3s #netBtn{display:none!important}body.w3s.w3on #netBtn{display:block!important}body.w3s.w3fgt #hGold,body.w3s.w3fgt #helpBtn,body.w3s.w3fgt #netBtn{display:none!important}
+body.w3s.w3fgt #goal small,body.w3s.w3fgt #goal .gnav{display:none}.w3sys{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}.w3sys button{font-size:14px!important;padding:8px 12px!important}.w3sys b{flex:1 1 100%;color:#6a4a2a}`;document.head.appendChild(st);
+ let on=0;setInterval(()=>{const B=document.body.classList,c=!!(S&&S.ch3&&G.playing);B.toggle('w3s',c);if(!c)return;B.toggle('w3on',!!(S.online&&NET.ok));const f=w3InF()||B.contains('w3bt');on=f?6:Math.max(0,on-1);B.toggle('w3fgt',on>0);},200);
+ const o=openMenu;openMenu=function(){o.apply(this,arguments);const P=panelState;if(!P||!S||!S.ch3)return;const r=P.render;P.render=()=>{const h=r();if(menuTab!=='sys')return h;const k=h.indexOf('</div>')+6;return h.slice(0,k)+(`<div class="w3sys"><b>🕐 ${$('hTime').textContent}</b><button class="big gray" data-w3s="helpBtn">❓ あそびかた</button><button class="big gray" data-w3s="fsBtn">⛶ ぜんがめん</button><button class="big gray" data-w3s="netBtn">🌐 みんなで あそぶ</button></div>`)+h.slice(k);};refreshPanel();};
+ document.addEventListener('click',ev=>{const b=ev.target&&ev.target.closest&&ev.target.closest('[data-w3s]');if(!b)return;const k=b.dataset.w3s;closePanel();setTimeout(()=>$(k).click(),60);});}
+/* 14. なまえ：ちかい じゅんに、かさならない ものだけ だす */
+const W3NM=[];
+{const l=w3Lbl;w3Lbl=function(c,x,y,t,col,sz){if(S&&S.ch3&&col==='#fff4c8'&&sz===11&&W3NM.on){W3NM.push([x,y,t]);return;}return l(c,x,y,t,col,sz);};
+ const w=w3Layer;w3Layer=function(c,L){W3NM.length=0;W3NM.on=1;w(c,L);if(S&&S.ch3)L.push({y:8.9e8,f:()=>{W3NM.on=0;const p=G.player,R=[[p.x-26,p.y-70,p.x+26,p.y]];c.font='bold 11px sans-serif';W3NM.sort((a,b)=>Math.hypot(a[0]-p.x,a[1]-p.y)-Math.hypot(b[0]-p.x,b[1]-p.y));for(const [x,y,t] of W3NM){const h=c.measureText(t).width/2+3,r=[x-h,y-12,x+h,y+3];if(R.some(q=>r[0]<q[2]&&r[2]>q[0]&&r[1]<q[3]&&r[3]>q[1]))continue;R.push(r);l(c,x,y,t,'#fff4c8',11);}}});};}
+/* 15. うきでる ことば：たいりょくの ぼうと、ほかの ことばに かさねない */
+{const f=floatText;floatText=function(x,y,t,...a){if(S&&S.ch3&&G.cam&&typeof t==='string'&&!/^[-+!]?\d/.test(t)){const z=G.zoom||1,top=G.cam.y+(document.body.classList.contains('w3bt')?132:74)/z+14;y=Math.max(y,top);for(let k=0;k<6;k++){const q=G.floats.find(o=>o.life>.35&&!/^[-+!]?\d/.test(String(o.t))&&Math.abs(o.y-y)<19&&Math.abs(o.x-x)<(String(o.t).length+t.length)*7.5);if(!q)break;y=q.y+20;}
+  const h=t.length*(a[1]||14)*.5;const lf=innerWidth>innerHeight&&(y-G.cam.y)*z<235?274/z:6;x=clamp(x,G.cam.x+h+lf,Math.max(G.cam.x+h+lf,G.cam.x+G.vw-h-6));}return f(x,y,t,...a);};}
