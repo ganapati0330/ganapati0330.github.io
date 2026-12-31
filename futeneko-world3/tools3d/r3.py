@@ -52,13 +52,14 @@ def frm(pos,z,x):   # 先の向き z と刃の向き x（キャラの体の座�
 RW=rig.matrix_world
 def upd(): bpy.context.view_layer.update()
 KS=1.0
-if CHR=='N': KS=.66; print('ROOT',root.name,tuple(root.scale),[b.name for b in P if any(k in b.name for k in('Thigh','Shin'))]); root.scale=[v*KS for v in root.scale]; upd()
+HUM=CHR in 'NTD'
+if HUM: KS={'N':.66,'T':.66,'D':.66}[CHR]; print('ROOT',root.name,tuple(root.scale),[b.name for b in P if any(k in b.name for k in('Thigh','Shin'))]); root.scale=[v*KS for v in root.scale]; upd()
 RS=root.scale[0]
 def lpos(pb): return RS*(root.matrix_world.inverted()@(rig.matrix_world@pb.head))
 def _bn(n):
-    if CHR!='N': return 'mixamorig:'+n
+    if not HUM: return 'mixamorig:'+n
     for sd,x in(('Left','.L'),('Right','.R')):
-        if n.startswith(sd): return {'Arm':'UpperArm','ForeArm':'Forearm','Hand':'Hand','UpLeg':'Thigh','Leg':'Shin','Foot':'Foot'}[n[len(sd):]]+x
+        if n.startswith(sd): return next(q+x for q in {'Arm':['UpperArm'],'ForeArm':['Forearm','LowerArm'],'Hand':['Hand'],'UpLeg':['Thigh','UpLeg'],'Leg':['Shin','Leg'],'Foot':['Foot']}[n[len(sd):]] if q+x in P)
     return {'Spine1':'Spine','Spine2':'Chest'}.get(n,n)
 B=lambda n:P[_bn(n)]
 def aim(b,c,d):
@@ -67,7 +68,7 @@ def aim(b,c,d):
     v=(c.head-b.head).normalized(); t=(A@V(d)).normalized(); q=v.rotation_difference(t).to_matrix().to_4x4()
     h=M.Translation(b.head); b.matrix=h@q@h.inverted()@b.matrix; upd()
 def turn(b,ax,deg):
-    if CHR=='N' and b=='Hips' and ax==(1,0,0): b='Spine1'
+    if HUM and b=='Hips' and ax==(1,0,0): b='Spine1'
     b=B(b); upd(); A=(rig.matrix_world.inverted()@root.matrix_world).to_3x3(); a=(A@V(ax)).normalized()
     h=M.Translation(b.head); b.matrix=h@M.Rotation(math.radians(deg),4,a)@h.inverted()@b.matrix; upd()
 def arm(side,up,fo): aim(side+'Arm',side+'ForeArm',up); aim(side+'ForeArm',side+'Hand',fo)
@@ -80,13 +81,15 @@ def base(an,u):
     try:
         if ad.action_slot is None and a.slots: ad.action_slot=a.slots[0]
     except Exception as e: print(e)
-    f0,f1=a.frame_range; fr=f0+(f1-f0)*u; sc.frame_set(int(fr),subframe=fr-int(fr)); mouth(int(os.environ.get('MO','2' if CHR in 'CN' else '0'))); upd()
+    f0,f1=a.frame_range; fr=f0+(f1-f0)*u; sc.frame_set(int(fr),subframe=fr-int(fr)); mouth(int(os.environ.get('MO','2' if CHR in 'CNT' else '0'))); upd()
     k={pb.name:pb.matrix_basis.copy() for pb in P}; ad.action=None
     for pb in P: pb.matrix_basis=k[pb.name]
     upd(); chibi()
 # ヘルメットなしのチャッピーちゃんだけ、描くときに ちびキャラの体つきにする
 CS={'Neck':(1,.35,1),'Head':(2.25,2.25,2.25),'Thigh.L':(.92,.50,.92),'Thigh.R':(.92,.50,.92),'Shin.L':(.92,.50,.92),'Shin.R':(.92,.50,.92),'Foot.L':(1.1,1.1,1.1),'Foot.R':(1.1,1.1,1.1),'UpperArm.L':(1,.74,1),'UpperArm.R':(1,.74,1),'Forearm.L':(1,.74,1),'Forearm.R':(1,.74,1),'Hand.L':(1.15,1.15,1.15),'Hand.R':(1.15,1.15,1.15)}
-if CHR=='N':
+if CHR=='T': CS={'Neck':(1,.35,1),'Head':(2.1,2.1,2.1),'UpLeg.L':(.92,.55,.92),'UpLeg.R':(.92,.55,.92),'Leg.L':(.92,.55,.92),'Leg.R':(.92,.55,.92),'Foot.L':(1.15,1.15,1.15),'Foot.R':(1.15,1.15,1.15),'UpperArm.L':(1,.74,1),'UpperArm.R':(1,.74,1),'LowerArm.L':(1,.74,1),'LowerArm.R':(1,.74,1),'Hand.L':(1.15,1.15,1.15),'Hand.R':(1.15,1.15,1.15)}
+if CHR=='D': CS={'Head':(1.15,1.15,1.15)}
+if HUM:
     for n in CS:
         if n!='Neck': rig.data.bones[n].inherit_scale='NONE'
 if CHR=='N':   # 小さい画面でも めがねが見えるように ふちを太くする
@@ -94,12 +97,12 @@ if CHR=='N':   # 小さい画面でも めがねが見えるように ふちを�
         if ob.type=='MESH' and ('glasses' in ob.name.lower() or 'round frames' in ob.name.lower()):
             md=ob.modifiers.new('futoi','DISPLACE'); md.strength=float(os.environ.get('GL','.006')); md.mid_level=0; print('GLASS',ob.name,ob.dimensions[:],len(ob.data.vertices))
 def chibi():
-    if CHR!='N': return
+    if not HUM: return
     upd(); z0=min((rig.matrix_world@P[f].head).z for f in('Foot.L','Foot.R'))
     for n,v in CS.items(): P[n].scale=v
     upd(); z1=min((rig.matrix_world@P[f].head).z for f in('Foot.L','Foot.R')); h=P['Hips']; A=rig.matrix_world.inverted().to_3x3()
     h.matrix=M.Translation(A@V((0,0,z0*1.1-z1)))@h.matrix; upd()
-IDLE=os.environ.get('IDLE','News_Idle'); WALK={'F':'Walk_Grounded214','N':os.environ.get('NB','Face_SoftSmile')}.get(CHR,'Walk')
+IDLE=os.environ.get('IDLE','News_Idle'); WALK={'F':'Walk_Grounded214','N':os.environ.get('NB','Face_SoftSmile'),'T':os.environ.get('NB','News_Idle'),'D':os.environ.get('NB','Idle')}.get(CHR,'Walk')
 L3=lambda a,b,t:[x+(y-x)*t for x,y in zip(a,b)]
 def swordrest(sw=0):   # 剣を下げてもつ
     arm('Right',(-.55,-.10+sw,-.8),(-.35,-.55+sw*.6,-.75)); put('sword',frm(hand('Right'),(-.45,-.78,-.28),(0,-.3,1)))
@@ -108,11 +111,11 @@ def pose(kind,d,i,n):
     t=i/max(1,n-1)
     if kind=='idle':
         base(WALK,0 if False else .0); 
-        for q in [q for q in P if 'Mouth' not in q.name and CHR!='N']: q.matrix_basis=DREST[q.name].lerp(q.matrix_basis,0.0)
-        upd(); CHR=='N' or chibi(); b=math.sin(i/n*2*math.pi); arm('Left',(.5,-.05,-.86),(.25,-.25,-.93+.03*b)); turn('Spine2',(1,0,0),1.6*b); turn('Head',(1,0,0),-1.2*b)
+        for q in [q for q in P if 'Mouth' not in q.name and not HUM]: q.matrix_basis=DREST[q.name].lerp(q.matrix_basis,0.0)
+        upd(); HUM or chibi(); b=math.sin(i/n*2*math.pi); arm('Left',(.5,-.05,-.86),(.25,-.25,-.93+.03*b)); turn('Spine2',(1,0,0),1.6*b); turn('Head',(1,0,0),-1.2*b)
         swordrest(.03*b)
     elif kind=='walk':
-        base(WALK,0.0); ph=i/n*2*math.pi; sn,cs=math.sin(ph),math.cos(ph); amp={'F':.95,'N':.52}.get(CHR,.72)
+        base(WALK,0.0); ph=i/n*2*math.pi; sn,cs=math.sin(ph),math.cos(ph); amp={'F':.95,'N':.52}.get(CHR,.52 if CHR=='T' else .60 if CHR=='D' else .72)
         up=abs(cs)*.030*HK; h=B('Hips'); A=(rig.matrix_world.inverted()@root.matrix_world).to_3x3(); h.matrix=M.Translation(A@V((.018*sn,0,up)))@h.matrix; upd()
         turn('Hips',(0,1,0),4*sn); turn('Hips',(0,0,1),7*cs); turn('Spine1',(0,0,1),-12*cs); turn('Head',(0,0,1),5*cs); turn('Head',(0,1,0),-3*sn); turn('Hips',(1,0,0),3)
         for sd,g in(('Left',1),('Right',-1)):

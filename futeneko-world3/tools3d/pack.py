@@ -22,7 +22,7 @@ for n in names:
     ch=[np.array(Image.fromarray(p[...,i].astype('float32')).resize((w,w),Image.LANCZOS)) for i in range(4)]
     P=np.clip(np.stack(ch,2),0,1);al=P[...,3]
     ol=np.array(Image.fromarray((al*255).astype('uint8')).filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(.55))).astype(float)/255
-    ol=np.clip(ol*1.25,0,1)*.80;A=al+ol*(1-al);c=np.array([.16,.09,.05])if D[0]=='F' else np.array([.20,.16,.20]) if D[0]=='C' else np.array([.02,.02,.05])
+    ol=np.clip(ol*1.25,0,1)*.80;A=al+ol*(1-al);c=np.array([.16,.09,.05])if D[0]=='F' else np.array([.20,.16,.20]) if D[0]=='C' else np.array([.16,.09,.05]) if D[0] in 'TD' else np.array([.02,.02,.05])
     rgb=(P[...,:3]+c*(ol*(1-al))[...,None])/np.maximum(A,1e-4)[...,None]
     im=Image.fromarray((np.clip(np.dstack([rgb,A]),0,1)*255).astype('uint8'));b=im.getchannel('A').point(lambda v:255 if v>10 else 0).getbbox()
     it.append((n[:-4],im.crop(b),b))
