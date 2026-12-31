@@ -61,7 +61,7 @@ const W3OLD=['apple','bag','bed','built','call2','callPop','castleOpen','childF'
 /* 地図を 北へ 広げた ぶん、まえの セーブの 畑などの ばしょ番号を ずらす */
 function w3Shift(o){const d=(OY-(o.w3oy||192))*MW;if(d)for(const k of ['plants','soil','weeds','digs','cut','forDay','pileDay','shellDay','xDay']){const q=o[k];if(!q||typeof q!=='object'||Array.isArray(q))continue;const n={};for(const i in q)n[/^\d+$/.test(i)?+i+d:i]=q[i];o[k]=n;}o.w3oy=OY;return o;}
 function w3Begin(o){ // 第三章の はじまりの じょうたい
-  o.ch2=1;o.ch3=1;o.petRs299=1;o.sus=0;o.c2intro=1;o.nohat=0;
+  o.ch2=1;o.ch3=1;o.petRs299=1;o.sus=0;o.c2intro=1;o.nohat=o.ch==='chappy'&&o.nohat?1:0;
   const f=Object.assign({},(o.mq&&o.mq.f)||{});W3OLD.forEach(k=>{f[k]=1;});C2OBS.forEach((q,i)=>f['ob'+i]=1);C2ORE.forEach((q,i)=>f['or'+i]=1);['q0','q1','q2'].forEach(k=>f['qq_'+k]=1);C2GBP.forEach(q=>f['gb_'+q.k]=1);
   delete f.capfall;delete f.oldCastle;delete f.lostF;f.horn=4;f.good=Object.assign({bakery:1,guard:1},f.good||{});if(!f.meal)f.meal='hall';
   o.mq={c:0,s:0,f};for(let i=2;i<=10;i++)o.mq['v'+i]=1;
