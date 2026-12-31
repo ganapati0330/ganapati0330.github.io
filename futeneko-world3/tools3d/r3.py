@@ -71,7 +71,7 @@ def base(an,u):
     try:
         if ad.action_slot is None and a.slots: ad.action_slot=a.slots[0]
     except Exception as e: print(e)
-    f0,f1=a.frame_range; fr=f0+(f1-f0)*u; sc.frame_set(int(fr),subframe=fr-int(fr)); mouth(0); upd()
+    f0,f1=a.frame_range; fr=f0+(f1-f0)*u; sc.frame_set(int(fr),subframe=fr-int(fr)); mouth(int(os.environ.get('MO','2' if CHR=='C' else '0'))); upd()
     k={pb.name:pb.matrix_basis.copy() for pb in P}; ad.action=None
     for pb in P: pb.matrix_basis=k[pb.name]
     upd()
@@ -84,7 +84,7 @@ def pose(kind,d,i,n):
     t=i/max(1,n-1)
     if kind=='idle':
         base(WALK,0 if False else .0); 
-        for q in P: q.matrix_basis=DREST[q.name].lerp(q.matrix_basis,0.0)
+        for q in [q for q in P if 'Mouth' not in q.name]: q.matrix_basis=DREST[q.name].lerp(q.matrix_basis,0.0)
         upd(); b=math.sin(i/n*2*math.pi); arm('Left',(.5,-.05,-.86),(.25,-.25,-.93+.03*b)); turn('Spine2',(1,0,0),1.6*b); turn('Head',(1,0,0),-1.2*b)
         swordrest(.03*b)
     elif kind=='walk':

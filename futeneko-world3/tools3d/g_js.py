@@ -1,12 +1,12 @@
 import json
 A={}
-for k,c in(('fute','F'),('kuro','K')):
+for k,c in(('fute','F'),('chappy','C'),('kuro','K')):
     j=json.load(open(f'/home/claude/m3d/a3_{k}.json'));s=json.load(open(f'/home/claude/m3d/seg_{c}.json'));m=json.load(open(f'/home/claude/m3d/meta_{c}.json'))
     j['g']={d:[round((v[0]-m['fx'])/m['stand'],3),round((v[1]-m['fy'])/m['stand'],3),round((v[2]-m['fx'])/m['stand'],3),round((v[3]-m['fy'])/m['stand'],3)] for d,v in s.items()}
     j['src']=f'/futeneko-world3/img/a3_{k}.webp?v={m["bytes"]}';A[k]=j
-    if k=='fute':
-        t=json.load(open('/home/claude/m3d/a3_tool.json'));j['t']={'f':t['f'],'src':f'/futeneko-world3/img/a3_fute2.webp?v='+str(json.load(open('/home/claude/m3d/meta_Ftool.json'))['bytes'])}
-JS='''/* フテ猫ワールド 第三章 — 3Dモデルから えがいた フテ猫と クロネコ（v3.81〜）
+    if k!='kuro':
+        t=json.load(open('/home/claude/m3d/a3_%s2.json'%k+''));j['t']={'f':t['f'],'src':f'/futeneko-world3/img/a3_{k}2.webp?v='+str(json.load(open('/home/claude/m3d/meta_%stool.json'%c))['bytes'])}
+JS='''/* フテ猫ワールド 第三章 — 3Dモデルから えがいた フテ猫・チャッピーちゃん・クロネコ（v3.81〜）
    3Dモデルを そのまま うごかすと スマホには おもいので、まえもって 8ほうこうの コマに えがいて ある（作りかたは プロジェクトの 制作メモ） */
 const W3A3='''+json.dumps(A,separators=(',',':'))+''';
 {const ok=k=>{const A=W3A3[k];if(!A||A.ng)return 0;if(!A.im){const im=A.im=new Image();im.onerror=()=>{A.ng=1;};im.src=A.src;}return A.im.complete&&A.im.naturalWidth?2:1;};
@@ -17,7 +17,7 @@ const W3A3='''+json.dumps(A,separators=(',',':'))+''';
   if(l>.25){m.x=p.x;m.y=p.y;if(p.moving&&l<40){let a=Math.atan2(dy,dx)/(Math.PI/4),n=(Math.round(a)+8)%8;const c=D8.indexOf(m.d);let df=Math.abs(a-(c>4?c-8:c));df=Math.min(df,8-df);if(df>.62)m.d=D8[n];}else m.d=b;m.b=b;}
   else if(b!==m.b){m.b=b;m.d=b;}
   if(!m.d.includes(b))m.d=b;return m.d;};
- const use=(ch,p)=>{if(!W3A3[ch])return 0;const cos=p&&p.cos!==undefined?p.cos:(S&&S.cos);if(ch==='fute'&&cos)return 0;return ok(ch);};
+ const use=(ch,p)=>{if(!W3A3[ch])return 0;const cos=p&&p.cos!==undefined?p.cos:(S&&S.cos);if(ch!=='kuro'&&cos)return 0;if(ch==='chappy'&&(p&&p!==G.player&&p.nh!==undefined?p.nh:S&&S.nohat))return 0;return ok(ch);};
  const ai=animImg;animImg=function(k){if(W3A3[k]){const s=ok(k);if(s===2)return W3A3[k].im;if(s===1)return null;}return ai(k);};
  const ha=hasAnim;hasAnim=function(ch){return W3A3[ch]&&ok(ch)===2?true:ha(ch);};
  const o=drawAvatar0;drawAvatar0=function(c,ch,x,y,p){const u=use(ch,p);if(!u)return o(c,ch,x,y,p);
@@ -32,7 +32,7 @@ const W3A3='''+json.dumps(A,separators=(',',':'))+''';
   c.globalAlpha=1;};
  /* けんの ほのお・ひかりの ばしょも あたらしい けんに あわせる */
  const fb=drawFireBlade;drawFireBlade=function(c,ch,x,y,p,kind){if(use(ch,p)!==2)return fb(c,ch,x,y,p,kind);const n=BLADE_SEG.n;BLADE_SEG.n=Object.assign({},n,{[p.dir||'down']:W3A3[ch].g[d8(p)]});try{return fb(c,ch,x,y,p,kind);}finally{BLADE_SEG.n=n;}};
- if(typeof S==='undefined'||!S||S.ch!=='chappy')ok('fute');
+ 
 }
 '''
 open('/home/claude/site/futeneko-world3/story3_g.js','w').write(JS);print(len(JS))
