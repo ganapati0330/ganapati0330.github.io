@@ -1,0 +1,38 @@
+import json
+A={}
+for k,c in(('fute','F'),('kuro','K')):
+    j=json.load(open(f'/home/claude/m3d/a3_{k}.json'));s=json.load(open(f'/home/claude/m3d/seg_{c}.json'));m=json.load(open(f'/home/claude/m3d/meta_{c}.json'))
+    j['g']={d:[round((v[0]-m['fx'])/m['stand'],3),round((v[1]-m['fy'])/m['stand'],3),round((v[2]-m['fx'])/m['stand'],3),round((v[3]-m['fy'])/m['stand'],3)] for d,v in s.items()}
+    j['src']=f'/futeneko-world3/img/a3_{k}.webp?v={m["bytes"]}';A[k]=j
+    if k=='fute':
+        t=json.load(open('/home/claude/m3d/a3_tool.json'));j['t']={'f':t['f'],'src':f'/futeneko-world3/img/a3_fute2.webp?v='+str(json.load(open('/home/claude/m3d/meta_Ftool.json'))['bytes'])}
+JS='''/* フテ猫ワールド 第三章 — 3Dモデルから えがいた フテ猫と クロネコ（v3.81〜）
+   3Dモデルを そのまま うごかすと スマホには おもいので、まえもって 8ほうこうの コマに えがいて ある（作りかたは プロジェクトの 制作メモ） */
+const W3A3='''+json.dumps(A,separators=(',',':'))+''';
+{const ok=k=>{const A=W3A3[k];if(!A||A.ng)return 0;if(!A.im){const im=A.im=new Image();im.onerror=()=>{A.ng=1;};im.src=A.src;}return A.im.complete&&A.im.naturalWidth?2:1;};
+ const tl=A=>{const t=A.t;if(!t)return null;if(!t.im){t.im=new Image();t.im.src=t.src;}return t.im.complete&&t.im.naturalWidth?t:null;};
+ const D8=['r','dr','d','dl','l','ul','u','ur'],D4={down:'d',up:'u',left:'l',right:'r'},HAS={d:'down',u:'up',l:'left',r:'right'},mem=new WeakMap();
+ /* すすむ むきから 8ほうこうを きめる。とまったら さいごの むきの まま */
+ const d8=p=>{let m=mem.get(p);const b=D4[p.dir||'down'];if(!m){mem.set(p,m={x:p.x,y:p.y,d:b,b});return b;}const dx=p.x-m.x,dy=p.y-m.y,l=Math.hypot(dx,dy);
+  if(l>.25){m.x=p.x;m.y=p.y;if(p.moving&&l<40){let a=Math.atan2(dy,dx)/(Math.PI/4),n=(Math.round(a)+8)%8;const c=D8.indexOf(m.d);let df=Math.abs(a-(c>4?c-8:c));df=Math.min(df,8-df);if(df>.62)m.d=D8[n];}else m.d=b;m.b=b;}
+  else if(b!==m.b){m.b=b;m.d=b;}
+  if(!m.d.includes(b))m.d=b;return m.d;};
+ const use=(ch,p)=>{if(!W3A3[ch])return 0;const cos=p&&p.cos!==undefined?p.cos:(S&&S.cos);if(ch==='fute'&&cos)return 0;return ok(ch);};
+ const ai=animImg;animImg=function(k){if(W3A3[k]){const s=ok(k);if(s===2)return W3A3[k].im;if(s===1)return null;}return ai(k);};
+ const ha=hasAnim;hasAnim=function(ch){return W3A3[ch]&&ok(ch)===2?true:ha(ch);};
+ const o=drawAvatar0;drawAvatar0=function(c,ch,x,y,p){const u=use(ch,p);if(!u)return o(c,ch,x,y,p);
+  const A=W3A3[ch];if(p.inv>0&&Math.floor(p.inv*20)%2===0)c.globalAlpha=.45;c.fillStyle='rgba(0,0,0,.24)';c.beginPath();c.ellipse(x,y,14,5,0,0,7);c.fill();
+  if(u===2){const t=(p.farm||(p.toolT||0)>0)&&tl(A),e=d8(p),b=D4[p.dir||'down'],tool=(p.toolT||0)>0?p.tool:null,T=performance.now();let k;c.save();c.translate(x,y);
+   if(tool==='sword'||(!tool&&(p.atkT||0)>0)){const pr=tool?1-p.toolT/(p.toolMax||.32):1-p.atkT/.25;k='atk_'+b+'_'+clamp(Math.floor(pr*5),0,4);}
+   else if(t&&tool&&TOOLANIM[tool])k=TOOLANIM[tool]+'_'+b+'_'+clamp(Math.floor((1-p.toolT/(p.toolMax||.48))*4),0,3);
+   else if(t&&p.farm&&G.scene!=='in'&&t.f[(p.hold||'hoe')+'_'+b+'_0']){k=(p.hold||'hoe')+'_'+b+'_0';if(p.moving){const ph=(p.anim||0)*11;c.translate(0,-Math.abs(Math.sin(ph))*3.5);c.rotate(Math.sin(ph)*.06);}}
+   else if(p.moving)k='walk_'+e+'_'+Math.floor((p.anim||0)*12)%8;
+   else k='idle_'+e+'_'+[0,1,0,3][Math.floor(T/420)%4];
+   const sh=A.f[k]?A:t&&t.f[k]?t:A,f=sh.f[k]||A.f['idle_'+b+'_0'],q=57/A.h;c.drawImage(sh.im,f[0],f[1],f[2],f[3],-f[4]*q,-f[5]*q,f[2]*q,f[3]*q);c.restore();}
+  c.globalAlpha=1;};
+ /* けんの ほのお・ひかりの ばしょも あたらしい けんに あわせる */
+ const fb=drawFireBlade;drawFireBlade=function(c,ch,x,y,p,kind){if(use(ch,p)!==2)return fb(c,ch,x,y,p,kind);const n=BLADE_SEG.n;BLADE_SEG.n=Object.assign({},n,{[p.dir||'down']:W3A3[ch].g[d8(p)]});try{return fb(c,ch,x,y,p,kind);}finally{BLADE_SEG.n=n;}};
+ if(typeof S==='undefined'||!S||S.ch!=='chappy')ok('fute');
+}
+'''
+open('/home/claude/site/futeneko-world3/story3_g.js','w').write(JS);print(len(JS))
