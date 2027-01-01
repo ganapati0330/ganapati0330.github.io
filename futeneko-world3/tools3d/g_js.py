@@ -12,7 +12,7 @@ JS='''/* フテ猫ワールド 第三章 — 3Dモデルから えがいた フ�
    3Dモデルを そのまま うごかすと スマホには おもいので、まえもって 8ほうこうの コマに えがいて ある（作りかたは プロジェクトの 制作メモ） */
 const W3A3='''+json.dumps(A,separators=(',',':'))+''';
 /* 絵は はやめに よみこむ。とどかなかったら なんども やりなおす。とどくまでは とても 小さい 絵（m）を 出す */
-{const load=(o,src)=>{const pre=window.__w3pre&&window.__w3pre[src];if(pre)delete window.__w3pre[src];const im=pre||new Image();o.im=im;o.rdy=0;
+{const load=(o,src)=>{const pre=window.__w3pre&&window.__w3pre[src];if(pre)delete window.__w3pre[src];const im=pre||new Image();im.__own=1;o.im=im;o.rdy=0;
   const good=()=>{const f=()=>{o.rdy=1;o.n=0;};im.decode?im.decode().then(f,f):f();},bad=()=>{o.n=(o.n||0)+1;if(o.n>8){o.ng=1;return;}setTimeout(()=>{if(o.im===im)load(o,src);},Math.min(8000,700*o.n));};
   if(pre&&im.complete)return im.naturalWidth?good():bad();im.onload=good;im.onerror=bad;if(!pre){im.decoding='async';try{im.fetchPriority='high';}catch(e){}im.src=src;}};
  const mini=A=>{const m=A.m;if(!m.im){m.im=new Image();m.im.src=m.src;}return m.im.complete&&m.im.naturalWidth?m:null;};for(const k in W3A3)mini(W3A3[k]);

@@ -71,6 +71,6 @@ import json as _j
 _a3=_j.loads(re.search(r"const W3A3=(.*);\n", open('/home/claude/site/futeneko-world3/story3_g.js', encoding='utf8').read()).group(1))
 _src={k:v['src'] for k,v in _a3.items()}
 _pl="".join('<link rel="preload" as="script" href="'+u+'">\n' for u in re.findall(r'<script src="(/futeneko-world3/[^"]+)"', s))
-r("<style>\n*{box-sizing:border-box", _pl+"<script>(function(){var U="+_j.dumps(_src)+",K={fute:1},n,q;window.__w3pre={};for(n=0;n<3;n++)try{q=JSON.parse(localStorage.getItem('futeworld3_slot'+n));if(q&&q.ch)K[q.ch==='chappy'&&q.nohat?'chappy_nohat':q.ch]=1;}catch(e){}for(n in K)if(U[n]){var im=new Image();try{im.fetchPriority='high';}catch(e){}im.src=U[n];window.__w3pre[U[n]]=im;}})();</script>\n<style>\n*{box-sizing:border-box")
+r("<style>\n*{box-sizing:border-box", _pl+"<script>(function(){var U="+_j.dumps(_src)+",K={fute:1},n,q;window.__w3pre={};for(n=0;n<3;n++)try{q=JSON.parse(localStorage.getItem('futeworld3_slot'+n));if(q&&q.ch)K[q.ch==='chappy'&&q.nohat?'chappy_nohat':q.ch]=1;}catch(e){}for(n in K)if(U[n]){var im=new Image();try{im.fetchPriority='high';}catch(e){}im.src=U[n];window.__w3pre[U[n]]=im;}"+open("/home/claude/site/futeneko-world3/head3.js",encoding="utf8").read()+"\n})();</script>\n<style>\n*{box-sizing:border-box")
 open(DST, 'w', encoding='utf8').write(s)
 print('ok', VER, len(s))
