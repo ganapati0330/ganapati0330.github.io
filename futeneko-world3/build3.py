@@ -68,7 +68,7 @@ r("if(!G.kj&&!G.n6ride){const nm=G.n6ku", "if(!G.kj&&!G.n6ride&&(G.n6ku||coopAct
 r("if(!riding&&(st<2||!me)){const ty=E.y-(h||30)-4+dy;", "if(!riding&&!me&&(st<2||!me)&&!w3InF()){const ty=E.y-(h||30)-4+dy;")
 # ---- v3.88 スティックは 短い うごきで ぜんそく・やじるしは ボタンの うらに かくさない ----
 s=s.replace("d=Math.hypot(dx,dy),mx=50;","d=Math.hypot(dx,dy),mx=40;")
-r("  c.scale(DPR,DPR);c.translate(ex,ey);\n  if(red)", "  {const be=$('btns'),q=be&&be.getBoundingClientRect();if(q&&q.width&&ex>q.left-34&&ey>q.top-58){if(q.top-58>TOPY)ey=q.top-58;else ex=q.left-44;}if(!red)G.w3nv={x:ex,y:ey,t:performance.now()};}\n  c.scale(DPR,DPR);c.translate(ex,ey);\n  if(red)")
+r("  c.scale(DPR,DPR);c.translate(ex,ey);\n  if(red)", "  {const be=$('btns'),q=be&&be.getBoundingClientRect();if(q&&q.width&&ex>q.left-34&&ey>q.top-58){if(q.top-58>TOPY)ey=q.top-58;else ex=q.left-44;}}\n  c.scale(DPR,DPR);c.translate(ex,ey);\n  if(red)")
 # ---- v3.86 しゅじんこうの 絵を いちばん さきに よみこむ ----
 import json as _j
 _a3=_j.loads(re.search(r"const W3A3=(.*);\n", open('/home/claude/site/futeneko-world3/story3_g.js', encoding='utf8').read()).group(1))
