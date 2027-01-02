@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>フテ猫ベースボール</title>
+<meta name="description" content="バットの しんで とらえろ！ フテ猫とクロネコの なつかしい かんじの 野球ゲーム。">
+<meta name="theme-color" content="#101830">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="フテ猫ベースボール">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="apple-touch-icon.png">
+<style>
+@font-face{font-family:Dot;src:url(dot.woff2) format('woff2');font-display:block}
+:root{--navy:#101830;--cream:#fff3d6;--org:#f08a2c;--red:#e2442f;--yel:#ffd23e;--blue:#3767b8;--grass:#2f8a43;--ink:#2b1c12}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none;background:var(--navy);color:var(--cream);font-family:Dot,'Hiragino Maru Gothic ProN',sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#stage{flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center;background:var(--navy)}
+#cv{display:block;touch-action:none}
+#ctl{flex:0 0 auto;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:6px;padding:8px 14px 12px;background:#e9dcc0;border-top:5px solid var(--org);color:var(--ink)}
+body:not(.playing) #ctl{visibility:hidden}
+#pad{width:138px;height:138px;position:relative;touch-action:none;border-radius:50%;background:#d8c8a6}
+#pad i{position:absolute;background:#2b2b33;border-radius:9px;pointer-events:none}
+#pad i:nth-child(1){left:48px;top:10px;width:42px;height:118px}#pad i:nth-child(2){left:10px;top:48px;width:118px;height:42px}
+#knob{position:absolute;left:54px;top:54px;width:30px;height:30px;border-radius:50%;background:#4a4a57;pointer-events:none}
+#mid{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0}
+#bP{background:#2b2b33;color:var(--cream);border-radius:20px;font-size:13px;padding:9px 14px;touch-action:none}
+.btns{display:flex;align-items:flex-end;gap:10px}
+.bw{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:13px;min-width:66px}
+.bw span{height:16px;white-space:nowrap}
+.rb{width:66px;height:66px;border-radius:50%;font-size:26px;color:#fff;touch-action:none;box-shadow:0 5px 0 rgba(43,28,18,.45)}
+.rb.on{transform:translateY(4px);box-shadow:0 1px 0 rgba(43,28,18,.45)}
+#bA{background:var(--red)}#bB{background:var(--blue)}.rb.dim{opacity:.3}
+#bC{white-space:nowrap;background:#7a4fb5;width:auto;height:36px;border-radius:18px;font-size:13px;padding:0 12px;box-shadow:0 4px 0 rgba(43,28,18,.45)}
+#tip{flex:0 0 auto;text-align:center;font-size:13px;line-height:1.6;padding:5px 4px;height:52px;overflow:hidden;background:var(--navy);color:#dfe6ff}
+body:not(.playing) #tip{visibility:hidden}
+.ov{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;overflow:auto;touch-action:pan-y;background:var(--grass);padding:calc(14px + env(safe-area-inset-top)) 16px calc(18px + env(safe-area-inset-bottom));z-index:5}
+.ov.show{display:flex}.ov>*{max-width:460px;width:100%;flex:0 0 auto}
+.ov::before{content:'';flex:1 0 0;width:0}.ov::after{content:'';flex:1 0 0;width:0}
+#title{background:linear-gradient(#172a55 0 30%,#12644a 30% 33%,var(--grass) 33%)}
+h1{font-weight:400;text-align:center;line-height:1.05;color:var(--yel);font-size:clamp(38px,12vw,56px);-webkit-text-stroke:10px #1b1426;paint-order:stroke fill}
+h1 b{display:block;font-weight:400;color:#fff;font-size:.62em;-webkit-text-stroke:8px #1b1426}
+.cast{display:flex;justify-content:space-around;height:min(38vw,168px);margin:4px 0 8px}
+.cast button{background:none;position:relative;width:46%;height:100%;padding:0;display:flex;justify-content:center}
+.cast img{height:100%;pointer-events:none;transition:transform .15s;opacity:.55}
+.cast .sel img{opacity:1;transform:scale(1.08)}
+.cast span{position:absolute;bottom:-6px;font-size:15px;background:#1b1426;padding:3px 12px;border-radius:4px;white-space:nowrap}
+.cast .sel span{background:var(--yel);color:#1b1426}
+.set{background:var(--navy);border:3px solid var(--cream);padding:8px 12px;border-radius:4px;margin-top:10px}
+.row{display:flex;align-items:center;gap:6px;padding:4px 0;font-size:15px}.row>p{width:78px;flex:0 0 auto}
+.row button{flex:1;background:#2a3765;border-radius:4px;padding:10px 2px;white-space:nowrap}.row button.sel{background:var(--yel);color:#1b1426}
+.big{display:block;background:var(--red);font-size:26px;color:#fff;padding:14px;border-radius:6px;margin-top:12px;box-shadow:0 6px 0 #8e2318}.big:active{transform:translateY(4px);box-shadow:0 2px 0 #8e2318}.big:disabled{opacity:.6}
+.sub{display:flex;gap:8px;margin-top:14px}.sub button,.sub a{flex:1;text-align:center;text-decoration:none;color:var(--cream);background:var(--navy);padding:11px 4px;border-radius:5px;font-size:15px}
+.note{font-size:12px;text-align:center;margin-top:10px;line-height:1.6;color:#e7f5da}
+#tRec{min-height:18px}
+.card{background:var(--navy);border:3px solid var(--cream);border-radius:4px;padding:14px;line-height:1.75;font-size:15px}.card h2{font-weight:400;color:var(--yel);font-size:18px;margin-top:8px}.card h2:first-child{margin-top:0}
+#rTitle{text-align:center;font-size:44px;-webkit-text-stroke:8px #1b1426;paint-order:stroke fill}#rTitle.win{color:var(--yel)}
+#rCv{display:block;width:100%;max-width:400px;margin:0 auto}
+table{border-collapse:collapse;width:100%;font-size:17px;text-align:center}td,th{font-weight:400;border:1px solid #46558c;padding:7px 2px;min-width:20px}.sum{color:var(--yel)}
+.credit{font-size:11px;line-height:1.6;color:#cfd9f2;word-break:break-word}
+@media (orientation:landscape) and (max-height:600px){
+ #app{display:grid;grid-template-columns:minmax(160px,1fr) auto minmax(190px,1fr);grid-template-rows:1fr}
+ #stage{grid-column:2;grid-row:1;width:min(88.9vh,56vw)}#ctl{display:contents}
+ #pad{grid-column:1;grid-row:1;align-self:end;justify-self:center;margin-bottom:22px}#mid{grid-column:1;grid-row:1;align-self:start;margin-top:12px}.btns{grid-column:3;grid-row:1;align-self:end;justify-self:center;margin-bottom:26px;color:var(--cream)}
+ #tip{grid-column:3;grid-row:1;align-self:start;margin-top:10px;font-size:12px;height:auto;line-height:1.9;text-wrap:balance}
+ body:not(.playing) #pad,body:not(.playing) #mid,body:not(.playing) .btns{visibility:hidden}
+}
+@media (min-width:760px) and (min-height:601px){#ctl{width:560px;align-self:center;border-radius:12px 12px 0 0}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="stage"><canvas id="cv" width="480" height="540" aria-label="野球ゲームの画面"></canvas></div>
+ <div id="tip"></div>
+ <div id="ctl">
+  <div id="pad" aria-label="じゅうじボタン"><i></i><i></i><div id="knob"></div></div>
+  <div id="mid"><button id="bP">ポーズ</button><div id="wC" style="visibility:hidden"><button id="bC"><span id="cC"></span></button></div></div>
+  <div class="btns"><div class="bw"><span id="cB"></span><button class="rb" id="bB">B</button></div><div class="bw"><span id="cA"></span><button class="rb" id="bA">A</button></div></div>
+ </div>
+</div>
+
+<section class="ov scroll" id="title">
+ <h1><b>フテ猫</b>ベースボール</h1>
+ <div class="cast"><button data-o="me" data-v="fute"><img src="img/fute_title.webp" alt=""><span>フテ猫で あそぶ</span></button><button data-o="me" data-v="kuro"><img src="img/kuro_title.webp" alt=""><span>クロネコで あそぶ</span></button></div>
+ <div class="set">
+  <div class="row"><p>つよさ</p><button data-o="level" data-v="easy">やさしい</button><button data-o="level" data-v="normal">ふつう</button><button data-o="level" data-v="hard">つよい</button></div>
+  <div class="row"><p>イニング</p><button data-o="innings" data-v="3">3かい</button><button data-o="innings" data-v="6">6かい</button><button data-o="innings" data-v="9">9かい</button></div>
+  <div class="row"><p>うちかた</p><button data-o="lefty" data-v="false">みぎうち</button><button data-o="lefty" data-v="true">ひだりうち</button></div>
+  <div class="row"><p>まもり</p><button data-o="auto" data-v="true">おまかせ</button><button data-o="auto" data-v="false">じぶんで</button></div>
+ </div>
+ <button class="big" id="go" disabled>よみこみちゅう…</button>
+ <div class="sub"><button id="how">あそびかた</button><button id="tSnd"></button><a href="../">もどる</a></div>
+ <p class="note" id="tRec"></p><p class="note">© 泉正道 / フテ猫実行委員会　<span id="ver"></span></p>
+</section>
+
+<section class="ov scroll" id="howto">
+ <div class="card">
+  <h2>うつ</h2><p>じゅうじボタンで バットを うごかして、あかい「しん」を ボールに あわせる。画面を ゆびで なぞっても うごくよ。</p><p>Ａは なげたあと はやめに おして OK。ボールが くると じどうで ふる。ボールだまは おさずに みおくろう。</p><p>ボールの すこし したを うつと たかく とぶ。うえを うつと ゴロ。Ｂを おしたままで バント。</p>
+  <h2>なげる</h2><p>ひだり・みぎで ねらって Ａ。した＋Ａは はやい たま、うえ＋Ａは おそい たま、Ｂは おちる フォーク。</p><p>なげたあとも じゅうじボタンで まがる！ 「まきゅう」は 1しあいに 3きゅうだけ。</p>
+  <h2>まもる</h2><p>「おまかせ」は じぶんで おいかけて なげてくれる。じゅうじボタンで うごかしても いいよ。</p><p>みぎ＋Ａ＝1るい、うえ＋Ａ＝2るい、ひだり＋Ａ＝3るい、した＋Ａ＝ホーム。Ａだけなら いちばん いい 塁へ。</p>
+  <h2>はしる</h2><p>ランナーは じぶんで はしる。Ｂで「すすめ」、Ａで「もどれ」。</p>
+  <h2>パソコン</h2><p>やじるしキー、Z＝Ａ、X＝Ｂ、C＝まきゅう、P＝ポーズ。</p>
+  <h2>うごきの データ</h2>
+  <p class="credit">Motion: "Booca All Sports" by Booca, Inc. (booca.org), CC BY 4.0 (creativecommons.org/licenses/by/4.0), changed: transferred to our characters and adjusted. Parts of the recordings were obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. Font: DotGothic16 (SIL OFL 1.1).</p>
+ </div>
+ <button class="big" id="hBack">もどる</button>
+</section>
+
+<section class="ov" id="pause"><div class="card" style="text-align:center;font-size:26px">ポーズ</div><button class="big" id="pBack">つづける</button><div class="sub"><button id="pHow">あそびかた</button><button id="pSnd"></button><button id="pHome">やめる</button></div></section>
+
+<section class="ov scroll" id="result"><p id="rTitle"></p><canvas id="rCv" width="520" height="240"></canvas><div class="card"><table id="rTable"></table></div><button class="big" id="rAgain">もういちど</button><div class="sub"><button id="rHome">タイトルへ</button></div><p class="note" id="rRec"></p></section>
+<script src="game.js?v=1.0"></script>
+<script src="ui.js?v=1.0"></script>
+</body>
+</html>
