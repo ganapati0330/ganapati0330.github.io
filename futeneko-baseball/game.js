@@ -1,7 +1,7 @@
 'use strict';
 /* フテ猫ベースボール v1.0 : 絵に触らない試合の計算（テストでも使う） */
 (function (root) {
-  var VERSION = 'v1.0';
+  var VERSION = 'v1.01';
   var BD = 18;                                  // 塁と塁のあいだ
   var H2 = BD * Math.SQRT1_2;
   var BASES = [[0, 0], [H2, H2], [0, H2 * 2], [-H2, H2]];

@@ -173,7 +173,7 @@
   var msg = null, party = [], tip = null;
   function say(s, col, big) { msg = { s: s, t: 0, col: col || '#fff', big: big }; }
   function drawMsg(dt) {
-    if (msg) { msg.t += dt; var a = clamp(msg.t / 0.1, 0, 1), s = (msg.big ? 50 : 38) * (1.35 - 0.35 * a), y = msg.big ? 250 : 262; cx.font = s + 'px Dot'; var w = cx.measureText(msg.s).width; if (w > W - 26) s *= (W - 26) / w; txt(msg.s, 240, y, s, msg.col, 'center', 9); if (msg.t > (msg.big ? 2.6 : 1.25)) msg = null; }
+    if (msg) { msg.t += dt; var a = clamp(msg.t / 0.1, 0, 1), s = (msg.big ? 50 : 38) * (1.35 - 0.35 * a), y = msg.big ? 250 : 262; cx.font = s + 'px Dot'; var w = cx.measureText(msg.s).width; if (w > W - 26) s *= (W - 26) / w; txt(msg.s, 240, y, s, msg.col, 'center', 9); if (msg.t > (msg.big ? 2.0 : 1.25)) msg = null; }
     party = party.filter(function (p) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 260 * dt; cx.fillStyle = p.c; cx.fillRect(p.x, p.y, 7, 7); return p.y < H + 10; });
   }
   function emo(g, c, happy, x, y, s, T) { var i = happy ? 3 + [0, 1, 2, 1][Math.floor(T * 5) % 4] : 6 + Math.floor(T * 1.5) % 2; cell(c + '_emo', i, 8, 256, 256, x - s / 2, y - s + (happy ? -Math.abs(Math.sin(T * 7)) * 16 : 0), s, s); }
@@ -207,7 +207,7 @@
   addEventListener('resize', fit); addEventListener('orientationchange', function () { setTimeout(fit, 250); });
   function show(id) { ['title', 'howto', 'pause', 'result'].forEach(function (k) { $(k).classList.toggle('show', k === id); }); document.body.classList.toggle('playing', !!game); }
   function pause(v) { if (!game || game.over) return; paused = v; clearInput(); show(v ? 'pause' : ''); }
-  function start() { audio(); sfx('btn'); loaded.then(function () { if (!bgP) buildBG(); game = new FB.Game(opt); window.__g = game; paused = false; msg = null; tip = null; cap = ''; party = []; clearInput(); show(''); fit(); bgm('play'); say('プレイボール！', '#fff3a8', true); acc = 0; }); }
+  function start() { audio(); sfx('btn'); loaded.then(function () { if (!bgP) buildBG(); game = new FB.Game(opt); game.cpuWait = 2.4; window.__g = game; paused = false; msg = null; tip = null; cap = ''; party = []; clearInput(); show(''); fit(); bgm('play'); say('プレイボール！', '#fff3a8', true); acc = 0; }); }
   function table(g) { var n = Math.max(g.max, g.line[0].length), h = '<tr><th></th>'; for (var i = 1; i <= n; i++) h += '<th>' + i + '</th>'; h += '<th>計</th><th>安</th></tr>'; [0, 1].forEach(function (t) { h += '<tr><th>' + SHORT[who(t)] + '</th>'; for (var i = 0; i < n; i++) h += '<td>' + (g.line[t][i] === undefined ? (t === 1 && i === g.line[0].length - 1 ? '×' : '') : g.line[t][i]) + '</td>'; h += '<td class="sum">' + g.score[t] + '</td><td>' + g.hits[t] + '</td></tr>'; }); return h; }
   function finish(g) {
     var w = g.score[0] > g.score[1], d = g.score[0] === g.score[1]; if (w) rec.w++; else if (d) rec.d++; else rec.l++; saveRec(); bgm(null); sfx(w ? 'win' : d ? 'change' : 'lose');

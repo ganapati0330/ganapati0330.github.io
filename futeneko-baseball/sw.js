@@ -1,5 +1,5 @@
-const CACHE='futeneko-baseball-v1.0';
-const ASSETS=['./','./index.html','./game.js?v=1.0','./ui.js?v=1.0','./dot.woff2'];
+const CACHE='futeneko-baseball-v1.01';
+const ASSETS=['./','./index.html','./game.js?v=1.01','./ui.js?v=1.01','./dot.woff2'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
 self.addEventListener('fetch',e=>{
