@@ -11,3 +11,5 @@ function go(j){var im=j.im,done=0;if(im.__u!==j.u)return;run++;
  im.addEventListener('load',ok);im.addEventListener('error',ng);D.set.call(im,j.n?j.u+(j.u.indexOf('?')<0?'?':'&')+'r='+j.n:j.u);}
 window.Image=function(w,h){var im=new O(w,h);Object.defineProperty(im,'src',{configurable:true,enumerable:true,get:function(){return D.get.call(im)||im.__u||'';},set:function(u){u=String(u);im.__u=u;if(!u||/^(data|blob):/.test(u)||im.__own)return D.set.call(im,u);W.push({im:im,u:u,r:rank(u),n:0});setTimeout(pump,0);}});return im;};
 window.Image.prototype=O.prototype;window.__w3imq=function(){return W.length+run;};
+/* おもい しごとを すこしずつ すすめる（だいめいが めん で とまらない ように） */
+var BG=[];window.w3Bg=function(g){BG.push(g);if(BG.length===1)setTimeout(bg,30);};function bg(){var t=performance.now();while(BG.length&&performance.now()-t<6){try{if(BG[0].next().done)BG.shift();}catch(e){BG.shift();}}if(BG.length)setTimeout(bg,12);}

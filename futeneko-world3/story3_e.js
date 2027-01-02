@@ -31,13 +31,26 @@ function w3Kd(x,y){if(!inMap(x,y))return null;const i=idx(x,y),t=tiles[i];if(t==
 const w3Rk=k=>k==null?9:W3RK[k]==null?5:W3RK[k];
 /* 16×16マスを 1まいに ためる（1マス64px。いま 見える ところだけ） */
 const W3CK=new Map(),W3CN=16;{const cl=gchunks.clear.bind(gchunks);gchunks.clear=()=>{cl();W3CK.clear();};}
-function w3Chunk(cx,cy){const key=cx+','+cy;let cv=W3CK.get(key);if(cv&&!(cv.ms&&performance.now()-cv.ms>400)){W3CK.delete(key);W3CK.set(key,cv);return cv;}
+/* v3.90 いちどに えがくと あるいて いて とまるので、1れつずつ すこしずつ えがける ように した（function*）。すすむ さきは w3Ahead が まえもって えがく */
+const w3Old=v=>!v||(v.ms&&performance.now()-v.ms>400);let W3GJ=null;
+{const cl=gchunks.clear.bind(gchunks);gchunks.clear=()=>{cl();W3GJ=null;};}
+function w3Chunk(cx,cy){const key=cx+','+cy;let cv=W3CK.get(key);if(!w3Old(cv)){W3CK.delete(key);W3CK.set(key,cv);return cv;}
+  let g=W3GJ&&W3GJ.k==='a'+key?W3GJ.g:w3ChunkG(cx,cy),q;do q=g.next();while(!q.done);if(W3GJ&&W3GJ.k==='a'+key)W3GJ=null;return q.value;}
+function w3Ahead(){if(!S||!S.ch3||!G.playing||G.kj||G.scene!=='out')return;const t0=performance.now();
+  while(performance.now()-t0<3){if(!W3GJ){const Z=W3CN*TS,M=TS*10,vx=G.cam.x,vy=G.cam.y,mx=vx+G.vw/2,my=vy+G.vh/2;let b=null,bd=1e9;
+     for(let cy=Math.floor((vy-M)/Z);cy<=Math.floor((vy+G.vh+M)/Z);cy++)for(let cx=Math.floor((vx-M)/Z);cx<=Math.floor((vx+G.vw+M)/Z);cx++){if(cx*W3CN>=X1||cy*W3CN>=Y1||(cx+1)*W3CN<=X0||(cy+1)*W3CN<=Y0)continue;
+       const d=Math.hypot((cx+.5)*Z-mx,(cy+.5)*Z-my),v=W3CK.get(cx+','+cy);if(d>=bd)continue;
+       if(w3Old(v)){if(v&&v.ms&&d>Z*1.5)continue;b=['a'+cx+','+cy,()=>w3ChunkG(cx,cy)];bd=d;}
+       else if(!v.full&&!v.ms){const gx=Math.floor(cx*W3CN/GCT),gy=Math.floor(cy*W3CN/GCT),k=gx+','+gy;if(!gchunks.has(k)){b=['b'+k,function*(){const q=yield* w3GcG(gx,gy);if(!gchunks.has(k)){gchunks.set(k,q);while(gchunks.size>12)gchunks.delete(gchunks.keys().next().value);}}];bd=d;}}}
+     if(!b)return;W3GJ={k:b[0],g:b[1]()};}
+   const J=W3GJ;if(J.g.next().done&&W3GJ===J)W3GJ=null;}}
+function* w3ChunkG(cx,cy){const key=cx+','+cy;let cv,full=true;
   let miss=false;const TQ=(c,k,X,Y)=>{const im=w3Tx(k);if(!im){miss=true;return false;}const q=im.naturalWidth/8;c.drawImage(im,(((X%8)+8)%8)*q,(((Y%8)+8)%8)*q,q,q,(X-cx*W3CN)*64,(Y-cy*W3CN)*64,64,64);return true;};
   cv=document.createElement('canvas');cv.width=cv.height=W3CN*64;const c=cv.getContext('2d');let any=false;
-  for(let y=cy*W3CN;y<cy*W3CN+W3CN;y++)for(let x=cx*W3CN;x<cx*W3CN+W3CN;x++){if(!inMap(x,y))continue;const i=idx(x,y),t=tiles[i],px=(x-cx*W3CN)*64,py=(y-cy*W3CN)*64;
+  for(let y=cy*W3CN;y<cy*W3CN+W3CN;y++)for(let x=cx*W3CN;x<cx*W3CN+W3CN;x++){if(x===cx*W3CN)yield;if(!inMap(x,y))continue;const i=idx(x,y),t=tiles[i],px=(x-cx*W3CN)*64,py=(y-cy*W3CN)*64;
    let D=null,bd=1e9;for(const q of W3DGN){const r=q[0]();if(!w3in(x,y,{x:r.x-22,y:r.y-16,w:r.w+44,h:r.h+32}))continue;const d=Math.max(r.x-x,x-r.x-r.w+1,r.y-y,y-r.y-r.h+1,0);if(d<bd){bd=d;D=q;}}
    if(D){any=true;if(t===T.CAVE&&!objs[i])TQ(c,D[1],x,y);else{TQ(c,D[2],x,y);const f=d=>inMap(x,y+d)&&tiles[idx(x,y+d)]===T.CAVE&&!objs[idx(x,y+d)];const n=f(1)?.08:f(2)?.22:f(3)?.5:.8;c.fillStyle=`rgba(10,8,24,${n})`;c.fillRect(px,py,64,64);if(f(1)){c.fillStyle='rgba(10,8,24,.4)';c.fillRect(px,py+58,64,6);}}continue;}
-   const k=w3Kd(x,y);if(!k)continue;any=true;if(k==='g_sea'){TQ(c,k,x,y);w3Pad(c,i,px,py);continue;}
+   const k=w3Kd(x,y);if(!k){full=false;continue;}any=true;if(k==='g_sea'){TQ(c,k,x,y);w3Pad(c,i,px,py);continue;}
    if(k==='g_shore'){const ld=(a,b)=>inMap(x+a,y+b)&&tiles[idx(x+a,y+b)]!==T.WATER&&tiles[idx(x+a,y+b)]!==T.BRIDGE,m=(ld(0,-1)?1:0)|(ld(1,0)?2:0)|(ld(0,1)?4:0)|(ld(-1,0)?8:0),dg=(ld(1,-1)?1:0)|(ld(1,1)?2:0)|(ld(-1,1)?4:0)|(ld(-1,-1)?8:0);let un=null;for(const [a,b] of [[0,-1],[1,0],[0,1],[-1,0],[1,-1],[1,1],[-1,1],[-1,-1]])if(ld(a,b)){const kk=w3Kd(x+a,y+b);if(kk&&W3RK[kk]!==9){un=kk;break;}}
     TQ(c,un||(LAKE.w[i]===2?'g_sand':'g_grass'),x,y);for(const [kk,dp] of [['g_sand',.1],['#c4ecf4',.24],['g_sea',.31]]){const e=w3Shore(kk,x,y,m,dg,dp);if(e)c.drawImage(e,px,py);else miss=true;}w3Pad(c,i,px,py);continue;}
    if(k==='g_pier'){const wt=(a,b)=>inMap(x+a,y+b)&&tiles[idx(x+a,y+b)]===T.WATER,N=wt(0,-1),B=wt(0,1),V=wt(-1,0)&&wt(1,0)||(!N&&!B&&(wt(-1,0)||wt(1,0)));
@@ -46,8 +59,8 @@ function w3Chunk(cx,cy){const key=cx+','+cy;let cv=W3CK.get(key);if(cv&&!(cv.ms&
     if((x+y)%2===0){for(const [on,X,Y] of [[N,px+22,py-2],[B,px+22,py+42],[wt(-1,0),px-2,py+20],[wt(1,0),px+46,py+20]])if(on){c.fillStyle='#4a2c14';c.fillRect(X,Y,20,20);c.fillStyle='#a87848';c.fillRect(X+3,Y+2,14,10);}}continue;}
    const r=w3Rk(k);let m=0,un=null;[[0,-1],[1,0],[0,1],[-1,0]].forEach(([a,b],s)=>{const kk=w3Kd(x+a,y+b);if(kk&&w3Rk(kk)<r&&(!inMap(x+a,y+b)||bldGrid[idx(x+a,y+b)]<0)){m|=1<<s;if(!un||w3Rk(kk)<w3Rk(un))un=kk;}});
    if(!m){TQ(c,k,x,y);continue;}TQ(c,un,x,y);const e=w3Edge(k,x,y,m);if(e)c.drawImage(e,px,py);else miss=true;}
-  cv.any=any;cv.ms=miss?performance.now():0;{W3CK.set(key,cv);while(W3CK.size>Math.max(8,(Math.ceil(G.vw/512)+1)*(Math.ceil(G.vh/512)+1)+2))W3CK.delete(W3CK.keys().next().value);}return cv;}
-{const dg=drawGround;drawGround=function(c,vx,vy,vw,vh){dg(c,vx,vy,vw,vh);if(!S||!S.ch3||G.kj)return;const Z=W3CN*TS;
+  cv.any=any;cv.full=full&&any;cv.ms=miss?performance.now():0;{W3CK.set(key,cv);while(W3CK.size>Math.max(14,(Math.ceil(G.vw/512)+1)*(Math.ceil(G.vh/512)+1)+4))W3CK.delete(W3CK.keys().next().value);}return cv;}
+{const dg=drawGround;drawGround=function(c,vx,vy,vw,vh){if(!S||!S.ch3||G.kj)return dg(c,vx,vy,vw,vh);const Z=W3CN*TS;let all=true;for(let cy=Math.floor(vy/Z);cy<=Math.floor((vy+vh)/Z);cy++)for(let cx=Math.floor(vx/Z);cx<=Math.floor((vx+vw)/Z);cx++){const v=w3Chunk(cx,cy);if(!v.full||v.ms)all=false;}if(!all)dg(c,vx,vy,vw,vh);
   for(let cy=Math.floor(vy/Z);cy<=Math.floor((vy+vh)/Z);cy++)for(let cx=Math.floor(vx/Z);cx<=Math.floor((vx+vw)/Z);cx++){const cv=w3Chunk(cx,cy);if(!cv.any)continue;const ox=cx*Z,oy=cy*Z,sx=Math.max(vx,ox),sy=Math.max(vy,oy),ex=Math.min(vx+vw,ox+Z),ey=Math.min(vy+vh,oy+Z);if(ex>sx&&ey>sy)c.drawImage(cv,(sx-ox)*2,(sy-oy)*2,(ex-sx)*2,(ey-sy)*2,sx,sy,ex-sx,ey-sy);}};}
 /* はいけい（よこに くり返す） */
 function w3BgX(c,k,x,y,w,h,off,Y,H){const im=w3Tx(k);if(!im)return false;const W=H*im.naturalWidth/im.naturalHeight,o=((off%W)+W)%W;for(let X=x-((x-o)%W+W)%W;X<x+w;X+=W)c.drawImage(im,X,Y,W+1,H);return true;}

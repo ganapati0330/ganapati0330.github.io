@@ -69,6 +69,24 @@ r("if(!riding&&(st<2||!me)){const ty=E.y-(h||30)-4+dy;", "if(!riding&&!me&&(st<2
 # ---- v3.88 スティックは 短い うごきで ぜんそく・やじるしは ボタンの うらに かくさない ----
 s=s.replace("d=Math.hypot(dx,dy),mx=50;","d=Math.hypot(dx,dy),mx=40;")
 r("  c.scale(DPR,DPR);c.translate(ex,ey);\n  if(red)", "  {const be=$('btns'),q=be&&be.getBoundingClientRect();if(q&&q.width&&ex>q.left-34&&ey>q.top-58){if(q.top-58>TOPY)ey=q.top-58;else ex=q.left-44;}}\n  c.scale(DPR,DPR);c.translate(ex,ey);\n  if(red)")
+# ---- v3.90 サクサク うごく ように ----
+def r1(a,c):
+    global s
+    assert s.count(a)==1,(s.count(a),a[:90]); s=s.replace(a,c)
+r1("function drawGroundChunk(gcx,gcy){","function* w3GcG(gcx,gcy){")
+r1("  return mk(GCH,GCH,(c)=>{\n    c.translate(-gcx*GCH","  const w3cv=document.createElement('canvas');w3cv.width=w3cv.height=GCH;{const c=w3cv.getContext('2d');\n    c.translate(-gcx*GCH")
+r1("      let t=w3GT(x,y,tiles[idx(x,y)]);const px=x*TS","      if(x===TX0)yield;let t=w3GT(x,y,tiles[idx(x,y)]);const px=x*TS")
+r1("rr(c,px+12,py+6,8,22,2);\n    }\n  });\n}\nfunction buildMini","rr(c,px+12,py+6,8,22,2);\n    }\n  }\n  return w3cv;\n}\nfunction drawGroundChunk(a,b){const g=w3GcG(a,b);let q;do q=g.next();while(!q.done);return q.value;}\nfunction buildMini")
+r1("function buildGobSlimeTints(){","function* w3GobG(){")
+r1("  for(const t of GOBT){const d","  for(const t of GOBT){yield;const d");r1("  for(const t of SLMT){const d","  for(const t of SLMT){yield;const d")
+r1("function buildWolfTints(){buildGobSlimeTints();","function buildWolfTints(){w3Bg(w3WolfG());}\nfunction* w3WolfG(){yield* w3GobG();")
+r1("  for(const t in WOLFT){try","  for(const t in WOLFT){yield;try")
+r1("function buildGolTints(){","function buildGolTints(){w3Bg(w3GolG());}\nfunction* w3GolG(){")
+r1("  for(const t in GOLT){const tc","  for(const t in GOLT){yield;const tc")
+r1("  DPR=Math.min(2,window.devicePixelRatio||1);","  DPR=Math.min(G.w3q||2,window.devicePixelRatio||1);")
+r1("  netProbe(NET.base,null,reg=>{\n    btn.disabled=false;","  w3Name(nm,reg=>{\n    btn.disabled=false;")
+r1("なまえを かくにんちゅう…（10びょう くらい）","はじめるよ…")
+r1("    else setTimeout(()=>toast('サーバーに つながらなかったので、つながったら とうろくするね'),2200);","")
 # ---- v3.86 しゅじんこうの 絵を いちばん さきに よみこむ ----
 import json as _j
 _a3=_j.loads(re.search(r"const W3A3=(.*);\n", open('/home/claude/site/futeneko-world3/story3_g.js', encoding='utf8').read()).group(1))

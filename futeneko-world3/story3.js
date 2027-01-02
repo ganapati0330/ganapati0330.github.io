@@ -417,7 +417,7 @@ body.w3hand #btns{left:0!important;right:0!important;justify-content:center!impo
  {const t0=toast;toast=function(t){if(/^📜 つぎに やること/.test(String(t)))return;return t0.apply(this,arguments);};}
  const ft=floatText;floatText=function(x,y,t,col,sz){if(bt()&&/^[-ー−]?\d+!?$/.test(String(t))){x+=rnd(-34,34);y-=rnd(0,16);}else if(bt()){for(let i=0;i<5;i++)if(G.floats.some(f=>f.life>.35&&!/^[-!]?\d/.test(String(f.t))&&Math.abs(f.x-x)<150&&Math.abs(f.y-y)<19))y-=21;}return ft(x,y,t,col,sz);};}
 /* v3.55〜56 こうげきの れんだで、ひらいた ばかりの ものがたりが とばされない ように する */
-{const s=c2PgShow;c2PgShow=function(){const P=G.c2pg;G.pgT=performance.now()+(P&&P.i===0?900:300);return s.apply(this,arguments);};
+{const s=c2PgShow;c2PgShow=function(){const P=G.c2pg;G.pgT=performance.now()+(P&&P.i===0?450:120);return s.apply(this,arguments);};
  document.addEventListener('click',ev=>{if(G.c2pg&&performance.now()<(G.pgT||0)&&ev.isTrusted&&ev.target.closest&&ev.target.closest('#panel button,#panelWrap')&&!ev.target.closest('.yb')){ev.stopPropagation();ev.preventDefault();}},true);
  const e=spaceEvent;spaceEvent=function(){if(G.c2pg&&performance.now()<(G.pgT||0))return true;return e.apply(this,arguments);};}
 /* v3.56 たたかいの さいちゅうは、ドラゴンや なかまに ふれても まどを ひらかない（あるく ゆびが あたって たたかいが とまって いた） */

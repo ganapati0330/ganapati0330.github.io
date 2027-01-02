@@ -29,3 +29,15 @@ window.addEventListener('touchend',e=>{if(!tp)return;for(const t of e.changedTou
 document.addEventListener('click',e=>{const t=e.target;if(!t||!t.closest)return;
  if(t.closest('.w3pg')&&!t.closest('button,a,input,canvas,[data-act]')){if(performance.now()<(G.pgT||0)||performance.now()-(G.w3tp||0)<350)return;const k=document.querySelectorAll('#pbody .w3ft button.big');if(k.length===1&&k[0].dataset.act==='c2pg'){G.w3tp=performance.now();k[0].click();}return;}
  if(t===$('panelWrap')&&panelState&&!G.c2pg&&document.querySelector('#pbody .tab,#pbody .bagt'))closePanel();});}
+
+/* ---------- v3.90 サクサク うごく ように ---------- */
+/* 1. なまえの かくにんは、キャラを えらんで いる あいだに すませる。まに あわなければ 0.6びょうで はじめて、あとから しらせる */
+let w3Name;{let P=null,at=0;const pre=()=>{if(P&&Date.now()-at<60000)return P;at=Date.now();P={reg:null,done:0,f:[]};const q=P;netProbe(NET.base,null,g=>{q.reg=g;q.done=1;if(!g)at=0;q.f.forEach(f=>f(g));q.f=[];});return q;};
+ const o=openCharSel;openCharSel=function(){const v=o.apply(this,arguments);try{pre();}catch(e){}return v;};
+ w3Name=(nm,cb)=>{let q;try{q=pre();}catch(e){return cb(null);}if(q.done)return cb(q.reg);let end=0;const go=g=>{if(end)return;end=1;cb(g);};const t=setTimeout(()=>{go(null);q.f.push(g=>{if(g&&S&&S.name===nm&&Object.values(g).some(v=>sameName(v.n,nm)&&v.pid!==S.pid))setTimeout(()=>toast('「'+nm+'」は ほかの ひとも つかって いるよ。メニューの「せってい」で かえられるよ'),1500);});},600);q.f.push(g=>{clearTimeout(t);go(g);});};}
+/* 2. すすむ さきの じめんを まえもって えがく */
+{const l=loopBody;loopBody=function(n){l(n);if(!G.paused)w3Ahead();};}
+/* 3. おそい スマホでは 絵の こまかさを すこし さげる。かわらなければ もとに もどす */
+{let a=[],last=0,lv=0,base=0,lock=0,wait=8;const Q=[2,1.5,1.2],l=loopBody;loopBody=function(n){l(n);const t=performance.now(),d=t-last;last=t;if(lock||!G.playing||G.paused||document.hidden||d>400)return;if(wait>0){wait-=d/1000;return;}a.push(d);if(a.length<100)return;const m=a.sort((x,y)=>x-y)[50];a=[];
+  if(lv&&base&&m>base*.87){lv--;G.w3q=Q[lv];resize();lock=1;return;}
+  if(m>26&&lv<Q.length-1&&Q[lv+1]<(window.devicePixelRatio||1)){base=m;lv++;G.w3q=Q[lv];resize();wait=2;}else if(m<=26){base=0;wait=10;}else lock=1;};}
