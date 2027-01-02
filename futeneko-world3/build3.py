@@ -28,7 +28,7 @@ r('まおうが いなくなった あとの せかい。ふぶきの なかで 
   'まおうの こ、フテ猫。こんどは <b>よっつの くに</b>を めぐる たびに でる。<br>ライバルの <b>クロネコ</b>と きそいながら、こまって いる ひとを たすけ、<b>じぶんの くに</b>を そだてよう。<br>まおうの こは、<b>ゆうしゃに なれる</b>の？')
 r("ようこそ フテ猫ワールド だい2しょうへ！", "ようこそ フテ猫ワールド だい3しょうへ！")
 r("mk2('🎒 だい1しょうの キャラで あそぶ',()=>openCh1Pick())", "mk2('🎒 だい2しょうの つづきから あそぶ',()=>w3PickOpen())")
-r("/* ================= BOOT ================= */", "</script>\n<script src=\"/futeneko-world3/story3_m.js?v=" + VER + "\"></script>\n<script src=\"/futeneko-world3/story3.js?v=" + VER + "\"></script>\n<script src=\"/futeneko-world3/story3_2.js?v=" + VER + "\"></script>\n<script src=\"/futeneko-world3/story3_3.js?v=" + VER + "\"></script>\n<script src=\"/futeneko-world3/story3_4.js?v=" + VER + "\"></script>\n<script src=\"/futeneko-world3/story3_5.js?v=" + VER + "\"></script>\n<script src=\"/futeneko-world3/story3_6.js?v=" + VER + "\"></script>\n<script src=\"/futeneko-world3/story3_e.js?v=" + VER + "\"></script>\n<script src=\"/futeneko-world3/story3_f.js?v=" + VER + "\"></script>\n<script src=\"/futeneko-world3/story3_g.js?v=" + VER + "\"></script>\n<script>\n'use strict';\n/* ================= BOOT ================= */")
+r("/* ================= BOOT ================= */", "</script>\n<script src=\"/futeneko-world3/story3_m.js?v=" + VER + "\"></script>\n<script src=\"/futeneko-world3/story3.js?v=" + VER + "\"></script>\n<script src=\"/futeneko-world3/story3_2.js?v=" + VER + "\"></script>\n<script src=\"/futeneko-world3/story3_3.js?v=" + VER + "\"></script>\n<script src=\"/futeneko-world3/story3_4.js?v=" + VER + "\"></script>\n<script src=\"/futeneko-world3/story3_5.js?v=" + VER + "\"></script>\n<script src=\"/futeneko-world3/story3_6.js?v=" + VER + "\"></script>\n<script src=\"/futeneko-world3/story3_e.js?v=" + VER + "\"></script>\n<script src=\"/futeneko-world3/story3_f.js?v=" + VER + "\"></script>\n<script src=\"/futeneko-world3/story3_g.js?v=" + VER + "\"></script>\n<script src=\"/futeneko-world3/story3_h.js?v=" + VER + "\"></script>\n<script>\n'use strict';\n/* ================= BOOT ================= */")
 r('url(/futeneko-world2/ev/dawn.webp?v=1) center/cover', 'url(/futeneko-world3/img/spring.webp?v=1) center/cover')
 r('#charsel .cs-snow{', '#charsel .cs-snow{display:none;')
 
@@ -66,6 +66,9 @@ r("floatText(p.x,p.y-55,'-'+dmg,'#ff5050',16);", "dmg<=1?floatText(p.x,p.y-55,'�
 # ---- v3.78 たたかいの あいだは なまえを けす ----
 r("if(!G.kj&&!G.n6ride){const nm=G.n6ku", "if(!G.kj&&!G.n6ride&&(G.n6ku||coopActive())&&!w3InF()){const nm=G.n6ku")
 r("if(!riding&&(st<2||!me)){const ty=E.y-(h||30)-4+dy;", "if(!riding&&!me&&(st<2||!me)&&!w3InF()){const ty=E.y-(h||30)-4+dy;")
+# ---- v3.88 スティックは 短い うごきで ぜんそく・やじるしは ボタンの うらに かくさない ----
+s=s.replace("d=Math.hypot(dx,dy),mx=50;","d=Math.hypot(dx,dy),mx=40;")
+r("  c.scale(DPR,DPR);c.translate(ex,ey);\n  if(red)", "  {const be=$('btns'),q=be&&be.getBoundingClientRect();if(q&&q.width&&ex>q.left-34&&ey>q.top-58){if(q.top-58>TOPY)ey=q.top-58;else ex=q.left-44;}if(!red)G.w3nv={x:ex,y:ey,t:performance.now()};}\n  c.scale(DPR,DPR);c.translate(ex,ey);\n  if(red)")
 # ---- v3.86 しゅじんこうの 絵を いちばん さきに よみこむ ----
 import json as _j
 _a3=_j.loads(re.search(r"const W3A3=(.*);\n", open('/home/claude/site/futeneko-world3/story3_g.js', encoding='utf8').read()).group(1))
